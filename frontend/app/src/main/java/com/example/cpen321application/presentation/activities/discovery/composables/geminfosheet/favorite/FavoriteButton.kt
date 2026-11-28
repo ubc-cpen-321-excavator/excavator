@@ -22,8 +22,7 @@ fun FavoriteButton(
     onFavoritesClicked: (Boolean) -> Unit
 ) {
 
-    // Keyed so the star follows the real favorite state when it changes
-    var checked by remember(isFavorites) {mutableStateOf(isFavorites)}
+    var checked by remember {mutableStateOf(isFavorites)}
 
     IconButton(
         onClick = {
