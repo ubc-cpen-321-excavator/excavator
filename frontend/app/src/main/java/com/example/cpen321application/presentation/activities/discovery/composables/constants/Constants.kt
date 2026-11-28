@@ -19,7 +19,8 @@ class Constants {
             placesName = "Placeholder places name",
             score = 50.0,
             localRating = 2.5,
-            numRatings = 1u
+            numRatings = 1u,
+            photoURL = ""
         )
 
     }

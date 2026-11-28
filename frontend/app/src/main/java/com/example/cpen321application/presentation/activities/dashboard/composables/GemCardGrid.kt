@@ -68,7 +68,8 @@ private val previewGems = listOf(
         placesName = title,
         score = 4.0,
         localRating = 0.0,
-        numRatings = 1u
+        numRatings = 1u,
+        photoURL = ""
     )
 }
 

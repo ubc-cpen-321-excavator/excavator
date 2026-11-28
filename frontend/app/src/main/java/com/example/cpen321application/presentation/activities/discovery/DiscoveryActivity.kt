@@ -79,6 +79,7 @@ private fun parseGem(intent: Intent?): Gem? {
     val score = extras.getDouble(GemExtras.SCORE)
     val rating = extras.getDouble(GemExtras.RATING)
     val ratingCount = extras.getInt(GemExtras.RATING_COUNT)
+    val photoURL = extras.getString(GemExtras.PHOTO_URL)
     if (!extras.containsKey(GemExtras.LATITUDE) || !extras.containsKey(GemExtras.LONGITUDE)) return null
 
     return Gem(
@@ -90,8 +91,8 @@ private fun parseGem(intent: Intent?): Gem? {
         placesName = placesName,
         score = score,
         localRating = rating,
-        numRatings = ratingCount.toUInt()
-
+        numRatings = ratingCount.toUInt(),
+        photoURL = photoURL!!
     )
 }
 

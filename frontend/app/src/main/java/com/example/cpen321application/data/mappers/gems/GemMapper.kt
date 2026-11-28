@@ -12,6 +12,7 @@ class GemMapper : Mapper<Gem, GemDTO> {
     override fun toDTO(domainObject: Gem): GemDTO {
         return GemDTO(
             name = domainObject.title,
+            photoURL = domainObject.photoURL,
             place = Place(
                 name = domainObject.placesName,
                 latitude = domainObject.coords.latitude,
@@ -30,7 +31,8 @@ class GemMapper : Mapper<Gem, GemDTO> {
             placesName = dtoObject.place.name,
             score = dtoObject.score ?: 0.0,
             localRating = dtoObject.ratingAverage ?: 0.0,
-            numRatings = dtoObject.ratingCount?.toUInt() ?: 0u
+            numRatings = dtoObject.ratingCount?.toUInt() ?: 0u,
+            photoURL = dtoObject.photoURL
         )
     }
 

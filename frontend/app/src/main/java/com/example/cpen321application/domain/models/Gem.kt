@@ -9,5 +9,6 @@ data class Gem (
     val placesName: String,
     val score: Double,
     val localRating: Double,
-    val numRatings: UInt
+    val numRatings: UInt,
+    val photoURL: String
 )

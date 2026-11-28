@@ -62,7 +62,7 @@ fun GemCard(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 AsyncImage(
-                    model = PLACEHOLDER_GEM_IMAGE_URL,
+                    model = gem.photoURL,
                     contentDescription = gem.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(96.dp)
@@ -96,7 +96,8 @@ private val previewGem = Gem(
     placesName = "Wreck Beach",
     score = 4.5,
     localRating = 0.0,
-    numRatings = 1u
+    numRatings = 1u,
+    photoURL = ""
 )
 
 // AsyncImage does not load network images in previews, so the image area renders empty.

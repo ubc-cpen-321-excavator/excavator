@@ -11,7 +11,8 @@ data class GemDTO(
     val addedBy: String?=null, val score: Double?=null,
     val scoreTime: Long?=null, val nicheness: Double?=null,
     val quality: Double?=null, val reviewCount: Int?=null,
-    val ratingCount: Int?=null, val ratingAverage: Double?=null
+    val ratingCount: Int?=null, val ratingAverage: Double?=null,
+    val photoURL: String
 )
 data class GemCandidate (
     val name: String, val displayName: String,

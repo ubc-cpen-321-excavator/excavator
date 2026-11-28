@@ -20,6 +20,7 @@ object GemExtras {
     const val LONGITUDE = "gem_coords_longitude"
     const val PLACES_NAME = "gem_places_name"
     const val SCORE = "gem_score"
+    const val PHOTO_URL = "gem_photo_url"
 }
 
 fun navigateTo(
