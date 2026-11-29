@@ -13,6 +13,7 @@
 | 2026-11-18 | 2.1.2, 2.3, 2.4, 2.5, 3.2 | Re-ran every backend test on the current code: new coverage screenshots and numbers, uncovered lines updated after `gemService.ts` was split into five files, two new mocked tests of `GET /gem/:pk/photo` for Google failing while it looks up or searches for the photo (those lines were not covered before), and new non-functional requirement logs. |
 | 2026-11-18 | 4.1, 4.2 | Replaced the template with the front-end end-to-end tests: where they are, how to run them, and the expected behaviours of Add a Gem, Make comments, Mark a Gem as favorite and Remove a favorite. |
 | 2026-11-27 | 4.1, 4.2 | Added three Make comments tests (Send disabled on an empty field, the empty-list message, the field's 256-character limit), the phone setup and how to rerun one test, the data each run creates, User B's manual step for Add a Gem, and the scenarios left out with their reasons. |
+| 2026-11-29 | 4.1, 4.2, 4.3 | Added the four Contribute to GemScore tests (Submit and Cancel appear, the submitted rating is shown, the Gem Score updates, Cancel restores the rating), User B's manual step for live Gem Score updates, the scenarios left out with their reasons, and a new section for the known bugs the tests found. |
 
 ---
 
@@ -160,6 +161,7 @@ Run them with `./scripts/run-backend-nfr-tests.sh`, or `npm test -- tests/nfr/` 
 | **File** | **Contents** |
 | -------- | ------------ |
 | [`AddGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/AddGemE2ETest.kt) | Use Case 1: Add a Gem. |
+| [`RateGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/RateGemE2ETest.kt) | Use Case 3: Contribute to GemScore: Submit and Cancel appear, the submitted rating is shown, the Gem Score updates (fails, known bug), and Cancel restores the rating (2a). |
 | [`CommentOnGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/CommentOnGemE2ETest.kt) | Use Case 5: Make comments: posting a comment, Send disabled on an empty field (3a), the empty-list message (2b) and the field's 256-character limit. |
 | [`FavoriteGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/FavoriteGemE2ETest.kt) | Mark a Gem as favorite, and Remove a favorite. |
 | [`E2ETestBase.kt`](../frontend/app/src/androidTest/e2e/E2ETestBase.kt) | Setup shared by every test (location on, location permission granted, app opened on the Dashboard) and the UI helpers (waiting for elements, opening and expanding a gem's info sheet, reading the star's colour). |
@@ -203,6 +205,7 @@ Replace `CommentOnGemE2ETest#sendDisabledWhenFieldEmpty` with any other class an
 - *Add a Gem*: the device needs a location fix with at least one place within 200 m that is not a gem yet. Gems can't be deleted, so each run leaves one new gem behind.
 - *Make comments*: the Dashboard must list at least one gem. Comments can't be deleted, so each run leaves one comment starting with "UI test comment" (from `addCommentToExistingGem`; the other comment tests post nothing). `showsNoCommentsMessage` also needs one of the Dashboard's newest gems to have no comments: if none has, it fails with a setup message, and it never creates a gem.
 - *Favorites*: the Dashboard must list at least one gem. The newest gem is removed from the user's favorites through the backend before and after each test, so its star starts grey and no favorite is left behind.
+- *Contribute to GemScore*: the Dashboard must list at least one gem. `submittedRatingIsShown` and `gemScoreUpdatesAfterRating` submit a rating for the first gem on the Dashboard. A new rating replaces the user's old one, so the runs leave at most one rating by the test account on that gem. `ratingShowsSubmitAndCancel` and `cancelRestoresPreviousRating` submit nothing.
 
 Each full run of the Add a Gem and Make comments tests creates **one gem and one comment**, neither of which can be deleted.
 
@@ -244,6 +247,78 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | 5c. The place no longer exists on Google Places. | Can't be produced on demand. |
     | 5d. The User's login has expired. | Expiring the login would sign out the account the tests run as, so the remaining tests couldn't run. |
     | 5e. The gem can't be added (no connection, a server error). | Needs a forced network or server failure. |
+
+
+- **Use Case: Contribute to GemScore (Use Case 3)**
+
+  - **Test:** `RateGemE2ETest.ratingShowsSubmitAndCancel`
+  - **Expected Behaviors:**
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | 1. The User opens a gem (Use Case 2). | Open the app on the Dashboard.<br>Check that "Latest Gems:" is displayed.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and drag its handle to the top of the screen.<br>Check that the sheet is fully expanded.<br>Check that the star bar ("Rating: X out of 5 stars") is displayed. |
+    | 2. The User drags the star bar to a rating, 1 to 5 stars in half-star steps. When they let go, Submit and Cancel buttons appear. | Read the rating the star bar shows.<br>Tap the star bar at 4 stars, or at 3 stars if it already shows 4.<br>Check that the star bar says "Rating: 4.0 out of 5 stars" (or "Rating: 3.0 out of 5 stars").<br>Check that "Submit" and "Cancel" are displayed. |
+
+  - **Test Logs:**
+  - *Placeholder: log of the next run on the test phone.*
+
+  - **Test:** `RateGemE2ETest.submittedRatingIsShown`
+  - **Expected Behaviors:**
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | 1. The User opens a gem (Use Case 2). | Open the app on the Dashboard.<br>Check that "Latest Gems:" is displayed.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and drag its handle to the top of the screen.<br>Check that the sheet is fully expanded.<br>Check that the star bar ("Rating: X out of 5 stars") is displayed. |
+    | 2. The User drags the star bar to a rating, 1 to 5 stars in half-star steps. When they let go, Submit and Cancel buttons appear. | Read the rating the star bar shows.<br>Tap the star bar at 4 stars, or at 3 stars if it already shows 4.<br>Check that the star bar says "Rating: 4.0 out of 5 stars" (or "Rating: 3.0 out of 5 stars").<br>Check that "Submit" is displayed. |
+    | 3. The User taps Submit and the app sends the rating to the server. | Tap "Submit".<br>Check that "Submit" and "Cancel" are no longer displayed.<br>Check that the star bar still says the new rating. |
+
+  - **Test Logs:**
+  - *Placeholder: log of the next run on the test phone.*
+
+  - **Test:** `RateGemE2ETest.gemScoreUpdatesAfterRating`
+  - **Expected Behaviors:** Expected to **fail** today: the Gem Score bar only updates when the gem is opened again (known bug, see 4.3). The failure message says so.
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | 1. The User opens a gem (Use Case 2). | Open the app on the Dashboard.<br>Check that "Latest Gems:" is displayed.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and drag its handle to the top of the screen.<br>Check that the sheet is fully expanded.<br>Check that the star bar ("Rating: X out of 5 stars") is displayed. |
+    | 2. The User drags the star bar to a rating, 1 to 5 stars in half-star steps. When they let go, Submit and Cancel buttons appear. | Read the Gem Score text ("Gem Score: S / 100.0").<br>Tap the star bar at 3 stars.<br>Check that the star bar says "Rating: 3.0 out of 5 stars". |
+    | 3. The User taps Submit and the app sends the rating to the server. | Tap "Submit".<br>Check that "Submit" is no longer displayed.<br>Wait up to 15 s for the Gem Score text to change, so it isn't read before the app shows the new score (it may not change: the account's own rating may already have been 3).<br>Read the Gem Score text. |
+    | 2. (second rating) | Tap the star bar at 4 stars.<br>Check that the star bar says "Rating: 4.0 out of 5 stars". |
+    | 3. (second rating) | Tap "Submit".<br>Check that "Submit" is no longer displayed. |
+    | 4. The app shows the gem's new Gem Score. A new rating replaces the User's old one. | Check, within 15 s, that the Gem Score text is no longer the one read after the first Submit. The second rating changes the account's own rating from 3 to 4, which always changes the gem's average and so its Gem Score. |
+
+  - **Test Logs:**
+  - *Placeholder: log of the next run on the test phone.*
+
+  - **Test:** `RateGemE2ETest.cancelRestoresPreviousRating`
+  - **Expected Behaviors:** Fails on a gem whose average rating isn't a whole or half star (known bug, see 4.3).
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | 1. The User opens a gem (Use Case 2). | Open the app on the Dashboard.<br>Check that "Latest Gems:" is displayed.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and drag its handle to the top of the screen.<br>Check that the sheet is fully expanded.<br>Check that the star bar ("Rating: X out of 5 stars") is displayed. |
+    | 2. The User drags the star bar to a rating, 1 to 5 stars in half-star steps. When they let go, Submit and Cancel buttons appear. | Read the star bar's description ("Rating: X out of 5 stars").<br>Read the rating the star bar shows.<br>Tap the star bar at 4 stars, or at 3 stars if it already shows 4.<br>Check that the star bar says "Rating: 4.0 out of 5 stars" (or "Rating: 3.0 out of 5 stars"). |
+    | 2a. The User taps Cancel: the buttons hide, the rating returns to its previous value, and nothing is sent. | Tap "Cancel".<br>Check that "Submit" and "Cancel" are no longer displayed.<br>Check that the star bar's description is the one read in step 2. |
+
+  - **Test Logs:**
+  - *Placeholder: log of the next run on the test phone.*
+
+  - **Manual steps for User B (step 5):**
+    1. User B signs in on a second phone, within 5 km of User A's phone, opens the Dashboard and taps the same gem User A's tests use (the first card under "Latest Gems:" on User A's phone), so the gem's info sheet is open on the Discovery map. User B notes the Gem Score.
+    2. User A runs `RateGemE2ETest#submittedRatingIsShown`.
+    3. User B checks, without refreshing or reopening the gem, that the Gem Score shown changes.
+
+  - **Notes:**
+    - The tests set the rating by tapping the star bar at one spot instead of dragging. The bar treats a tap like a drag that ends there: it shows the rating under the finger and, when the finger lifts, Submit and Cancel.
+    - The stars show the gem's average rating from all users, rounded to the nearest half star, so `ratingShowsSubmitAndCancel`, `submittedRatingIsShown` and `cancelRestoresPreviousRating` pick a rating different from that average.
+    - The tests don't check what is sent to the server; the backend tests of `PUT /gem/:pk/rating` cover saving a rating, replacing an earlier one and rescoring the gem (see 2.1). They also don't check that Cancel sends nothing.
+    - The star bar can currently be set to 0.5 stars, which the server rejects; a fix is in progress. The tests only use 3 and 4 stars.
+
+  - **Scenarios left out:**
+
+    | **Scenario** | **Reason** |
+    | ------------ | ---------- |
+    | 3a. The gem no longer exists. | Gems can't be deleted, from the app or through the backend's interface. |
+    | 3b. The User's login has expired. | Expiring the login would sign out the account the tests run as, so the remaining tests couldn't run. |
+    | 3c. The rating can't be saved (no connection, a server error). | Needs a forced network or server failure. |
 
 
 - **Use Case: Make comments (Use Case 5)**
@@ -345,3 +420,9 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
   - **Test Logs:**
   - ![remove favorite gems test logs](images/removeFavoriteE2ETest.png)
 
+### 4.3. Known Bugs Found by the Tests
+
+| **Bug** | **Found by** | **Status** |
+| ------- | ------------ | ---------- |
+| After a rating is submitted, the Gem Score bar on the gem's info sheet keeps the old score. The new score only shows when the gem is opened again (Use Case 3, step 4). | `RateGemE2ETest.gemScoreUpdatesAfterRating`, which fails until it is fixed. | Ticket being filed. |
+| Cancel shows the unrounded average instead of rounding to the nearest half star. The star bar shows the gem's average rating rounded to the nearest half star, but Cancel resets it to the unrounded average, e.g. "Rating: 3.5" before and "Rating: 3.25" after Cancel (Use Case 3, 2a). | `RateGemE2ETest.cancelRestoresPreviousRating`, which fails on a gem whose average isn't a whole or half star, and passes otherwise. | Open. |
