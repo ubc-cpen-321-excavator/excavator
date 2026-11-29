@@ -22,7 +22,7 @@ interface GemRepository {
 
     suspend fun addFavoriteGem(gemID: String): Resource<Flow<Gem>>
 
-    suspend fun deleteFavoriteGem(placesID: String)
+    suspend fun deleteFavoriteGem(placesID: String): Resource<Flow<Unit>>
 
     suspend fun updateRating(pk: String, newRating: NewLocalRatingRequest) : Resource<Flow<NewGemRating>>
 

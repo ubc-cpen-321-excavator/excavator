@@ -26,7 +26,7 @@ fun GemCardGrid(
     modifier: Modifier = Modifier,
     title: String? = null,
     isFavorite: Boolean = false,
-    onGemLongClick: (Gem) -> Unit = {}
+    onGemLongClick: (Gem) -> Unit = {},
 ) {
     Column(modifier = modifier) {
         if (title != null) {
