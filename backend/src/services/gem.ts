@@ -125,7 +125,7 @@ export class Gem {
   readonly place: Place;
   /** User ID (Google `sub`) of the user who added the Gem. */
   readonly addedBy?: string | undefined;
-  /** Path of the Gem's photo on this server, `/gem/<place ID>/photo` (redirects to the image; 404 if it has none). */
+  /** Path on this server that gives a URL of the Gem's photo, `/gem/<place ID>/photo` (JSON `{ imageUrl }`). */
   readonly photoUrl: string;
   protected score?: number | undefined;
   protected nicheness?: number | undefined;

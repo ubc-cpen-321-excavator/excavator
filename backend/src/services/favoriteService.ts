@@ -1,5 +1,5 @@
 import { FavoriteModel, type FavoriteDoc } from "../models/favoriteModel";
-import GemService, { NoSuchGemError, type Gem } from "./gemService";
+import GemService, { NoSuchGemError, type Gem, type GemWithImage } from "./gemService";
 
 /** Most favorites one user can have; well above normal use, but bounds the list and the storage. */
 export const MAX_FAVORITES = 500;
@@ -33,12 +33,12 @@ class FavoriteService {
    * Gets a user's favorite Gems, most recently added first.
    *
    * @param userId the user's ID (Google `sub`).
-   * @returns the Gems; a favorite whose Gem no longer exists is left out.
+   * @returns the Gems, each with its thumbnail `imageUrl` (`null` if none); a favorite whose Gem no longer exists is left out.
    * @throws the database error.
    */
-  async getFavorites(userId: string): Promise<Gem[]> {
+  async getFavorites(userId: string): Promise<GemWithImage[]> {
     const names = await this.repo.listByUser(userId, MAX_FAVORITES);
-    return this.gemService.getGems(names);
+    return this.gemService.getGemsWithImages(names);
   }
 
   /**

@@ -22,12 +22,13 @@ const mockedFavoriteModel = FavoriteModel as unknown as {
 
 /**
  * A FavoriteService whose Gem service is a stub: `getGem` returns a Gem if `exists`, else `undefined`;
- * `getGems` returns Gems for the names.
+ * `getGemsWithImages` returns Gems for the names, with no thumbnail.
  */
-function serviceWithGem(exists: boolean): { service: FavoriteService; gemService: { getGem: jest.Mock; getGems: jest.Mock } } {
+function serviceWithGem(exists: boolean): { service: FavoriteService; gemService: { getGem: jest.Mock; getGemsWithImages: jest.Mock } } {
   const gemService = {
     getGem: jest.fn((name: string) => Promise.resolve(exists ? new Gem(name, new Place(name, 0, 0)) : undefined)),
-    getGems: jest.fn((names: string[]) => Promise.resolve(names.map(n => new Gem(n, new Place(n, 0, 0))))),
+    getGemsWithImages: jest.fn((names: string[]) =>
+      Promise.resolve(names.map(n => Object.assign(new Gem(n, new Place(n, 0, 0)), { imageUrl: null })))),
   };
   return { service: new FavoriteService(gemService as unknown as GemService), gemService };
 }
@@ -49,8 +50,8 @@ beforeEach(() => {
 describe('Mocked: FavoriteService.getFavorites', () => {
   // Mocked behavior: FavoriteModel.find returns two favorites, newest first
   // Input: a user's ID
-  // Expected behavior: only that user's favorites are read, newest first, capped at MAX_FAVORITES; their Gems loaded in that order
-  // Expected output: the two Gems
+  // Expected behavior: only that user's favorites are read, newest first, capped at MAX_FAVORITES; their Gems loaded in that order, with thumbnails
+  // Expected output: the two Gems, with imageUrl
   test('User with favorites', async () => {
     const { service, gemService } = serviceWithGem(true);
     const { sort, limit } = mockFind([{ user: 'u1', gem: 'places/new' }, { user: 'u1', gem: 'places/old' }]);
@@ -60,8 +61,9 @@ describe('Mocked: FavoriteService.getFavorites', () => {
     expect(mockedFavoriteModel.find).toHaveBeenCalledWith({ user: 'u1' });
     expect(sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
     expect(limit).toHaveBeenCalledWith(MAX_FAVORITES);
-    expect(gemService.getGems).toHaveBeenCalledWith(['places/new', 'places/old']);
+    expect(gemService.getGemsWithImages).toHaveBeenCalledWith(['places/new', 'places/old']);
     expect(gems.map(g => g.name)).toEqual(['places/new', 'places/old']);
+    expect(gems.map(g => g.imageUrl)).toEqual([null, null]);
   });
 });
 

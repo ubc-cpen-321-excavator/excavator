@@ -1,6 +1,7 @@
 import request from 'supertest';
 
 import { createApp } from '../../src/app';
+import { env } from '../../src/config/env';
 import { FavoriteModel } from '../../src/models/favoriteModel';
 import { GemModel } from '../../src/models/gemModel';
 import { UserModel } from '../../src/models/userModel';
@@ -17,9 +18,13 @@ jest.mock('../../src/models/gemModel', () => ({
 jest.mock('../../src/models/userModel', () => ({
   UserModel: { findOne: jest.fn(), findOneAndUpdate: jest.fn(), updateOne: jest.fn() },
 }));
-// The app builds a PlacesClient at load; favorites never call Google.
+// The app builds a PlacesClient at load; listing favorites calls Google for the thumbnails.
+const mockGetPhotoMedia = jest.fn();
 jest.mock('@googlemaps/places', () => ({
-  PlacesClient: jest.fn().mockImplementation(() => ({ getPlace: jest.fn() })),
+  PlacesClient: jest.fn().mockImplementation(() => ({
+    getPlace: jest.fn(),
+    getPhotoMedia: (...args: unknown[]): unknown => mockGetPhotoMedia(...args),
+  })),
 }));
 
 const mockedFavoriteModel = FavoriteModel as unknown as {
@@ -39,10 +44,13 @@ const ABC_JSON = {
   photoUrl: '/gem/abc/photo',
 };
 
-/** A stored Gem document named `places/<id>`. */
+/** A stored Gem document named `places/<id>`, with a stored photo name. */
 function gemDoc(id: string): object {
   const name = `places/${id}`;
-  return { name, place: { name, displayName: id, location: { type: 'Point', coordinates: [-123.25, 49.26] } } };
+  return {
+    name,
+    place: { name, displayName: id, location: { type: 'Point', coordinates: [-123.25, 49.26] }, photoName: `${name}/photos/p` },
+  };
 }
 
 /** Makes `FavoriteModel.find(...).sort(...).limit(...).lean()` resolve or reject with `docs`. */
@@ -59,20 +67,38 @@ beforeEach(() => {
 
 // Interface GET /user/favorites
 describe('Mocked: GET /user/favorites', () => {
-  // Mocked behavior: the user has two favorites, newest first; GemModel.find returns both Gems (in another order)
+  // Thumbnails are only fetched from Google when an API key is configured.
+  beforeEach(() => {
+    jest.replaceProperty(env, 'google_api_key', 'test-key');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  // Mocked behavior: the user has two favorites, newest first; GemModel.find returns both Gems (in another order);
+  //   Google gives the first's image URL and fails (quota) for the second
   // Input: GET /user/favorites signed in
   // Expected status code: 200
-  // Expected behavior: only the signed-in user's favorites are read; their Gems loaded in one query
-  // Expected output: [Gem, Gem] in favorite order (newest first)
+  // Expected behavior: only the signed-in user's favorites are read; their Gems loaded in one query; thumbnails
+  //   fetched at 400 px from the stored photo names; a failed one does not fail the list; not cacheable
+  // Expected output: [Gem, Gem] in favorite order (newest first), with imageUrl (null for the failed one)
   test('User with favorites', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
     mockFavorites(Promise.resolve([{ user: TEST_USER_ID, gem: 'places/new' }, { user: TEST_USER_ID, gem: 'places/old' }]));
     mockedGemModel.find.mockReturnValue({ lean: () => Promise.resolve([gemDoc('old'), gemDoc('new')]) });
+    mockGetPhotoMedia.mockImplementation(({ name }: { name: string }) => (name.startsWith('places/new/')
+      ? Promise.resolve([{ photoUri: 'https://lh3.googleusercontent.com/new' }])
+      : Promise.reject(Object.assign(new Error('quota'), { code: 8 }))));
 
     const response = await request(createApp()).get('/user/favorites').set('Authorization', bearer());
 
     expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body.map((g: { name: string }) => g.name)).toEqual(['places/new', 'places/old']);
+    expect(response.body.map((g: { imageUrl: unknown }) => g.imageUrl)).toEqual(['https://lh3.googleusercontent.com/new', null]);
     expect(mockedFavoriteModel.find).toHaveBeenCalledWith({ user: TEST_USER_ID });
+    expect(mockGetPhotoMedia).toHaveBeenCalledWith({ name: 'places/new/photos/p/media', maxWidthPx: 400, skipHttpRedirect: true });
   });
 
   // Mocked behavior: the user has no favorites
