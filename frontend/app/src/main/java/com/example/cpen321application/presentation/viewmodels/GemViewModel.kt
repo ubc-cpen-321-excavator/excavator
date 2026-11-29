@@ -196,7 +196,13 @@ class GemViewModel @Inject constructor(
     fun getNewestGems() {
         launch {
 
-            when (val result = getNewestGemsUseCase(Unit)) {
+            when (val result = getNewestGemsUseCase(GetNewestGemsUseCase.Params(
+                coordinates = if (coordinates.value != null) {
+                    LatLng(coordinates.value!!.latitude, coordinates.value!!.longitude)
+                } else {
+                    null
+                }
+            ))) {
                 is Resource.Error -> {
                     _newestGems.value = getErrorState(
                         result.message,
