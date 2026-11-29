@@ -24,7 +24,11 @@ import retrofit2.http.Query
 interface GemAPIService {
 
     @GET(NEWEST_GEMS_ENDPOINT)
-    suspend fun getNewestGems() : Response<List<GemDTO>>
+    suspend fun getNewestGems(
+        @Query("lat") latitude: Double?,
+        @Query("lng") longitude: Double?,
+        @Query("limit") limit: Int?
+    ) : Response<List<GemDTO>>
 
     @POST(GEM_BASE_ENDPOINT)
     @Headers("Content-Type: application/json")

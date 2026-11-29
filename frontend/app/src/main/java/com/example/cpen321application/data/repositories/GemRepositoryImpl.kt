@@ -1,6 +1,5 @@
 package com.example.cpen321application.data.repositories
 
-import android.R.attr.rating
 import com.example.cpen321application.data.dto.GemCandidate
 import com.example.cpen321application.data.dto.GemDTO
 import com.example.cpen321application.data.dto.NewGemRatingDTO
@@ -36,10 +35,14 @@ class GemRepositoryImpl @Inject constructor(
 
     }
 
-    override suspend fun getNewestGems(numGems: UInt?): Resource<Flow<List<Gem>>> {
+    override suspend fun getNewestGems(numGems: UInt?, coords: LatLng?): Resource<Flow<List<Gem>>> {
 
         return safeApiCall(listMapper) {
-            service.getNewestGems() // TODO: Add numGems and coordinates here so we get numGems gems AROUND the user
+            service.getNewestGems(
+                limit = numGems?.toInt(),
+                latitude = coords?.latitude,
+                longitude = coords?.longitude,
+            )
         }
 
     }
