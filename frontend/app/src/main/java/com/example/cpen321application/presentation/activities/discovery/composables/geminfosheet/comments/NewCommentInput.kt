@@ -56,10 +56,13 @@ fun NewCommentInput(
         )
 
         IconButton(onClick = {
-            viewModel.addComment(gemID, commentState.text.toString())
+            val comment = commentState.text.toString()
+            if (comment.isBlank()) return@IconButton
+            viewModel.addComment(gemID, comment)
             commentState.clearText()
 
         },
+            enabled = commentState.text.isNotBlank(),
             modifier = Modifier.align(Alignment.CenterVertically).testTag(TestTags.SEND_COMMENT_BUTTON)) {
             Icon(
                 painter = painterResource(R.drawable.arrow_circle_up_24),
