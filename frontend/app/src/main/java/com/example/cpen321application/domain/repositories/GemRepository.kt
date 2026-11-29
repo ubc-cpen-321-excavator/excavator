@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.Flow
 interface GemRepository {
 
     suspend fun getNearbyGems(coords: LatLng): Resource<Flow<List<Gem>>>
-    suspend fun getNewestGems(numGems: UInt?): Resource<Flow<List<Gem>>>
+    suspend fun getNewestGems(numGems: UInt?, coords: LatLng? = null): Resource<Flow<List<Gem>>>
     suspend fun addGem(gem: NewGemRequestBody): Resource<Flow<Gem>>
 
     suspend fun getGemCandidates(coords: LatLng, filters: String?): Resource<Flow<List<GemCandidate>>>
@@ -22,7 +22,7 @@ interface GemRepository {
 
     suspend fun addFavoriteGem(gemID: String): Resource<Flow<Gem>>
 
-    suspend fun deleteFavoriteGem(placesID: String)
+    suspend fun deleteFavoriteGem(placesID: String): Resource<Flow<Unit>>
 
     suspend fun updateRating(pk: String, newRating: NewLocalRatingRequest) : Resource<Flow<NewGemRating>>
 

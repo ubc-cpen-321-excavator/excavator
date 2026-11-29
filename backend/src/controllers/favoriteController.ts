@@ -21,14 +21,16 @@ favoriteRouter.use(authService.reqJwt);
 /**
  * GET /user/favorites
  *
- * Gets the signed-in user's favorite Gems, most recently added first.
- * - 200 `[Gem, ...]`: `[]` if there are none.
+ * Gets the signed-in user's favorite Gems, most recently added first. Each Gem has `imageUrl`: a
+ * short-lived 400 px thumbnail URL from Google, fetched in parallel, or `null` if it has none or getting it failed.
+ * - 200 `[Gem & { imageUrl }, ...]`: `[]` if there are none. `Cache-Control: no-store` (the image URLs expire).
  * - 401 `{ message }`: not signed in (see `AuthService.reqJwt`).
  * - 500 `{ message: 'Get favorites failed.' }`: database error.
  */
 favoriteRouter.get('/', asyncHandler(async (req, res) => {
   try {
-    res.json(await favoriteService.getFavorites(currentUser(req).id));
+    const favorites = await favoriteService.getFavorites(currentUser(req).id);
+    res.set('Cache-Control', 'no-store').json(favorites);
   } catch (err) {
     logError('Get favorites failed', err);
     res.status(500).json({ message: 'Get favorites failed.' });

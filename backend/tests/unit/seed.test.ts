@@ -3,6 +3,7 @@ import request from 'supertest';
 import { DEMO_COMMENTS, DEMO_GEMS } from '../../scripts/demoData';
 import { reset, seed } from '../../scripts/seed';
 import { createApp } from '../../src/app';
+import { env } from '../../src/config/env';
 import { CommentModel } from '../../src/models/commentModel';
 import { GemModel } from '../../src/models/gemModel';
 import { UserModel } from '../../src/models/userModel';
@@ -11,7 +12,15 @@ import { DB_START_TIMEOUT_MS, UBC, clearDb, seedGem, seedUser, startDb, stopDb }
 
 beforeAll(startDb, DB_START_TIMEOUT_MS);
 afterAll(stopDb);
-beforeEach(clearDb);
+// The demo Gems are fake, so Google can't find them and its text-search fallback is slow and costs quota.
+// Turn the Google API key off so thumbnails are skipped (imageUrl: null); real photos are tested with Google Sydney.
+beforeEach(async () => {
+  jest.replaceProperty(env, 'google_api_key', undefined);
+  await clearDb();
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 /** @returns the place ID in a Gem name, for `/gem/:pk/...` routes. */
 function pk(gemName: string): string {

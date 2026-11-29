@@ -78,11 +78,11 @@ describe('Mocked: PUT /gem/:pk/rating', () => {
   });
 
   // Mocked behavior: none
-  // Input: PUT with missing, fractional, out-of-range or string stars, signed in
+  // Input: PUT with missing, out-of-range, string, or not-a-multiple-of-0.5 stars, signed in
   // Expected status code: 400
   // Expected behavior: nothing is read or stored
   // Expected output: { message: "Invalid stars." }
-  test.each([[{}], [{ stars: 0 }], [{ stars: 6 }], [{ stars: 3.5 }], [{ stars: '4' }]])('Invalid stars %p', async (body) => {
+  test.each([[{}], [{ stars: 0 }], [{ stars: 6 }], [{ stars: 3.25 }], [{ stars: '4' }]])('Invalid stars %p', async (body) => {
     const response = await request(createApp()).put('/gem/abc/rating').set('Authorization', bearer()).send(body);
 
     expect(response.status).toBe(400);

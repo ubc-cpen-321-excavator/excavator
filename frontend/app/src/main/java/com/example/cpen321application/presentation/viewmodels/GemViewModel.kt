@@ -195,8 +195,12 @@ class GemViewModel @Inject constructor(
     /** Loads the newest gems over HTTP. Live updates are layered on top once this lands. */
     fun getNewestGems() {
         launch {
+            val firstFix = coordinates.filterNotNull().first()
+            val coords = LatLng(firstFix.latitude,firstFix.longitude)
 
-            when (val result = getNewestGemsUseCase(Unit)) {
+            when (val result = getNewestGemsUseCase(GetNewestGemsUseCase.Params(
+                coordinates = coords
+            ))) {
                 is Resource.Error -> {
                     _newestGems.value = getErrorState(
                         result.message,
@@ -266,9 +270,19 @@ class GemViewModel @Inject constructor(
 
     fun deleteFavoriteGem(placesID: String) {
         launch {
-            deleteFavoriteGemUseCase(
-                DeleteFavoriteGemUseCase.Params(placesID)
-            )
+            when (deleteFavoriteGemUseCase(DeleteFavoriteGemUseCase.Params(placesID))) {
+                is Resource.Error -> {
+
+                }
+                else -> {
+                    _favoriteGems.value = _favoriteGems.value.copy(
+                        data = _favoriteGems.value.data.filterNot {
+                            it.placesName.removePrefix("places/") == placesID
+                        }
+                    )
+                }
+            }
+
         }
     }
 

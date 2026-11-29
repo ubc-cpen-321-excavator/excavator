@@ -1,6 +1,7 @@
 import request from 'supertest';
 
 import { createApp } from '../../src/app';
+import { env } from '../../src/config/env';
 import { GemModel } from '../../src/models/gemModel';
 import {
   DB_START_TIMEOUT_MS, DOWNTOWN, NEAR_UBC, SEED_SCORE_TIME, UBC,
@@ -18,6 +19,13 @@ beforeEach(async () => {
 /** Place IDs of the Gems in a list response, in order. */
 function names(body: { name: string }[]): string[] {
   return body.map(g => g.name);
+}
+
+/** Checks every Gem in a list response has `imageUrl: null` (Google is off for the fake test Gems). */
+function expectNoImageUrls(body: { imageUrl?: unknown }[]): void {
+  for (const gem of body) {
+    expect(gem).toHaveProperty('imageUrl', null);
+  }
 }
 
 // Interface GET /gem
@@ -260,6 +268,16 @@ describe('Unmocked: GET /gem/within', () => {
 
 // Interface GET /gem/newest
 describe('Unmocked: GET /gem/newest', () => {
+  // These Gems are fake, so Google can't find them and its text-search fallback is slow and costs quota.
+  // Turn the Google API key off so thumbnails are skipped (imageUrl: null); real photos are tested with Google Sydney.
+  beforeEach(() => {
+    jest.replaceProperty(env, 'google_api_key', undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   // Input: three Gems added one after another; GET /gem/newest, then with limit 2
   // Expected status code: 200
   // Expected behavior: newest first
@@ -275,6 +293,8 @@ describe('Unmocked: GET /gem/newest', () => {
     expect(all.status).toBe(200);
     expect(names(all.body as { name: string }[])).toEqual(['places/third', 'places/second', 'places/first']);
     expect(names(two.body as { name: string }[])).toEqual(['places/third', 'places/second']);
+    expect(all.headers['cache-control']).toBe('no-store');
+    expectNoImageUrls(all.body as { imageUrl?: unknown }[]);
   });
 
   // Input: GET /gem/newest with an empty database
@@ -301,6 +321,7 @@ describe('Unmocked: GET /gem/newest', () => {
 
     expect(response.status).toBe(200);
     expect(names(response.body as { name: string }[])).toEqual(['places/ubc-new', 'places/ubc-old']);
+    expectNoImageUrls(response.body as { imageUrl?: unknown }[]);
   });
 
   // Input: GET /gem/newest?limit=0
@@ -347,17 +368,31 @@ describe('Unmocked: GET /gem/:pk/photo', () => {
 // Interface GET /gem/:pk/photo (with Google Places)
 describeWithPlaces('Unmocked: GET /gem/:pk/photo with Google Places', () => {
   // Input: Google Sydney stored as a Gem with no photo name; GET its photo
-  // Expected status code: 302
-  // Expected behavior: the place's first photo is looked up on Google Places and its name stored on the Gem
-  // Expected output: redirect to an https image URL
+  // Expected status code: 200
+  // Expected behavior: the place's first photo is looked up on Google Places and its name stored on the Gem; no redirect
+  // Expected output: { imageUrl } with an https URL on Google's photo host
   test('Photo of a real place', async () => {
     await seedGem(GOOGLE_SYDNEY.slice('places/'.length), AT_GOOGLE_SYDNEY);
 
     const response = await request(createApp()).get(`/gem/${GOOGLE_SYDNEY.slice('places/'.length)}/photo`);
 
-    expect(response.status).toBe(302);
-    expect(response.headers.location).toMatch(/^https:\/\//);
+    expect(response.status).toBe(200);
+    expect(response.headers.location).toBeUndefined();
+    expect((response.body as { imageUrl: string }).imageUrl).toMatch(/^https:\/\/[^/]+\.googleusercontent\.com\//);
     const stored = await GemModel.findOne({ name: GOOGLE_SYDNEY }).lean();
     expect(stored?.place.photoName?.startsWith(`${GOOGLE_SYDNEY}/photos/`)).toBe(true);
+  }, 20_000);
+
+  // Input: Google Sydney stored as a Gem with no photo name; GET /gem/newest
+  // Expected status code: 200
+  // Expected behavior: the thumbnail is looked up on Google Places
+  // Expected output: [Gem] with imageUrl an https URL on Google's photo host
+  test('Newest Gems with thumbnails', async () => {
+    await seedGem(GOOGLE_SYDNEY.slice('places/'.length), AT_GOOGLE_SYDNEY);
+
+    const response = await request(createApp()).get('/gem/newest');
+
+    expect(response.status).toBe(200);
+    expect((response.body as { imageUrl: string }[])[0]?.imageUrl).toMatch(/^https:\/\/[^/]+\.googleusercontent\.com\//);
   }, 20_000);
 });
