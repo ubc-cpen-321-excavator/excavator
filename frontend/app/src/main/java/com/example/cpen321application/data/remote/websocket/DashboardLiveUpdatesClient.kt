@@ -40,7 +40,7 @@ class DashboardLiveUpdatesClient @Inject constructor(
     @Volatile
     private var webSocket: WebSocket? = null
 
-    /** Re-sent on every open, since the server forgets it when the socket closes. */
+    // Re-sent on every open, since the server forgets it when the socket closes.
     @Volatile
     private var subscription: FeedSubscription? = null
 
@@ -113,7 +113,7 @@ class DashboardLiveUpdatesClient @Inject constructor(
         null
     }
 
-    /** Gson ignores Kotlin nullability, so required fields can be null at runtime. */
+    // Gson ignores Kotlin nullability, so required fields can be null at runtime.
     @Suppress("SENSELESS_COMPARISON")
     private fun GemDTO?.isComplete(): Boolean =
         this != null && name != null && place != null && place.name != null
@@ -143,7 +143,7 @@ class DashboardLiveUpdatesClient @Inject constructor(
         }
     }
 
-    /** Clears the stored socket only if [ws] is the current one; stale callbacks are ignored. */
+    // Clears the stored socket only if [ws] is the current one; stale callbacks are ignored.
     @Synchronized
     private fun clearIfCurrent(ws: WebSocket): Boolean {
         if (ws !== webSocket) return false
