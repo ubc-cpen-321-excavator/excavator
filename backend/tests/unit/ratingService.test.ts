@@ -39,15 +39,15 @@ beforeEach(() => {
 
 // Interface isValidStars
 describe('isValidStars', () => {
-  // Input: whole numbers from 1 to 5
+  // Input: multiples of 0.5 from 1 to 5
   // Expected output: true
-  test.each([1, 2, 3, 4, 5])('Valid: %p', (stars) => {
+  test.each([1, 1.5, 2, 3, 3.5, 4, 4.5, 5])('Valid: %p', (stars) => {
     expect(isValidStars(stars)).toBe(true);
   });
 
-  // Input: out of range, fractional, non-numbers
+  // Input: out of range, not a multiple of 0.5, non-numbers
   // Expected output: false
-  test.each([0, 6, 3.5, -1, NaN, '4', null, undefined, [4]])('Invalid: %p', (stars) => {
+  test.each([0, 0.5, 6, 5.5, 3.3, 3.25, -1, NaN, '4', null, undefined, [4]])('Invalid: %p', (stars) => {
     expect(isValidStars(stars)).toBe(false);
   });
 });
