@@ -79,9 +79,9 @@ class GemRepositoryImpl @Inject constructor(
 
     }
 
-    override suspend fun deleteFavoriteGem(placesID: String) {
+    override suspend fun deleteFavoriteGem(placesID: String): Resource<Flow<Unit>> {
 
-        safeApiCall <Unit,Unit> {
+        return safeApiCall {
             service.deleteFavoriteGem(placesID)
         }
 

@@ -65,7 +65,10 @@ fun FavoritesScreen(
 
         if (openDialog) {
             RemoveFavoriteConfirmationDialog(
-                onDialogConfirmed = {viewModel.deleteFavoriteGem(selectedGem!!.placesName.removePrefix("places/"))},
+                onDialogConfirmed = {
+                    viewModel.deleteFavoriteGem(selectedGem!!.placesName.removePrefix("places/"))
+                    openDialog = true
+                                    },
                 onDialogDismissed = {openDialog = false}
             )
         }
