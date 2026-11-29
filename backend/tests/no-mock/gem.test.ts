@@ -1,6 +1,7 @@
 import request from 'supertest';
 
 import { createApp } from '../../src/app';
+import { env } from '../../src/config/env';
 import { GemModel } from '../../src/models/gemModel';
 import {
   DB_START_TIMEOUT_MS, DOWNTOWN, NEAR_UBC, SEED_SCORE_TIME, UBC,
@@ -20,13 +21,10 @@ function names(body: { name: string }[]): string[] {
   return body.map(g => g.name);
 }
 
-/**
- * Checks every Gem in a list response has `imageUrl`: a string, or `null` (no photo, failed, or no API key set,
- * so Google is not called). Fake test Gems may still get a real photo from Google's text search when a key is set.
- */
-function expectImageUrls(body: { imageUrl?: unknown }[]): void {
+/** Checks every Gem in a list response has `imageUrl: null` (Google is off for the fake test Gems). */
+function expectNoImageUrls(body: { imageUrl?: unknown }[]): void {
   for (const gem of body) {
-    expect(gem.imageUrl === null || typeof gem.imageUrl === 'string').toBe(true);
+    expect(gem).toHaveProperty('imageUrl', null);
   }
 }
 
@@ -270,6 +268,16 @@ describe('Unmocked: GET /gem/within', () => {
 
 // Interface GET /gem/newest
 describe('Unmocked: GET /gem/newest', () => {
+  // These Gems are fake, so Google can't find them and its text-search fallback is slow and costs quota.
+  // Turn the Google API key off so thumbnails are skipped (imageUrl: null); real photos are tested with Google Sydney.
+  beforeEach(() => {
+    jest.replaceProperty(env, 'google_api_key', undefined);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   // Input: three Gems added one after another; GET /gem/newest, then with limit 2
   // Expected status code: 200
   // Expected behavior: newest first
@@ -286,7 +294,7 @@ describe('Unmocked: GET /gem/newest', () => {
     expect(names(all.body as { name: string }[])).toEqual(['places/third', 'places/second', 'places/first']);
     expect(names(two.body as { name: string }[])).toEqual(['places/third', 'places/second']);
     expect(all.headers['cache-control']).toBe('no-store');
-    expectImageUrls(all.body as { imageUrl?: unknown }[]);
+    expectNoImageUrls(all.body as { imageUrl?: unknown }[]);
   });
 
   // Input: GET /gem/newest with an empty database
@@ -313,7 +321,7 @@ describe('Unmocked: GET /gem/newest', () => {
 
     expect(response.status).toBe(200);
     expect(names(response.body as { name: string }[])).toEqual(['places/ubc-new', 'places/ubc-old']);
-    expectImageUrls(response.body as { imageUrl?: unknown }[]);
+    expectNoImageUrls(response.body as { imageUrl?: unknown }[]);
   });
 
   // Input: GET /gem/newest?limit=0

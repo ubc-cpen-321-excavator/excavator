@@ -1,6 +1,7 @@
 import request from 'supertest';
 
 import { createApp } from '../../src/app';
+import { env } from '../../src/config/env';
 import { FavoriteModel } from '../../src/models/favoriteModel';
 import { GemModel } from '../../src/models/gemModel';
 import { TEST_USER_ID, bearer } from '../helpers/auth';
@@ -8,7 +9,13 @@ import { DB_START_TIMEOUT_MS, UBC, clearDb, seedGem, seedUser, startDb, stopDb }
 
 beforeAll(startDb, DB_START_TIMEOUT_MS);
 afterAll(stopDb);
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+// These Gems are fake, so Google can't find them and its text-search fallback is slow and costs quota.
+// Turn the Google API key off so thumbnails are skipped (imageUrl: null); real photos are tested with Google Sydney.
 beforeEach(async () => {
+  jest.replaceProperty(env, 'google_api_key', undefined);
   await clearDb();
   await seedUser();
   await seedUser('google-sub-other', 'kyoko');
@@ -92,10 +99,7 @@ describe('Unmocked: GET /user/favorites', () => {
     expect(names(response.body as { name: string }[])).toEqual(['places/park', 'places/cafe']);
     expect(response.body[0].place).toMatchObject({ name: 'places/park', ...UBC });
     expect(response.headers['cache-control']).toBe('no-store');
-    // null without a Google API key; with one, the fake Gems may still get a photo from Google's text search.
-    for (const gem of response.body as { imageUrl?: unknown }[]) {
-      expect(gem.imageUrl === null || typeof gem.imageUrl === 'string').toBe(true);
-    }
+    expect((response.body as { imageUrl: unknown }[]).map(g => g.imageUrl)).toEqual([null, null]);
   });
 
   // Input: a favorite whose Gem was deleted afterwards
