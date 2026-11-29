@@ -6,15 +6,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.cpen321application.domain.models.Gem
 import com.example.cpen321application.presentation.activities.NavBar
 import com.example.cpen321application.presentation.activities.NavDestination
 import com.example.cpen321application.presentation.activities.dashboard.composables.GemCardGrid
@@ -29,6 +31,9 @@ fun FavoritesScreen(
     val context = LocalContext.current
 
     val favoriteGemState by viewModel.favoriteGems.collectAsStateWithLifecycle()
+
+    var openDialog by remember { mutableStateOf(false) }
+    var selectedGem by remember { mutableStateOf<Gem?>(null) }
 
     LifecycleStartEffect(Unit) {
         viewModel.getFavoriteGems()
@@ -51,8 +56,19 @@ fun FavoritesScreen(
                 context = context,
                 title = "Your favorites:",
                 isFavorite = true,
-                onGemLongClick = { viewModel.deleteFavoriteGem(it.placesName.removePrefix("places/")) }
+                onGemLongClick = {
+                    selectedGem = it
+                    openDialog = true
+                }
             )
         }
+
+        if (openDialog) {
+            RemoveFavoriteConfirmationDialog(
+                onDialogConfirmed = {viewModel.deleteFavoriteGem(selectedGem!!.placesName.removePrefix("places/"))},
+                onDialogDismissed = {openDialog = false}
+            )
+        }
+
     }
 }
