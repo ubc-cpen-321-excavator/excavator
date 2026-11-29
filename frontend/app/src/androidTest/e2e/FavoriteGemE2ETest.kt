@@ -30,7 +30,7 @@ class FavoriteGemE2ETest : E2ETestBase() {
     @Before
     fun setUpGem() {
         api = BackendClient(signedInToken())
-        gem = checkNotNull(api.newestGems().firstOrNull()) { "The Dashboard has no gems to open" }
+        gem = checkNotNull(api.newestGems(deviceLocation()).firstOrNull()) { "The Dashboard has no gems to open" }
         api.removeFavorite(gem.name)
     }
 

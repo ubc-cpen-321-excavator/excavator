@@ -1,6 +1,8 @@
 package e2e
 
 import com.example.cpen321application.BuildConfig
+import com.example.cpen321application.domain.usecases.gem.GetNewestGemsUseCase
+import com.example.cpen321application.utils.location.Coordinates
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -17,9 +19,14 @@ class BackendClient(private val token: String) {
 
     private val base = URL(BuildConfig.API_BASE_URL)
 
-    /** The gems the Dashboard lists under "Latest Gems:", newest first (GET /gem/newest). */
-    fun newestGems(): List<ApiGem> {
-        val gems = JSONArray(request("GET", "/gem/newest", setOf(HttpURLConnection.HTTP_OK)))
+    /**
+     * The gems the Dashboard lists under "Latest Gems:", newest first. Same request as the app:
+     * GET /gem/newest near [near] (the server's default radius), with the app's default limit.
+     */
+    fun newestGems(near: Coordinates): List<ApiGem> {
+        val limit = GetNewestGemsUseCase.Params(coordinates = null).limit
+        val query = "lat=${near.latitude}&lng=${near.longitude}" + limit?.let { "&limit=$it" }.orEmpty()
+        val gems = JSONArray(request("GET", "/gem/newest?$query", setOf(HttpURLConnection.HTTP_OK)))
         return (0 until gems.length()).map { toApiGem(gems.getJSONObject(it)) }
     }
 
@@ -56,7 +63,8 @@ class BackendClient(private val token: String) {
             connection.setRequestProperty("Authorization", "Bearer $token")
             connection.setRequestProperty("Accept", "application/json")
             val code = connection.responseCode
-            val stream = if (code >= HttpURLConnection.HTTP_BAD_REQUEST) connection.errorStream else connection.inputStream
+            val failed = code >= HttpURLConnection.HTTP_BAD_REQUEST
+            val stream = if (failed) connection.errorStream else connection.inputStream
             val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             check(code in expected) { "$method $path returned $code: $body" }
             return body

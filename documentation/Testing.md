@@ -165,6 +165,8 @@ Run them with `./scripts/run-backend-nfr-tests.sh`, or `npm test -- tests/nfr/` 
 | [`E2ETestBase.kt`](../frontend/app/src/androidTest/e2e/E2ETestBase.kt) | Setup shared by every test (location on, location permission granted, app opened on the Dashboard) and the UI helpers (waiting for elements, opening and expanding a gem's info sheet, reading the star's colour). |
 | [`BackendClient.kt`](../frontend/app/src/androidTest/e2e/BackendClient.kt) | Calls the backend as the signed-in user. Only used to set up and clean up the favorites tests and to pick a gem with no comments for `showsNoCommentsMessage`, never to check a result. |
 
+**Commit hash on main where the tests run:** `<to be filled in after the merge into main>`
+
 `frontend/app/build.gradle.kts` adds `src/androidTest/e2e` to the `androidTest` source set. The tests use the Compose UI test framework with UI Automator, and find elements by the test tags in `TestTags`.
 
 The tests run the real app against the real backend, with no mocks, as the user who is signed in on the device. The tests never sign in themselves.
@@ -277,7 +279,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
-    | 1. The User opens a gem (Use Case 2) and opens its comments. | Before the test, get the Dashboard's newest gems from the backend (`GET /gem/newest`) and pick the first one with no comments (`GET /gem/:pk/comments`). If none has zero comments, fail with a setup message.<br>Open the app on the Dashboard.<br>Scroll the "Latest Gems:" grid to that gem's card and tap it.<br>Check that the gem's info sheet opens, and fully expand it. |
+    | 1. The User opens a gem (Use Case 2) and opens its comments. | Before the test, get the gems the Dashboard lists from the backend (`GET /gem/newest` near the phone's location, as the app does) and pick the first one with no comments (`GET /gem/:pk/comments`). If none has zero comments, fail with a setup message.<br>Open the app on the Dashboard.<br>Scroll the "Latest Gems:" grid to that gem's card and tap it.<br>Check that the gem's info sheet opens, and fully expand it. |
     | 2b. The gem has no comments yet. | The gem picked before the test has no comments. |
     | 2b1. The app shows "No comments yet, be the first". | Check that "No comments yet!" is displayed (the app's wording; see the note below). |
 
@@ -320,7 +322,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
-    | 1. The User opens a gem that is not a favorite. | Before the test, get the newest gem from the backend (`GET /gem/newest`) and remove it from the user's favorites (`DELETE /user/favorites/:placeId`).<br>Open the app on the Dashboard.<br>Scroll the "Latest Gems:" grid to the gem's card and tap it.<br>Check that the gem's info sheet opens, and fully expand it.<br>Check that the star is grey. |
+    | 1. The User opens a gem that is not a favorite. | Before the test, get the first gem the Dashboard lists from the backend (`GET /gem/newest` near the phone's location, as the app does) and remove it from the user's favorites (`DELETE /user/favorites/:placeId`).<br>Open the app on the Dashboard.<br>Scroll the "Latest Gems:" grid to the gem's card and tap it.<br>Check that the gem's info sheet opens, and fully expand it.<br>Check that the star is grey. |
     | 2. The User taps "favorite" on the gem. | Tap the star.<br>Check that the star turns yellow. |
     | 3. The gem is in the User's favorites. | Close the info sheet with the Back button.<br>Tap "Favorites" in the navigation bar.<br>Check that "Your favorites:" is displayed.<br>Check that the gem's card, with the ★ badge, is displayed.<br>After the test, remove the gem from the user's favorites through the backend. |
 

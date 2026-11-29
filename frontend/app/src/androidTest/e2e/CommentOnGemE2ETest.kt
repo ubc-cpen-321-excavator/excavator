@@ -80,7 +80,7 @@ class CommentOnGemE2ETest : E2ETestBase() {
     @Test
     fun showsNoCommentsMessage() {
         val api = BackendClient(signedInToken())
-        val gems = api.newestGems()
+        val gems = api.newestGems(deviceLocation())
         val gem = checkNotNull(gems.firstOrNull { api.commentCount(it.name) == 0 }) {
             "Setup: none of the ${gems.size} newest gems on the Dashboard has zero comments, " +
                 "and this test needs one. It never creates a gem."

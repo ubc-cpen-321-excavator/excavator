@@ -34,8 +34,14 @@ import androidx.test.uiautomator.UiDevice
 import com.example.cpen321application.R
 import com.example.cpen321application.presentation.TestTags
 import com.example.cpen321application.presentation.activities.dashboard.DashboardActivity
+import com.example.cpen321application.utils.location.Coordinates
+import com.example.cpen321application.utils.location.LocationUtil
+import com.google.android.gms.location.LocationServices
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -114,6 +120,18 @@ abstract class E2ETestBase {
         val prefs = appContext.getSharedPreferences(appContext.getString(R.string.prefs_auth), Context.MODE_PRIVATE)
         return checkNotNull(prefs.getString(TOKEN_KEY, null)) {
             "No signed-in user: open the app on the device, sign in, then run the tests."
+        }
+    }
+
+    /**
+     * The phone's location, read with the app's own LocationUtil, so a test can ask the backend for
+     * the same gems the Dashboard lists (the newest gems near the user, see GemViewModel.getNewestGems).
+     */
+    protected fun deviceLocation(): Coordinates {
+        val util = LocationUtil(appContext, LocationServices.getFusedLocationProviderClient(appContext))
+        val fix = runBlocking { withTimeoutOrNull(LOCATION_TIMEOUT_MS) { util.locationUpdates().first() } }
+        return checkNotNull(fix) {
+            "Setup: no location fix within ${LOCATION_TIMEOUT_MS / MS_PER_SECOND} s. Check that location is on."
         }
     }
 
@@ -283,6 +301,10 @@ abstract class E2ETestBase {
         private const val TOKEN_KEY = "jwt"
         private const val POLL_MS = 500L
         private const val SWIPE_MS = 300L
+
+        /** A real phone indoors can take a while for its first fix. */
+        private const val LOCATION_TIMEOUT_MS = 30_000L
+        private const val MS_PER_SECOND = 1_000L
 
         /** The star's two tints in FavoriteButton. */
         private val STAR_YELLOW = Color(red = 200, green = 200, blue = 0)
