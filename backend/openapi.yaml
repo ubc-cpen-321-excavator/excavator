@@ -144,7 +144,9 @@ paths:
       tags: [Gems]
       operationId: getNearbyGems
       summary: Gems around a point, nearest first
-      description: For the dashboard and the discovery map.
+      description: >-
+        For the dashboard and the discovery map. Gems come without `imageUrl`, to keep map queries
+        fast and off the Google photo quota; use `GET /gem/{pk}/photo` for one Gem's photo.
       parameters:
         - { $ref: '#/components/parameters/Lat' }
         - { $ref: '#/components/parameters/Lng' }
@@ -199,7 +201,8 @@ paths:
       summary: The most recently added Gems, newest first
       description: >-
         For the dashboard. With `lat` and `lng`, only the Gems within `radius` of that point;
-        without them, Gems anywhere. Give both or neither.
+        without them, Gems anywhere. Give both or neither. Each Gem comes with `imageUrl`, a
+        short-lived 400 px thumbnail (see `GemWithImage`).
       parameters:
         - name: lat
           in: query
@@ -215,7 +218,7 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 50000, default: 5000 }
         - { $ref: '#/components/parameters/Limit' }
       responses:
-        '200': { $ref: '#/components/responses/GemList' }
+        '200': { $ref: '#/components/responses/GemWithImageList' }
         '400':
           description: Only one of `lat` / `lng` given, or an invalid location, radius or limit.
           content:
@@ -238,22 +241,27 @@ paths:
     get:
       tags: [Gems]
       operationId: getGemPhoto
-      summary: Redirects to a photo of the Gem, from Google Places
+      summary: A URL of a photo of the Gem, from Google Places
       description: >-
-        Use the Gem's `photoUrl` as an image source. The image URL Google gives is short-lived,
-        so request this path again rather than storing the redirect target.
+        Answers with JSON, never a redirect. The image URL is short-lived and the response is sent
+        with `Cache-Control: no-store`, so request this path again rather than storing the URL.
       parameters:
         - name: maxWidth
           in: query
           description: Largest width of the image, in pixels.
           schema: { type: integer, minimum: 1, maximum: 4800, default: 800 }
       responses:
-        '302':
-          description: Redirect to the image.
+        '200':
+          description: The photo URL, or `null` if Google has no photo of the place.
           headers:
-            Location:
-              description: Short-lived URL of the image.
-              schema: { type: string, format: uri }
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GemPhoto' }
+              examples:
+                photo: { value: { imageUrl: 'https://lh3.googleusercontent.com/places/ANXAkqF…=s400-w800' } }
+                none: { value: { imageUrl: null } }
         '400':
           description: "`pk` is not a place ID, or `maxWidth` is invalid."
           content:
@@ -263,13 +271,11 @@ paths:
                 pk: { value: { message: Invalid Gem ID. } }
                 width: { value: { message: Invalid width. } }
         '404':
-          description: No Gem has that place ID, or Google has no photo of the place.
+          description: No Gem has that place ID.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              examples:
-                gem: { value: { message: No such Gem. } }
-                photo: { value: { message: No photo. } }
+              example: { message: No such Gem. }
         '405': { $ref: '#/components/responses/MethodNotAllowed' }
         '500':
           description: Database error.
@@ -556,9 +562,10 @@ paths:
       tags: [Favorites]
       operationId: getFavorites
       summary: The signed-in user's favorite Gems, most recently added first
+      description: Each Gem comes with `imageUrl`, a short-lived 400 px thumbnail (see `GemWithImage`).
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { $ref: '#/components/responses/GemList' }
+        '200': { $ref: '#/components/responses/GemWithImageList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '405': { $ref: '#/components/responses/MethodNotAllowed' }
         '500':
@@ -705,8 +712,8 @@ components:
         photoUrl:
           type: string
           description: >-
-            Path of the Gem's photo on this server, relative to the API base URL. Redirects to the image,
-            or answers 404 if Google has no photo of the place. See `GET /gem/{pk}/photo`.
+            Path on this server, relative to the API base URL, that answers with a URL of the Gem's photo
+            as JSON `{ imageUrl }`. Not an image source itself. See `GET /gem/{pk}/photo`.
         score: { type: number, minimum: 0, maximum: 100, description: 'GemScore: high when well rated and little known.' }
         scoreTime: { type: integer, description: 'When the score was computed, ms since epoch.' }
         nicheness: { type: number, minimum: 0, maximum: 1, description: Fewer Google reviews means more niche. }
@@ -732,6 +739,26 @@ components:
         reviewCount: 60
         ratingCount: 3
         ratingAverage: 4.7
+    ImageUrl:
+      type: string
+      format: uri
+      nullable: true
+      description: >-
+        Short-lived `https` URL of the image on Google's photo host (`*.googleusercontent.com`), or `null`
+        if Google has no photo of the place or getting it failed. Load it soon; don't store or cache it.
+    GemPhoto:
+      type: object
+      required: [imageUrl]
+      properties:
+        imageUrl: { $ref: '#/components/schemas/ImageUrl' }
+    GemWithImage:
+      description: A Gem plus a 400 px thumbnail of it, as Gem lists other than nearby send it.
+      allOf:
+        - { $ref: '#/components/schemas/Gem' }
+        - type: object
+          required: [imageUrl]
+          properties:
+            imageUrl: { $ref: '#/components/schemas/ImageUrl' }
     Comment:
       type: object
       required: [id, body]
@@ -816,6 +843,17 @@ components:
           schema:
             type: array
             items: { $ref: '#/components/schemas/Gem' }
+    GemWithImageList:
+      description: The Gems, each with a thumbnail URL; empty if there are none.
+      headers:
+        Cache-Control:
+          description: The image URLs expire, so the list must not be cached.
+          schema: { type: string, enum: [no-store] }
+      content:
+        application/json:
+          schema:
+            type: array
+            items: { $ref: '#/components/schemas/GemWithImage' }
     BadRequest:
       description: Invalid input.
       content:

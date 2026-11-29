@@ -1,6 +1,7 @@
 import request from 'supertest';
 
 import { createApp } from '../../src/app';
+import { env } from '../../src/config/env';
 import { GemModel } from '../../src/models/gemModel';
 import { UserModel } from '../../src/models/userModel';
 import { TEST_USER_DOC, bearer } from '../helpers/auth';
@@ -398,6 +399,15 @@ const STORED_JSON = {
   scoreTime: expect.any(Number),
 };
 
+/** A Google Places photo name, and the short-lived image URL Google gives for it. */
+const PHOTO = 'places/abc/photos/p1';
+const IMAGE = 'https://lh3.googleusercontent.com/image';
+
+/** @returns a stored gem document like STORED_DOC, with the given name and stored photo name. */
+function docWithPhoto(name: string, photoName: string): typeof STORED_DOC & { place: { photoName: string } } {
+  return { ...STORED_DOC, name, place: { ...STORED_DOC.place, name, photoName } };
+}
+
 /** Makes GemModel.find(...)[.sort(...)].limit(...).lean() resolve or reject with `docs`; returns the chain's mocks. */
 function mockFindChain(docs: Promise<unknown>): { sort: jest.Mock; limit: jest.Mock } {
   const chain = { sort: jest.fn(), limit: jest.fn(), lean: () => docs };
@@ -534,40 +544,122 @@ describe('Mocked: GET /gem/within', () => {
 
 // Interface GET /gem/newest
 describe('Mocked: GET /gem/newest', () => {
-  // Mocked behavior: GemModel.find returns one gem
+  // Thumbnails are only fetched from Google when an API key is configured.
+  beforeEach(() => {
+    jest.replaceProperty(env, 'google_api_key', 'test-key');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  // Mocked behavior: GemModel.find returns one gem with a stored photo name; Google returns its image URL
   // Input: GET request with limit 3
   // Expected status code: 200
-  // Expected behavior: all gems sorted newest first, limited to 3
-  // Expected output: [Gem]
+  // Expected behavior: all gems sorted newest first, limited to 3; the thumbnail is fetched at 400 px as JSON
+  //   (skipHttpRedirect), from the stored photo name, with no extra lookup; the response is not cacheable
+  // Expected output: [Gem with imageUrl]
   test('Gems found', async () => {
-    const { sort, limit } = mockFindChain(Promise.resolve([STORED_DOC]));
+    const { sort, limit } = mockFindChain(Promise.resolve([docWithPhoto('places/abc', PHOTO)]));
+    mockGetPhotoMedia.mockResolvedValue([{ photoUri: IMAGE }]);
 
     const response = await request(createApp()).get('/gem/newest').query({ limit: '3' });
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual([STORED_JSON]);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body).toEqual([{ ...STORED_JSON, imageUrl: IMAGE }]);
+    expect(response.body[0]).not.toHaveProperty('photoName');
     expect(mockedGemModel.find).toHaveBeenCalledWith({});
     expect(sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
     expect(limit).toHaveBeenCalledWith(3);
+    expect(mockGetPhotoMedia).toHaveBeenCalledWith({ name: `${PHOTO}/media`, maxWidthPx: 400, skipHttpRedirect: true });
+    expect(mockedGemModel.findOne).not.toHaveBeenCalled();
+    expect(mockGetPlace).not.toHaveBeenCalled();
   });
 
-  // Mocked behavior: GemModel.find returns one gem
+  // Mocked behavior: GemModel.find returns three gems with photos; Google answers only once all are requested
+  // Input: GET request
+  // Expected status code: 200
+  // Expected behavior: the thumbnails are fetched in parallel, not one after another; order is kept
+  // Expected output: three Gems, each with its own imageUrl
+  test('Thumbnails fetched in parallel', async () => {
+    const names = ['places/a', 'places/b', 'places/c'];
+    mockFindChain(Promise.resolve(names.map(n => docWithPhoto(n, `${n}/photos/p`))));
+    const pending: (() => void)[] = [];
+    mockGetPhotoMedia.mockImplementation(({ name }: { name: string }) => new Promise((resolve) => {
+      pending.push(() => resolve([{ photoUri: `${IMAGE}/${name.split('/')[1] ?? ''}` }]));
+      if (pending.length === names.length) {
+        // Answer in reverse, to check the results still come back in the Gems' order.
+        pending.reverse().forEach(answer => answer());
+      }
+    }));
+
+    const response = await request(createApp()).get('/gem/newest');
+
+    expect(response.status).toBe(200);
+    expect((response.body as { imageUrl: string }[]).map(g => g.imageUrl)).toEqual([`${IMAGE}/a`, `${IMAGE}/b`, `${IMAGE}/c`]);
+    expect(mockGetPhotoMedia).toHaveBeenCalledTimes(3);
+  });
+
+  // Mocked behavior: two gems with photos; Google fails (quota) for the first; gives a non-Google URL for a third
+  // Input: GET request
+  // Expected status code: 200
+  // Expected behavior: a failed thumbnail does not fail the list
+  // Expected output: imageUrl null for the failed ones, the URL for the other
+  test('Failed thumbnails are null', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockFindChain(Promise.resolve([
+      docWithPhoto('places/a', 'places/a/photos/p'),
+      docWithPhoto('places/b', 'places/b/photos/p'),
+      docWithPhoto('places/c', 'places/c/photos/p'),
+    ]));
+    mockGetPhotoMedia.mockImplementation(({ name }: { name: string }) => {
+      if (name.startsWith('places/a/')) {
+        return Promise.reject(placesError(8));
+      }
+      return Promise.resolve([{ photoUri: name.startsWith('places/b/') ? IMAGE : 'https://evil.example.com/x' }]);
+    });
+
+    const response = await request(createApp()).get('/gem/newest');
+
+    expect(response.status).toBe(200);
+    expect((response.body as { imageUrl: unknown }[]).map(g => g.imageUrl)).toEqual([null, IMAGE, null]);
+  });
+
+  // Mocked behavior: GemModel.find returns one gem with no stored photo name; Google has no photo of it
   // Input: GET request with lat, lng, radius 1000
   // Expected status code: 200
   // Expected behavior: only gems within 1000 m of [lng, lat] ($centerSphere, radius in radians), newest first
-  // Expected output: [Gem]
+  // Expected output: [Gem with imageUrl null]
   test('Gems near a point', async () => {
     const { sort } = mockFindChain(Promise.resolve([STORED_DOC]));
+    mockGetPlace.mockResolvedValue([{}]);
 
     const response = await request(createApp()).get('/gem/newest')
       .query({ lat: '49.26', lng: '-123.25', radius: '1000' });
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual([STORED_JSON]);
+    expect(response.body).toEqual([{ ...STORED_JSON, imageUrl: null }]);
     const [center, radians] = mockedGemModel.find.mock.calls[0][0]['place.location'].$geoWithin.$centerSphere as [number[], number];
     expect(center).toEqual([-123.25, 49.26]);
     expect(radians).toBeCloseTo(1000 / 6_378_100);
     expect(sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
+  });
+
+  // Mocked behavior: no Google API key is configured; GemModel.find returns one gem with a stored photo name
+  // Input: GET request
+  // Expected status code: 200
+  // Expected behavior: Google is not called
+  // Expected output: [Gem with imageUrl null]
+  test('No API key', async () => {
+    jest.replaceProperty(env, 'google_api_key', undefined);
+    mockFindChain(Promise.resolve([docWithPhoto('places/abc', PHOTO)]));
+
+    const response = await request(createApp()).get('/gem/newest');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([{ ...STORED_JSON, imageUrl: null }]);
+    expect(mockGetPhotoMedia).not.toHaveBeenCalled();
   });
 
   // Mocked behavior: none
@@ -615,9 +707,6 @@ describe('Mocked: GET /gem/newest', () => {
 
 // Interface GET /gem/:pk/photo
 describe('Mocked: GET /gem/:pk/photo', () => {
-  const PHOTO = 'places/abc/photos/p1';
-  const IMAGE = 'https://lh3.googleusercontent.com/image';
-
   /** GemModel.findOne: first the Gem, then its stored photo name. */
   function mockGemAndPhoto(photoName?: string): void {
     mockedGemModel.findOne
@@ -627,17 +716,20 @@ describe('Mocked: GET /gem/:pk/photo', () => {
 
   // Mocked behavior: the Gem has a stored photo name; Google returns its image URL
   // Input: GET /gem/abc/photo?maxWidth=400
-  // Expected status code: 302
-  // Expected behavior: Google is asked for the stored photo at width 400; nothing else is looked up or stored
-  // Expected output: redirect to the image
+  // Expected status code: 200
+  // Expected behavior: Google is asked for the stored photo at width 400 as JSON (skipHttpRedirect); nothing else
+  //   is looked up or stored; no redirect is sent and the response is not cacheable
+  // Expected output: { imageUrl }
   test('Stored photo', async () => {
     mockGemAndPhoto(PHOTO);
     mockGetPhotoMedia.mockResolvedValue([{ photoUri: IMAGE }]);
 
     const response = await request(createApp()).get('/gem/abc/photo').query({ maxWidth: '400' });
 
-    expect(response.status).toBe(302);
-    expect(response.headers.location).toBe(IMAGE);
+    expect(response.status).toBe(200);
+    expect(response.headers.location).toBeUndefined();
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body).toEqual({ imageUrl: IMAGE });
     expect(mockGetPhotoMedia).toHaveBeenCalledWith({ name: `${PHOTO}/media`, maxWidthPx: 400, skipHttpRedirect: true });
     expect(mockGetPlace).not.toHaveBeenCalled();
     expect(mockedGemModel.updateOne).not.toHaveBeenCalled();
@@ -645,9 +737,9 @@ describe('Mocked: GET /gem/:pk/photo', () => {
 
   // Mocked behavior: no stored photo name; Google Places has a photo of the place
   // Input: GET /gem/abc/photo
-  // Expected status code: 302
+  // Expected status code: 200
   // Expected behavior: the photo name is looked up on Google, stored, and fetched at the default width 800
-  // Expected output: redirect to the image
+  // Expected output: { imageUrl }
   test('Photo looked up and stored', async () => {
     mockGemAndPhoto();
     mockGetPlace.mockResolvedValue([{ photos: [{ name: PHOTO }] }]);
@@ -655,8 +747,8 @@ describe('Mocked: GET /gem/:pk/photo', () => {
 
     const response = await request(createApp()).get('/gem/abc/photo');
 
-    expect(response.status).toBe(302);
-    expect(response.headers.location).toBe(IMAGE);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ imageUrl: IMAGE });
     expect(mockGetPlace.mock.calls[0][0]).toEqual({ name: 'places/abc' });
     expect(mockedGemModel.updateOne).toHaveBeenCalledWith({ name: 'places/abc' }, { $set: { 'place.photoName': PHOTO } });
     expect(mockGetPhotoMedia).toHaveBeenCalledWith({ name: `${PHOTO}/media`, maxWidthPx: 800, skipHttpRedirect: true });
@@ -664,9 +756,9 @@ describe('Mocked: GET /gem/:pk/photo', () => {
 
   // Mocked behavior: the stored photo name has expired (Google: NOT_FOUND); the place has a new photo
   // Input: GET /gem/abc/photo
-  // Expected status code: 302
+  // Expected status code: 200
   // Expected behavior: the new photo name is looked up and stored
-  // Expected output: redirect to the new image
+  // Expected output: { imageUrl } of the new image
   test('Expired photo name', async () => {
     mockGemAndPhoto('places/abc/photos/old');
     mockGetPhotoMedia.mockRejectedValueOnce(placesError(5)).mockResolvedValueOnce([{ photoUri: IMAGE }]);
@@ -674,16 +766,16 @@ describe('Mocked: GET /gem/:pk/photo', () => {
 
     const response = await request(createApp()).get('/gem/abc/photo');
 
-    expect(response.status).toBe(302);
-    expect(response.headers.location).toBe(IMAGE);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ imageUrl: IMAGE });
     expect(mockedGemModel.updateOne).toHaveBeenCalledWith({ name: 'places/abc' }, { $set: { 'place.photoName': PHOTO } });
   });
 
   // Mocked behavior: Google does not know the Gem's place ID (e.g. a seeded demo Gem); a text search finds the place
   // Input: GET /gem/abc/photo
-  // Expected status code: 302
+  // Expected status code: 200
   // Expected behavior: searches for the display name around the Gem's location; stores the photo name found
-  // Expected output: redirect to the image
+  // Expected output: { imageUrl }
   test('Place found by text search', async () => {
     mockGemAndPhoto();
     mockGetPlace.mockRejectedValue(placesError(3));
@@ -692,7 +784,8 @@ describe('Mocked: GET /gem/:pk/photo', () => {
 
     const response = await request(createApp()).get('/gem/abc/photo');
 
-    expect(response.status).toBe(302);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ imageUrl: IMAGE });
     expect(mockSearchText.mock.calls[0][0]).toEqual({
       textQuery: 'Mitakihara Cafe',
       locationBias: { circle: { center: { latitude: 49.26, longitude: -123.25 }, radius: 500 } },
@@ -703,17 +796,17 @@ describe('Mocked: GET /gem/:pk/photo', () => {
 
   // Mocked behavior: Google Places has no photo of the place
   // Input: GET /gem/abc/photo
-  // Expected status code: 404
+  // Expected status code: 200
   // Expected behavior: nothing is stored
-  // Expected output: { message: "No photo." }
+  // Expected output: { imageUrl: null }
   test('No photo', async () => {
     mockGemAndPhoto();
     mockGetPlace.mockResolvedValue([{}]);
 
     const response = await request(createApp()).get('/gem/abc/photo');
 
-    expect(response.status).toBe(404);
-    expect(response.body).toEqual({ message: 'No photo.' });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ imageUrl: null });
     expect(mockedGemModel.updateOne).not.toHaveBeenCalled();
     expect(mockGetPhotoMedia).not.toHaveBeenCalled();
   });
@@ -801,7 +894,7 @@ describe('Mocked: GET /gem/:pk/photo', () => {
   // Mocked behavior: Google returns an image URL that is not https on a Google photo host
   // Input: GET /gem/abc/photo
   // Expected status code: 502
-  // Expected behavior: no redirect is sent
+  // Expected behavior: the URL is not passed on
   // Expected output: { message: "Google Places unavailable." }
   test.each([
     'https://evil.example.com/image',

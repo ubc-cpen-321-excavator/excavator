@@ -91,6 +91,11 @@ describe('Unmocked: GET /user/favorites', () => {
     expect(response.status).toBe(200);
     expect(names(response.body as { name: string }[])).toEqual(['places/park', 'places/cafe']);
     expect(response.body[0].place).toMatchObject({ name: 'places/park', ...UBC });
+    expect(response.headers['cache-control']).toBe('no-store');
+    // null without a Google API key; with one, the fake Gems may still get a photo from Google's text search.
+    for (const gem of response.body as { imageUrl?: unknown }[]) {
+      expect(gem.imageUrl === null || typeof gem.imageUrl === 'string').toBe(true);
+    }
   });
 
   // Input: a favorite whose Gem was deleted afterwards

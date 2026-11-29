@@ -20,6 +20,16 @@ function names(body: { name: string }[]): string[] {
   return body.map(g => g.name);
 }
 
+/**
+ * Checks every Gem in a list response has `imageUrl`: a string, or `null` (no photo, failed, or no API key set,
+ * so Google is not called). Fake test Gems may still get a real photo from Google's text search when a key is set.
+ */
+function expectImageUrls(body: { imageUrl?: unknown }[]): void {
+  for (const gem of body) {
+    expect(gem.imageUrl === null || typeof gem.imageUrl === 'string').toBe(true);
+  }
+}
+
 // Interface GET /gem
 describe('Unmocked: GET /gem', () => {
   // Input: GET /gem?name=places/cafe, a Gem stored with score 82.2
@@ -275,6 +285,8 @@ describe('Unmocked: GET /gem/newest', () => {
     expect(all.status).toBe(200);
     expect(names(all.body as { name: string }[])).toEqual(['places/third', 'places/second', 'places/first']);
     expect(names(two.body as { name: string }[])).toEqual(['places/third', 'places/second']);
+    expect(all.headers['cache-control']).toBe('no-store');
+    expectImageUrls(all.body as { imageUrl?: unknown }[]);
   });
 
   // Input: GET /gem/newest with an empty database
@@ -301,6 +313,7 @@ describe('Unmocked: GET /gem/newest', () => {
 
     expect(response.status).toBe(200);
     expect(names(response.body as { name: string }[])).toEqual(['places/ubc-new', 'places/ubc-old']);
+    expectImageUrls(response.body as { imageUrl?: unknown }[]);
   });
 
   // Input: GET /gem/newest?limit=0
@@ -347,17 +360,31 @@ describe('Unmocked: GET /gem/:pk/photo', () => {
 // Interface GET /gem/:pk/photo (with Google Places)
 describeWithPlaces('Unmocked: GET /gem/:pk/photo with Google Places', () => {
   // Input: Google Sydney stored as a Gem with no photo name; GET its photo
-  // Expected status code: 302
-  // Expected behavior: the place's first photo is looked up on Google Places and its name stored on the Gem
-  // Expected output: redirect to an https image URL
+  // Expected status code: 200
+  // Expected behavior: the place's first photo is looked up on Google Places and its name stored on the Gem; no redirect
+  // Expected output: { imageUrl } with an https URL on Google's photo host
   test('Photo of a real place', async () => {
     await seedGem(GOOGLE_SYDNEY.slice('places/'.length), AT_GOOGLE_SYDNEY);
 
     const response = await request(createApp()).get(`/gem/${GOOGLE_SYDNEY.slice('places/'.length)}/photo`);
 
-    expect(response.status).toBe(302);
-    expect(response.headers.location).toMatch(/^https:\/\//);
+    expect(response.status).toBe(200);
+    expect(response.headers.location).toBeUndefined();
+    expect((response.body as { imageUrl: string }).imageUrl).toMatch(/^https:\/\/[^/]+\.googleusercontent\.com\//);
     const stored = await GemModel.findOne({ name: GOOGLE_SYDNEY }).lean();
     expect(stored?.place.photoName?.startsWith(`${GOOGLE_SYDNEY}/photos/`)).toBe(true);
+  }, 20_000);
+
+  // Input: Google Sydney stored as a Gem with no photo name; GET /gem/newest
+  // Expected status code: 200
+  // Expected behavior: the thumbnail is looked up on Google Places
+  // Expected output: [Gem] with imageUrl an https URL on Google's photo host
+  test('Newest Gems with thumbnails', async () => {
+    await seedGem(GOOGLE_SYDNEY.slice('places/'.length), AT_GOOGLE_SYDNEY);
+
+    const response = await request(createApp()).get('/gem/newest');
+
+    expect(response.status).toBe(200);
+    expect((response.body as { imageUrl: string }[])[0]?.imageUrl).toMatch(/^https:\/\/[^/]+\.googleusercontent\.com\//);
   }, 20_000);
 });

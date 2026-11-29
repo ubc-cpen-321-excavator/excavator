@@ -202,10 +202,11 @@ gemRouter.get('/within', asyncHandler(async (req, res) => {
 /**
  * GET /gem/newest[?lat=…&lng=…[&radius=metres]][&limit=n]
  *
- * Gets the most recently added Gems, newest first. For the dashboard.
+ * Gets the most recently added Gems, newest first. For the dashboard. Each Gem has `imageUrl`: a
+ * short-lived 400 px thumbnail URL from Google, fetched in parallel, or `null` if it has none or getting it failed.
  * With `lat` / `lng`, only the Gems within `radius` of that point; without them, Gems anywhere.
  * `radius` defaults to 5000 (max 50000) and is ignored without `lat` / `lng`; `limit` defaults to 20 (max 50).
- * - 200 `[Gem, ...]`
+ * - 200 `[Gem & { imageUrl }, ...]`, `Cache-Control: no-store` (the image URLs expire).
  * - 400 `{ message: 'Invalid location.' }`: only one of `lat` / `lng` given, or either out of range.
  * - 400 `{ message: 'Invalid radius.' }` / `{ message: 'Invalid limit.' }`: not a whole number in range.
  * - 500 `{ message: 'Get Gems failed.' }`: database error.
@@ -235,42 +236,24 @@ gemRouter.get('/newest', asyncHandler(async (req, res) => {
   }
 
   try {
-    res.json(await gemService.getNewestGems(limit, near));
+    const gems = await gemService.getNewestGemsWithImages(limit, near);
+    res.set('Cache-Control', 'no-store').json(gems);
   } catch (err) {
     logError('Get newest Gems failed', err);
     res.status(500).json({ message: 'Get Gems failed.' });
   }
 }));
 
-/** Hosts Google Places serves photos from, e.g. `lh3.googleusercontent.com`. */
-const GOOGLE_PHOTO_HOST_SUFFIX = '.googleusercontent.com';
-
-/**
- * @param uri an image URL from Google Places.
- * @returns the parsed URL if it is `https` on a Google photo host, else `undefined`.
- */
-export function toGooglePhotoUrl(uri: string): URL | undefined {
-  let url: URL;
-  try {
-    url = new URL(uri);
-  } catch {
-    return undefined;
-  }
-
-  return url.protocol === 'https:' && url.hostname.endsWith(GOOGLE_PHOTO_HOST_SUFFIX) ? url : undefined;
-}
-
 /**
  * GET /gem/:pk/photo[?maxWidth=px]
  *
- * Redirects to a photo of the Gem whose place ID is `pk`, from Google Places. For image views:
- * use the Gem's `photoUrl` as the image source. `maxWidth` defaults to 800 (max 4800).
- * The image URL Google gives is short-lived, so request this path again rather than storing it.
- * - 302 to the image.
+ * Gets a URL of a photo of the Gem whose place ID is `pk`, from Google Places, as JSON (no redirect).
+ * `maxWidth` defaults to 800 (max 4800). The URL is short-lived, so the response is not cacheable:
+ * request this path again rather than storing the URL.
+ * - 200 `{ imageUrl: 'https://….googleusercontent.com/…' }`, or `{ imageUrl: null }` if Google has no photo of the place.
  * - 400 `{ message: 'Invalid Gem ID.' }`: `pk` is not a place ID; the DB is not queried.
  * - 400 `{ message: 'Invalid width.' }`: `maxWidth` is not a whole number in range.
  * - 404 `{ message: 'No such Gem.' }`: no Gem has that place ID.
- * - 404 `{ message: 'No photo.' }`: Google has no photo of the place.
  * - 500 `{ message: 'Get photo failed.' }`: database error.
  * - 502 `{ message: 'Google Places unavailable.' }`: Google Places failed, or gave a URL not on a Google photo host.
  */
@@ -294,22 +277,8 @@ gemRouter.get('/:pk/photo', asyncHandler(async (req: Request<{ pk: string }>, re
       return;
     }
 
-    const uri = await gemService.getPhotoUri(gem, maxWidth);
-    if (uri === undefined) {
-      res.status(404).json({ message: 'No photo.' });
-      return;
-    }
-
-    // Only redirect to Google's own image host, never to an arbitrary URL.
-    const photoUrl = toGooglePhotoUrl(uri);
-    if (!photoUrl) {
-      logError('Get Gem photo failed, unexpected photo URL from Google Places', uri);
-      res.status(502).json({ message: 'Google Places unavailable.' });
-      return;
-    }
-
-    // The target is Google's photo URL, not user input, and toGooglePhotoUrl only allows https *.googleusercontent.com.
-    res.redirect(302, photoUrl.href); // nosemgrep
+    const imageUrl = await gemService.getPhotoUri(gem, maxWidth);
+    res.set('Cache-Control', 'no-store').json({ imageUrl: imageUrl ?? null });
   } catch (err) {
     if (err instanceof PlacesUnavailableError) {
       logError('Get Gem photo failed, Google Places', err.cause);
