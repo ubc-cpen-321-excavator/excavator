@@ -587,10 +587,10 @@ describe('Mocked: GET /gem/newest', () => {
     mockFindChain(Promise.resolve(names.map(n => docWithPhoto(n, `${n}/photos/p`))));
     const pending: (() => void)[] = [];
     mockGetPhotoMedia.mockImplementation(({ name }: { name: string }) => new Promise((resolve) => {
-      pending.push(() => resolve([{ photoUri: `${IMAGE}/${name.split('/')[1] ?? ''}` }]));
+      pending.push(() => { resolve([{ photoUri: `${IMAGE}/${name.split('/')[1] ?? ''}` }]); });
       if (pending.length === names.length) {
         // Answer in reverse, to check the results still come back in the Gems' order.
-        pending.reverse().forEach(answer => answer());
+        pending.reverse().forEach(answer => { answer(); });
       }
     }));
 

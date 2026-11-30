@@ -66,21 +66,15 @@ export const PHOTO_FETCH_CONCURRENCY = 10;
 export type GemWithImage = Gem & { imageUrl: string | null };
 
 /**
- * Runs `fn` on every item, at most `limit` at a time.
+ * Runs `fn` on every item, `batchSize` at a time: each batch starts once the one before it has finished.
  *
  * @returns the results, in the order of `items`.
  */
-async function mapConcurrent<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array<R>(items.length);
-  let next = 0;
-  async function worker(): Promise<void> {
-    while (next < items.length) {
-      const i = next++;
-      results[i] = await fn(items[i] as T);
-    }
+async function mapInBatches<T, R>(items: T[], batchSize: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  for (let start = 0; start < items.length; start += batchSize) {
+    results.push(...await Promise.all(items.slice(start, start + batchSize).map(fn)));
   }
-
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return results;
 }
 
@@ -410,7 +404,7 @@ class GemService {
    * @returns the Gems, in the same order, each with `imageUrl` set (`null` if it has no photo or getting it failed).
    */
   private async withImageUrls(stored: StoredGem[]): Promise<GemWithImage[]> {
-    return mapConcurrent(stored, PHOTO_FETCH_CONCURRENCY, async ({ gem, photoName }) =>
+    return mapInBatches(stored, PHOTO_FETCH_CONCURRENCY, async ({ gem, photoName }) =>
       Object.assign(gem, { imageUrl: await this.imageUrlOrNull(gem, photoName) }));
   }
 
