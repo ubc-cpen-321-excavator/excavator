@@ -23,6 +23,7 @@
 | 2026-11-18 | 3.4, 3.5, 4.1, 4.6 | `GET /place/nearby` leaves out places that are already gems instead of marking them with `isGem`, so the list when adding a gem only shows places that can be added. |
 | 2026-11-18 | 4.1 | Favorites: `POST /user/favorites` returns the whole gem, like `GET /user/favorites`, instead of only its name, so the app can show it without another request. |
 | 2026-11-18 | 4.1, 4.2 | Ratings: two users rating a gem at once could leave the older totals and Gem Score stored (found in peer review). Each rating now takes a sequence number, and only the latest rating's totals are saved. |
+| 2026-11-29 | 3.5 | Add a Gem 4b, 5b and 5c and Make comments 2b now give the messages the app actually shows. |
 
 ---
 
@@ -101,17 +102,17 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 - 4a. There are no places within 200 m (for the selected filters).
   - 4a1. The app shows "No places found within 200 m".
   - 4a2. The User can change the filters or move and try again.
-- 4b. A selected filter is not a type Google Places knows.
-  - 4b1. The app shows "Unknown filter, try another".
+- 4b. Google Places rejects one of the selected filters as a place type.
+  - 4b1. The app shows "Invalid place type." with an "Ok" button that closes the list.
 - 4c. Google Places is unavailable.
   - 4c1. The app shows "Can't reach Google right now, try again later".
 - 5a. The place is already a gem (for example, another User added it at almost the same time).
   - 5a1. The app shows that the place is already a gem.
   - 5a2. The map is updated, so the place shows up as a gem.
-- 5b. The User is more than 200 m from the place.
-  - 5b1. The app shows "Move closer to the place to add it".
+- 5b. The User is more than 200 m from the place (for example, they moved after the list was loaded).
+  - 5b1. The app shows "Error: Too far from place." and the gem is not added.
 - 5c. The place no longer exists on Google Places.
-  - 5c1. The app shows "This place can't be added".
+  - 5c1. The app shows "Error: Place does not exist." and the gem is not added.
 - 5d. The User's login has expired.
   - 5d1. The app returns to the sign-in screen; after signing in, the User can try again.
 - 5e. The gem can't be added (no connection, a server error, or Google Places is unavailable).
@@ -213,7 +214,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 - 2a. The comments can't be loaded (no connection, or a server error).
   - 2a1. The app shows "Couldn't load comments" and a retry option.
 - 2b. The gem has no comments yet.
-  - 2b1. The app shows "No comments yet, be the first".
+  - 2b1. The app shows "No comments yet!".
 - 3a. The comment is empty or only spaces.
   - 3a1. The "Post" button stays disabled.
 - 3b. The comment is longer than 1000 characters.
