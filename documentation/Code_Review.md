@@ -7,7 +7,7 @@
 | 2026-11-04 | 2.1, 2.2, 2.3, 2.4 | Recorded the commit Codacy analysed and justified each issue it reports. |
 | 2026-11-18 | 2.4 | Moved two "unsafe use of `any`" issues in `findNearbyPlaces` to their new lines after it started leaving out existing gems (commit `20b398c`); same false positive, same justification. |
 | 2026-11-18 | 3.1, 3.2, 3.3 | Added the peer review we performed of TradeOff, the review we received from them, and the changes we made in response (including the fix for the concurrent-ratings fault they found). |
-| 2026-11-28 | 2.4, 3.1, 3.2 | Fixed the Codacy issues that could be fixed (Markdown style, PowerShell verbs and output, pinned GitHub Actions, non-root Docker user, mongoose security update, long Kotlin functions and constructor, private-member comments, generic catches where specific ones fit) and justified the 25 that remain; made the review headings real headings. |
+| 2026-11-29 | 2.4, 3.1, 3.2 | Fixed the Codacy issues that could be fixed (Markdown style, PowerShell verbs and output, pinned GitHub Actions, non-root Docker user, mongoose security update, long Kotlin functions and constructor, private-member comments, generic catches where specific ones fit, the thumbnail helper's indexed writes, and void arrow functions in tests) and justified the 25 that remain; made the review headings real headings. |
 
 ---
 
@@ -33,133 +33,133 @@ The 25 issues Codacy reports after our fixes are listed below by code pattern. T
 
   1. **Issue**
 
-     - **Location in Git:** [`backend/src/services/gemService.ts#L361`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/backend/src/services/gemService.ts#L361)
+     - **Location in Git:** [`backend/src/services/gemService.ts#L355`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/backend/src/services/gemService.ts#L355)
      - **Justification:** Codacy runs ESLint without installing our dependencies, so their types cannot be resolved and everything derived from them becomes `any`. Here `@googlemaps/places` is missing: with it installed, `candidates` is typed `PlaceCandidate[]` (each built by `candidateFromGoogle`, which checks every field Google returns), so `candidates.map(c => c.name)` is the `string[]` that `namesIn` takes. Our strict `tsc` type check (`npm run typecheck`, run in CI) passes with no `any`.
 
   2. **Issue**
 
-     - **Location in Git:** [`backend/src/services/gemService.ts#L361`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/backend/src/services/gemService.ts#L361)
+     - **Location in Git:** [`backend/src/services/gemService.ts#L355`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/backend/src/services/gemService.ts#L355)
      - **Justification:** The same line, reported a second time as an unsafe return of the mapped names. Same cause: with `@googlemaps/places` loaded, `c.name` is a `string`.
 
   3. **Issue**
 
-     - **Location in Git:** [`backend/src/services/gemService.ts#L363`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/backend/src/services/gemService.ts#L363)
+     - **Location in Git:** [`backend/src/services/gemService.ts#L357`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/backend/src/services/gemService.ts#L357)
      - **Justification:** Same cause, reported as an unsafe argument: `c.name` is a `string` once `@googlemaps/places` is resolved, which is what `Set<string>.has` takes.
 
   4. **Issue**
 
-     - **Location in Git:** [`backend/src/services/gemService.ts#L363`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/backend/src/services/gemService.ts#L363)
+     - **Location in Git:** [`backend/src/services/gemService.ts#L357`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/backend/src/services/gemService.ts#L357)
      - **Justification:** Same cause, reported as an "error typed" return: `candidates.filter(...)` is `PlaceCandidate[]` when the dependency types load, matching the method's declared return type, and `tsc` checks it.
 
   5. **Issue**
 
-     - **Location in Git:** [`backend/src/services/authService.ts#L195`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/backend/src/services/authService.ts#L195)
+     - **Location in Git:** [`backend/src/services/authService.ts#L195`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/backend/src/services/authService.ts#L195)
      - **Justification:** Codacy cannot load the `google-auth-library` types, so `payload.sub` looks like `any`. It is typed `string` in the library, and the check a few lines above already rejects a payload without `sub`, so a non-empty string is always passed. The Google name fields, which really are untyped, are read as `unknown` and checked with `nonEmpty`.
 
   6. **Issue**
 
-     - **Location in Git:** [`backend/tests/helpers/db.ts#L21`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/backend/tests/helpers/db.ts#L21)
+     - **Location in Git:** [`backend/tests/helpers/db.ts#L21`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/backend/tests/helpers/db.ts#L21)
      - **Justification:** Test helper. `MongoMemoryServer` is only seen as `any` because Codacy does not install `mongodb-memory-server`; with it installed the union `MongoMemoryServer | undefined` is meaningful (undefined before `startDb` and after `stopDb`) and `tsc` accepts it.
 
   7. **Issue**
 
-     - **Location in Git:** [`backend/tests/helpers/db.ts#L29`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/backend/tests/helpers/db.ts#L29)
+     - **Location in Git:** [`backend/tests/helpers/db.ts#L29`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/backend/tests/helpers/db.ts#L29)
      - **Justification:** Test helper, same cause: `getUri()` returns `string` in `mongodb-memory-server`, which Codacy does not load.
 
   8. **Issue**
 
-     - **Location in Git:** [`backend/tests/no-mock/rating.test.ts#L66`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/backend/tests/no-mock/rating.test.ts#L66)
+     - **Location in Git:** [`backend/tests/no-mock/rating.test.ts#L66`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/backend/tests/no-mock/rating.test.ts#L66)
      - **Justification:** Test, same cause: Codacy does not install `supertest`, so the response looks like `any`; it is a `supertest` `Response`. The `.then` is needed: it starts the first request right away (a `supertest` request only runs once awaited or `then`-ed), so the test can pause it mid-rating and send the second, concurrent rating.
 
 - **Code Pattern: Inline HTML in Markdown (MD033: `<br>`)**
 
   1. **Issue**
 
-     - **Location in Git:** [`documentation/Testing.md#L197`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/documentation/Testing.md#L197)
+     - **Location in Git:** [`documentation/Testing.md#L197`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/documentation/Testing.md#L197)
      - **Justification:** The course template for section 4 maps each step of a use case to its test steps in a two-column Markdown table. A Markdown table cell cannot contain a line break, and `<br>` is the only way to put each test step on its own line in a cell (GitHub renders it, and it is the form GitHub documents for this). Joining the steps into one paragraph would hide where one step ends and the next begins, so we kept `<br>`. It is plain formatting, not HTML content or scripts.
 
   2. **Issue**
 
-     - **Location in Git:** [`documentation/Testing.md#L199`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/documentation/Testing.md#L199)
+     - **Location in Git:** [`documentation/Testing.md#L199`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/documentation/Testing.md#L199)
      - **Justification:** Same as above: `<br>` separates the test steps inside one cell of the use-case test table.
 
   3. **Issue**
 
-     - **Location in Git:** [`documentation/Testing.md#L200`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/documentation/Testing.md#L200)
+     - **Location in Git:** [`documentation/Testing.md#L200`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/documentation/Testing.md#L200)
      - **Justification:** Same as above: `<br>` separates the test steps inside one cell of the use-case test table.
 
   4. **Issue**
 
-     - **Location in Git:** [`documentation/Testing.md#L201`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/documentation/Testing.md#L201)
+     - **Location in Git:** [`documentation/Testing.md#L201`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/documentation/Testing.md#L201)
      - **Justification:** Same as above: `<br>` separates the test steps inside one cell of the use-case test table.
 
   5. **Issue**
 
-     - **Location in Git:** [`documentation/Testing.md#L202`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/documentation/Testing.md#L202)
+     - **Location in Git:** [`documentation/Testing.md#L202`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/documentation/Testing.md#L202)
      - **Justification:** Same as above: `<br>` separates the test steps inside one cell of the use-case test table.
 
   6. **Issue**
 
-     - **Location in Git:** [`documentation/Testing.md#L214`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/documentation/Testing.md#L214)
+     - **Location in Git:** [`documentation/Testing.md#L214`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/documentation/Testing.md#L214)
      - **Justification:** Same as above: `<br>` separates the test steps inside one cell of the use-case test table.
 
   7. **Issue**
 
-     - **Location in Git:** [`documentation/Testing.md#L216`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/documentation/Testing.md#L216)
+     - **Location in Git:** [`documentation/Testing.md#L216`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/documentation/Testing.md#L216)
      - **Justification:** Same as above: `<br>` separates the test steps inside one cell of the use-case test table.
 
   8. **Issue**
 
-     - **Location in Git:** [`documentation/Testing.md#L217`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/documentation/Testing.md#L217)
+     - **Location in Git:** [`documentation/Testing.md#L217`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/documentation/Testing.md#L217)
      - **Justification:** Same as above: `<br>` separates the test steps inside one cell of the use-case test table.
 
   9. **Issue**
 
-     - **Location in Git:** [`documentation/Testing.md#L229`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/documentation/Testing.md#L229)
+     - **Location in Git:** [`documentation/Testing.md#L229`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/documentation/Testing.md#L229)
      - **Justification:** Same as above: `<br>` separates the test steps inside one cell of the use-case test table.
 
   10. **Issue**
 
-      - **Location in Git:** [`documentation/Testing.md#L230`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/documentation/Testing.md#L230)
+      - **Location in Git:** [`documentation/Testing.md#L230`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/documentation/Testing.md#L230)
       - **Justification:** Same as above: `<br>` separates the test steps inside one cell of the use-case test table.
 
   11. **Issue**
 
-      - **Location in Git:** [`documentation/Testing.md#L231`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/documentation/Testing.md#L231)
+      - **Location in Git:** [`documentation/Testing.md#L231`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/documentation/Testing.md#L231)
       - **Justification:** Same as above: `<br>` separates the test steps inside one cell of the use-case test table.
 
   12. **Issue**
 
-      - **Location in Git:** [`documentation/Testing.md#L244`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/documentation/Testing.md#L244)
+      - **Location in Git:** [`documentation/Testing.md#L244`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/documentation/Testing.md#L244)
       - **Justification:** Same as above: `<br>` separates the test steps inside one cell of the use-case test table.
 
   13. **Issue**
 
-      - **Location in Git:** [`documentation/Testing.md#L245`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/documentation/Testing.md#L245)
+      - **Location in Git:** [`documentation/Testing.md#L245`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/documentation/Testing.md#L245)
       - **Justification:** Same as above: `<br>` separates the test steps inside one cell of the use-case test table.
 
   14. **Issue**
 
-      - **Location in Git:** [`documentation/Testing.md#L246`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/documentation/Testing.md#L246)
+      - **Location in Git:** [`documentation/Testing.md#L246`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/documentation/Testing.md#L246)
       - **Justification:** Same as above: `<br>` separates the test steps inside one cell of the use-case test table.
 
 - **Code Pattern: Caught exception is too generic**
 
   1. **Issue**
 
-     - **Location in Git:** [`data/remote/websocket/DashboardLiveUpdatesClient.kt#L111`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/frontend/app/src/main/java/com/example/cpen321application/data/remote/websocket/DashboardLiveUpdatesClient.kt#L111)
+     - **Location in Git:** [`data/remote/websocket/DashboardLiveUpdatesClient.kt#L111`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/frontend/app/src/main/java/com/example/cpen321application/data/remote/websocket/DashboardLiveUpdatesClient.kt#L111)
      - **Justification:** Deliberate. This parses messages from the network, and a malformed message can throw several unrelated exceptions (`JsonSyntaxException`, `IllegalStateException`, `UnsupportedOperationException`, `ClassCastException`, `NumberFormatException`, `NullPointerException`). Any of them means the same thing: drop the message, log it, and keep the live feed running, instead of crashing the socket listener.
 
   2. **Issue**
 
-     - **Location in Git:** [`data/repositories/BaseRemoteRepo.kt#L58`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/frontend/app/src/main/java/com/example/cpen321application/data/repositories/BaseRemoteRepo.kt#L58)
+     - **Location in Git:** [`data/repositories/BaseRemoteRepo.kt#L58`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/frontend/app/src/main/java/com/example/cpen321application/data/repositories/BaseRemoteRepo.kt#L58)
      - **Justification:** Deliberate. This is the last fallback of the wrapper every API call goes through: network and HTTP errors are already caught above it with their own messages, and this one turns anything else (for example a response body that does not match the expected JSON) into "Something went wrong" instead of crashing the app. Coroutine cancellation is rethrown first, so closing a screen still stops its requests.
 
 - **Code Pattern: File is too long (Lizard)**
 
   1. **Issue**
 
-     - **Location in Git:** [`backend/package-lock.json#L1`](https://github.com/ubc-cpen-321-excavator/excavator/blob/eb103a6993665757722cd218b86497eb3cbf3a36/backend/package-lock.json#L1)
+     - **Location in Git:** [`backend/package-lock.json#L1`](https://github.com/ubc-cpen-321-excavator/excavator/blob/caf7fe1246f7141890632df0be5e4c8ad147b2b1/backend/package-lock.json#L1)
      - **Justification:** Generated by npm, not written by us: it pins the exact version of every dependency so that every install, CI run and deploy gets the same packages. Its length is set by the dependency tree, and it must be committed as npm writes it.
 
 ---
