@@ -19,9 +19,13 @@ $Root = (Resolve-Path (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Pat
 $BackendDir = Join-Path $Root 'backend'
 $NfrDir = Join-Path $BackendDir 'tests\nfr'
 
-function Info($msg) { Write-Host "==> $msg" -ForegroundColor Blue }
-function Warn($msg) { Write-Host "WARN: $msg" -ForegroundColor Yellow }
-function Die($msg)  { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 1 }
+# Show- verb: these print status lines for the person running the script, in colour, so they go to the host (Write-Host), not the output stream.
+function Show-Message([string]$Text, [string]$Color) {
+    if ($Color) { Write-Host $Text -ForegroundColor $Color } else { Write-Host $Text }
+}
+function Info($msg) { Show-Message -Text "==> $msg" -Color Blue }
+function Warn($msg) { Show-Message -Text "WARN: $msg" -Color Yellow }
+function Die($msg)  { Show-Message -Text "ERROR: $msg" -Color Red; exit 1 }
 
 function HasTestFiles($dir, $pattern) {
     if (-not (Test-Path $dir)) { return $false }
@@ -71,5 +75,5 @@ finally {
     Pop-Location
 }
 
-Write-Host ""
+Show-Message -Text ''
 Info "Backend NFR tests finished."

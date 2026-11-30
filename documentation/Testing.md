@@ -27,12 +27,12 @@ The no-mock tests that call the real Google Places API (marked "with Google Plac
 
 | **Interface** | **Describe Group Location, No Mocks** | **Describe Group Location, With Mocks** | **Mocked Components** |
 | --- | --- | --- | --- |
-| **GET /gem** | [`tests/no-mock/gem.test.ts#L24`](../backend/tests/no-mock/gem.test.ts#L24) | [`tests/mock/gem.test.ts#L65`](../backend/tests/mock/gem.test.ts#L65) | gems collection |
-| **POST /gem** | [`tests/no-mock/gem.test.ts#L68`](../backend/tests/no-mock/gem.test.ts#L68), [`tests/no-mock/gem.test.ts#L120`](../backend/tests/no-mock/gem.test.ts#L120) | [`tests/mock/gem.test.ts#L195`](../backend/tests/mock/gem.test.ts#L195), [`tests/mock/gem.test.ts#L311`](../backend/tests/mock/gem.test.ts#L311), [`tests/mock/gem.test.ts#L349`](../backend/tests/mock/gem.test.ts#L349) | gems collection, users collection (login check), Google Places API |
-| **GET /gem/nearby** | [`tests/no-mock/gem.test.ts#L162`](../backend/tests/no-mock/gem.test.ts#L162) | [`tests/mock/gem.test.ts#L411`](../backend/tests/mock/gem.test.ts#L411) | gems collection |
-| **GET /gem/within** | [`tests/no-mock/gem.test.ts#L219`](../backend/tests/no-mock/gem.test.ts#L219) | [`tests/mock/gem.test.ts#L483`](../backend/tests/mock/gem.test.ts#L483) | gems collection |
-| **GET /gem/newest** | [`tests/no-mock/gem.test.ts#L262`](../backend/tests/no-mock/gem.test.ts#L262) | [`tests/mock/gem.test.ts#L536`](../backend/tests/mock/gem.test.ts#L536) | gems collection |
-| **GET /gem/:pk/photo** | [`tests/no-mock/gem.test.ts#L318`](../backend/tests/no-mock/gem.test.ts#L318), [`tests/no-mock/gem.test.ts#L348`](../backend/tests/no-mock/gem.test.ts#L348) | [`tests/mock/gem.test.ts#L617`](../backend/tests/mock/gem.test.ts#L617) | gems collection, Google Places API |
+| **GET /gem** | [`tests/no-mock/gem.test.ts#L32`](../backend/tests/no-mock/gem.test.ts#L32) | [`tests/mock/gem.test.ts#L66`](../backend/tests/mock/gem.test.ts#L66) | gems collection |
+| **POST /gem** | [`tests/no-mock/gem.test.ts#L76`](../backend/tests/no-mock/gem.test.ts#L76), [`tests/no-mock/gem.test.ts#L128`](../backend/tests/no-mock/gem.test.ts#L128) | [`tests/mock/gem.test.ts#L196`](../backend/tests/mock/gem.test.ts#L196), [`tests/mock/gem.test.ts#L312`](../backend/tests/mock/gem.test.ts#L312), [`tests/mock/gem.test.ts#L350`](../backend/tests/mock/gem.test.ts#L350) | gems collection, users collection (login check), Google Places API |
+| **GET /gem/nearby** | [`tests/no-mock/gem.test.ts#L170`](../backend/tests/no-mock/gem.test.ts#L170) | [`tests/mock/gem.test.ts#L421`](../backend/tests/mock/gem.test.ts#L421) | gems collection |
+| **GET /gem/within** | [`tests/no-mock/gem.test.ts#L227`](../backend/tests/no-mock/gem.test.ts#L227) | [`tests/mock/gem.test.ts#L493`](../backend/tests/mock/gem.test.ts#L493) | gems collection |
+| **GET /gem/newest** | [`tests/no-mock/gem.test.ts#L270`](../backend/tests/no-mock/gem.test.ts#L270) | [`tests/mock/gem.test.ts#L546`](../backend/tests/mock/gem.test.ts#L546) | gems collection, Google Places API (thumbnails) |
+| **GET /gem/:pk/photo** | [`tests/no-mock/gem.test.ts#L339`](../backend/tests/no-mock/gem.test.ts#L339), [`tests/no-mock/gem.test.ts#L369`](../backend/tests/no-mock/gem.test.ts#L369) | [`tests/mock/gemPhoto.test.ts#L52`](../backend/tests/mock/gemPhoto.test.ts#L52) | gems collection, Google Places API |
 | **GET /gem/:pk/comments** | [`tests/no-mock/comment.test.ts#L68`](../backend/tests/no-mock/comment.test.ts#L68) | [`tests/mock/comment.test.ts#L51`](../backend/tests/mock/comment.test.ts#L51) | comments collection, gems collection |
 | **POST /gem/:pk/comments** | [`tests/no-mock/comment.test.ts#L17`](../backend/tests/no-mock/comment.test.ts#L17) | [`tests/mock/comment.test.ts#L150`](../backend/tests/mock/comment.test.ts#L150) | comments collection, gems collection, users collection (login check) |
 | **PUT /gem/:pk/rating** | [`tests/no-mock/rating.test.ts#L21`](../backend/tests/no-mock/rating.test.ts#L21) | [`tests/mock/rating.test.ts#L56`](../backend/tests/mock/rating.test.ts#L56) | ratings collection, gems collection, users collection (login check), Live Feed |
@@ -41,9 +41,9 @@ The no-mock tests that call the real Google Places API (marked "with Google Plac
 | **POST /user/auth/google** | [`tests/no-mock/auth.test.ts#L15`](../backend/tests/no-mock/auth.test.ts#L15) | [`tests/mock/auth.test.ts#L35`](../backend/tests/mock/auth.test.ts#L35) | Google Sign-In, users collection |
 | **Login check (`reqJwt`, all routes requiring login)** | [`tests/no-mock/auth.test.ts#L47`](../backend/tests/no-mock/auth.test.ts#L47) | [`tests/mock/auth.test.ts#L119`](../backend/tests/mock/auth.test.ts#L119) | users collection |
 | **GET /user/me** | [`tests/no-mock/profile.test.ts#L16`](../backend/tests/no-mock/profile.test.ts#L16) | [`tests/mock/auth.test.ts#L119`](../backend/tests/mock/auth.test.ts#L119) | users collection |
-| **GET /user/favorites** | [`tests/no-mock/favorite.test.ts#L78`](../backend/tests/no-mock/favorite.test.ts#L78) | [`tests/mock/favorite.test.ts#L61`](../backend/tests/mock/favorite.test.ts#L61) | favorites collection, gems collection, users collection (login check) |
-| **POST /user/favorites** | [`tests/no-mock/favorite.test.ts#L25`](../backend/tests/no-mock/favorite.test.ts#L25) | [`tests/mock/favorite.test.ts#L121`](../backend/tests/mock/favorite.test.ts#L121) | favorites collection, gems collection, users collection (login check) |
-| **DELETE /user/favorites/:placeId** | [`tests/no-mock/favorite.test.ts#L111`](../backend/tests/no-mock/favorite.test.ts#L111) | [`tests/mock/favorite.test.ts#L218`](../backend/tests/mock/favorite.test.ts#L218) | favorites collection, users collection (login check) |
+| **GET /user/favorites** | [`tests/no-mock/favorite.test.ts#L85`](../backend/tests/no-mock/favorite.test.ts#L85) | [`tests/mock/favorite.test.ts#L69`](../backend/tests/mock/favorite.test.ts#L69) | favorites collection, gems collection, users collection (login check), Google Places API (thumbnails) |
+| **POST /user/favorites** | [`tests/no-mock/favorite.test.ts#L32`](../backend/tests/no-mock/favorite.test.ts#L32) | [`tests/mock/favorite.test.ts#L147`](../backend/tests/mock/favorite.test.ts#L147) | favorites collection, gems collection, users collection (login check) |
+| **DELETE /user/favorites/:placeId** | [`tests/no-mock/favorite.test.ts#L120`](../backend/tests/no-mock/favorite.test.ts#L120) | [`tests/mock/favorite.test.ts#L244`](../backend/tests/mock/favorite.test.ts#L244) | favorites collection, users collection (login check) |
 | **WebSocket /feed** | [`tests/no-mock/feed.test.ts#L40`](../backend/tests/no-mock/feed.test.ts#L40) | [`tests/mock/feed.test.ts#L73`](../backend/tests/mock/feed.test.ts#L73) | gems collection, users collection, Google Places API (gems are added through POST /gem) |
 
 #### 2.1.2. Commit Hash Where Tests Run
@@ -152,7 +152,7 @@ Run them with `./scripts/run-backend-nfr-tests.sh`, or `npm test -- tests/nfr/` 
 
 ## 4. Front-end Test Specification
 
-### 4.1. Location in Git of Front-end Test Suite:
+### 4.1. Location in Git of Front-end Test Suite
 
 `frontend/app/src/androidTest/e2e/`
 
@@ -204,7 +204,6 @@ The script runs each test in its own instrumentation process, prints a pass/fail
   - **Test Logs:**
   - ![Add gem test logs](images/addGemE2ETest.png)
 
-
 - **Use Case: Make comments (Use Case 5)**
 
   - **Test:** `CommentOnGemE2ETest.addCommentToExistingGem`
@@ -220,7 +219,6 @@ The script runs each test in its own instrumentation process, prints a pass/fail
   - **Test Logs:**
   - ![Add a comment to a gem test logs](images/addCommentE2ETest.png)
 
-
 - **Use Case: Mark a Gem as favorite**
 
   - **Test:** `FavoriteGemE2ETest.addGemAsFavorite`
@@ -234,7 +232,6 @@ The script runs each test in its own instrumentation process, prints a pass/fail
 
   - **Test Logs:**
   - ![Add gem as favorite test logs](images/addFavoriteE2ETest.png)
-
 
 - **Use Case: Remove a favorite**
 
@@ -250,4 +247,3 @@ The script runs each test in its own instrumentation process, prints a pass/fail
 
   - **Test Logs:**
   - ![remove favorite gems test logs](images/removeFavoriteE2ETest.png)
-

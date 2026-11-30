@@ -50,56 +50,13 @@ fun LocalRating(
 
     LaunchedEffect(initialRating) { rating = roundToHalfStar(initialRating) }
 
-    val filledColor = Color(0xFFFFC107)
-    val outlineColor = MaterialTheme.colorScheme.outline
-
-    Column (modifier = modifier){
-        Canvas(
-            modifier = modifier
-                .size(width = starSize * STAR_COUNT, height = starSize)
-                .semantics { contentDescription = "Rating: $rating out of 5 stars" }
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val starWidthPx = size.width / STAR_COUNT.toFloat()
-
-                        fun ratingAt(x: Float): Float =
-                            (ceil(x / starWidthPx * 2f) / 2f).coerceIn(0.5f, STAR_COUNT.toFloat())
-
-                        val down = awaitFirstDown()
-                        rating = ratingAt(down.position.x)
-                        down.consume()
-
-                        do {
-                            val event = awaitPointerEvent()
-                            event.changes.firstOrNull()?.let { change ->
-                                if (change.pressed) {
-                                    rating = ratingAt(change.position.x)
-                                    change.consume()
-                                }
-                            }
-                        } while (event.changes.any { it.pressed })
-
-                        // Finger released
-                        editingRating = true
-                    }
-                }
-        ) {
-            val starPx = size.width / STAR_COUNT
-            for (i in 0 until STAR_COUNT) {
-                val left = i * starPx
-                val path = starPath(cx = left + starPx / 2f, cy = size.height / 2f, outer = starPx * 0.45f)
-                val fillFraction = (rating - i).coerceIn(0f, 1f)
-
-                if (fillFraction > 0f) {
-                    clipRect(left = left, top = 0f, right = left + starPx * fillFraction, bottom = size.height) {
-                        drawPath(path, filledColor)
-                    }
-                }
-                drawPath(path, outlineColor, style = Stroke(width = 3f))
-            }
-        }
-    }
-
+    StarRatingCanvas(
+        modifier = modifier,
+        rating = rating,
+        starSize = starSize,
+        onRatingDrag = { rating = it },
+        onRatingReleased = { editingRating = true },
+    )
 
     if (editingRating) {
         GemRatingOptions(
@@ -121,6 +78,67 @@ fun LocalRating(
         )
     }
 
+}
+
+// The five stars, filled up to `rating`; dragging across them reports the half-star under the finger,
+// and lifting the finger reports that the user has picked a rating.
+@Composable
+private fun StarRatingCanvas(
+    modifier: Modifier,
+    rating: Float,
+    starSize: Dp,
+    onRatingDrag: (Float) -> Unit,
+    onRatingReleased: () -> Unit,
+) {
+    val filledColor = Color(0xFFFFC107)
+    val outlineColor = MaterialTheme.colorScheme.outline
+
+    Column (modifier = modifier){
+        Canvas(
+            modifier = modifier
+                .size(width = starSize * STAR_COUNT, height = starSize)
+                .semantics { contentDescription = "Rating: $rating out of 5 stars" }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val starWidthPx = size.width / STAR_COUNT.toFloat()
+
+                        fun ratingAt(x: Float): Float =
+                            (ceil(x / starWidthPx * 2f) / 2f).coerceIn(0.5f, STAR_COUNT.toFloat())
+
+                        val down = awaitFirstDown()
+                        onRatingDrag(ratingAt(down.position.x))
+                        down.consume()
+
+                        do {
+                            val event = awaitPointerEvent()
+                            event.changes.firstOrNull()?.let { change ->
+                                if (change.pressed) {
+                                    onRatingDrag(ratingAt(change.position.x))
+                                    change.consume()
+                                }
+                            }
+                        } while (event.changes.any { it.pressed })
+
+                        // Finger released
+                        onRatingReleased()
+                    }
+                }
+        ) {
+            val starPx = size.width / STAR_COUNT
+            for (i in 0 until STAR_COUNT) {
+                val left = i * starPx
+                val path = starPath(cx = left + starPx / 2f, cy = size.height / 2f, outer = starPx * 0.45f)
+                val fillFraction = (rating - i).coerceIn(0f, 1f)
+
+                if (fillFraction > 0f) {
+                    clipRect(left = left, top = 0f, right = left + starPx * fillFraction, bottom = size.height) {
+                        drawPath(path, filledColor)
+                    }
+                }
+                drawPath(path, outlineColor, style = Stroke(width = 3f))
+            }
+        }
+    }
 }
 
 private fun starPath(cx: Float, cy: Float, outer: Float): Path {

@@ -16,8 +16,10 @@ import com.example.cpen321application.domain.usecases.gem.AddGemUseCase
 import com.example.cpen321application.domain.usecases.gem.GetGemCandidatesUseCase
 import com.example.cpen321application.domain.usecases.gem.GetNearestGemsUseCase
 import com.example.cpen321application.domain.usecases.gem.GetNewestGemsUseCase
+import com.example.cpen321application.domain.usecases.gem.GemUseCases
 import com.example.cpen321application.domain.usecases.gem.favorites.AddFavoriteGemUseCase
 import com.example.cpen321application.domain.usecases.gem.favorites.DeleteFavoriteGemUseCase
+import com.example.cpen321application.domain.usecases.gem.favorites.FavoriteGemUseCases
 import com.example.cpen321application.domain.usecases.gem.favorites.GetFavoriteGemsUseCase
 import com.example.cpen321application.domain.usecases.gem.ratings.UpdateGemRatingUseCase
 import com.example.cpen321application.utils.location.Coordinates
@@ -52,21 +54,21 @@ import javax.inject.Inject
 @HiltViewModel
 class GemViewModel @Inject constructor(
     private val locationUtil: LocationUtil,
-
-    private val getNearestGemsUseCase: GetNearestGemsUseCase,
-    private val getNewestGemsUseCase: GetNewestGemsUseCase,
-    private val addGemUseCase: AddGemUseCase,
-    private val getGemCandidatesUseCase: GetGemCandidatesUseCase,
-
-    private val getFavoriteGemsUseCase: GetFavoriteGemsUseCase,
-    private val addFavoriteGemUseCase: AddFavoriteGemUseCase,
-    private val deleteFavoriteGemUseCase: DeleteFavoriteGemUseCase,
-
+    gemUseCases: GemUseCases,
+    favoriteGemUseCases: FavoriteGemUseCases,
     private val updateGemRatingUseCase: UpdateGemRatingUseCase,
-
     private val liveUpdatesClient: DashboardLiveUpdatesClient,
     @param:InjectGemMapper private val mapper: Mapper<Gem, GemDTO>
 ) : BaseViewModel() {
+
+    private val getNearestGemsUseCase = gemUseCases.getNearestGems
+    private val getNewestGemsUseCase = gemUseCases.getNewestGems
+    private val addGemUseCase = gemUseCases.addGem
+    private val getGemCandidatesUseCase = gemUseCases.getGemCandidates
+
+    private val getFavoriteGemsUseCase = favoriteGemUseCases.getFavoriteGems
+    private val addFavoriteGemUseCase = favoriteGemUseCases.addFavoriteGem
+    private val deleteFavoriteGemUseCase = favoriteGemUseCases.deleteFavoriteGem
 
     private val _uiState = MutableStateFlow<UiState<List<Gem>>>(UiState(emptyList()))
 
@@ -76,7 +78,7 @@ class GemViewModel @Inject constructor(
 
     private val _newestGems = MutableStateFlow<UiState<List<Gem>>>(UiState(emptyList()))
 
-    /** True once the first HTTP load of the newest gems has landed. Live updates wait for it. */
+    // True once the first HTTP load of the newest gems has landed. Live updates wait for it.
     private val _newestLoaded = MutableStateFlow(false)
 
     private val _latestRating = MutableStateFlow<UiState<Double>>(UiState(0.0))
@@ -325,10 +327,8 @@ class GemViewModel @Inject constructor(
     // Live updates
     // ---------------------------------------------------------------------------------
 
-    /**
-     * Runs the live feed only while a composable observes [newestGems]. The grace period
-     * keeps the socket open across brief gaps such as a configuration change.
-     */
+    // Runs the live feed only while a composable observes [newestGems]. The grace period
+    // keeps the socket open across brief gaps such as a configuration change.
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeLiveUpdates() {
         viewModelScope.launch {
@@ -341,7 +341,7 @@ class GemViewModel @Inject constructor(
         }
     }
 
-    /** Suspends while the feed is live; cancelling it (no observers) closes the socket. */
+    // Suspends while the feed is live; cancelling it (no observers) closes the socket.
     private suspend fun runLiveUpdates() {
         _newestLoaded.first { it } // HTTP snapshot first, then live updates on top
 
@@ -388,7 +388,7 @@ class GemViewModel @Inject constructor(
         }
     }
 
-    /** placesName is the gem's primary key. */
+    // placesName is the gem's primary key.
     private fun Gem.sameGemAs(other: Gem): Boolean = placesName == other.placesName
 
     private fun distanceM(a: Coordinates, b: Coordinates): Float {

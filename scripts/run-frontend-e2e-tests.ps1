@@ -33,4 +33,4 @@ $FrontendDir = if ($env:FRONTEND_DIR) { $env:FRONTEND_DIR } else { Join-Path $Ro
 $env:FRONTEND_DIR = $FrontendDir
 
 . (Join-Path $Root 'scripts\lib\frontend-instrumented-test-common.ps1')
-Run-E2ETests
+Invoke-E2ESuite

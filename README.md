@@ -3,6 +3,7 @@
 Excavator is an Android app for discovering hidden gems: lesser-known places near you, ranked by a Gem Score that favours places that are well rated but not yet crowded. Users sign in with Google, add places within 200 m of them as gems, rate and comment on gems, keep favorites, and see gems added nearby appear live.
 
 The repository has two parts:
+
 - `frontend/`: the Android app (Kotlin, Jetpack Compose, Google Maps).
 - `backend/`: the API server (Node.js, TypeScript, Express, MongoDB), with a WebSocket live feed.
 
@@ -15,16 +16,16 @@ Install the following before the frontend or backend setup steps:
 - [git](https://git-scm.com/install/)
 
 You also need, from a Google Cloud project:
+
 - An **OAuth client ID** (type "Web application") for Google Sign-In. The same ID goes in the backend's `GOOGLE_CLIENT_ID` and the app's `GOOGLE_CLIENT_ID`. Sign-in on a device also needs an Android OAuth client in the same project with the app's package name and your debug key's SHA-1.
 - An **API key** with **Places API (New)** enabled, for the backend (`GOOGLE_API_KEY`).
 - An **API key** with **Maps SDK for Android** enabled, for the app's map (`MAPS_API_KEY`). It can be the same key.
 
-
---- 
+---
 
 ## Frontend Setup
 
-### Requirements
+### Frontend Requirements
 
 - [Android Studio](https://developer.android.com/studio) (latest version)
 - [Java 17](https://adoptium.net/temurin/releases/?version=17)
@@ -52,23 +53,23 @@ You also need, from a Google Cloud project:
    ```
    Without it the app builds, but the map stays blank.
 
-
 ### Build and Run
 
 - **Debug build**: Click the green play button in the toolbar, to compile the code, package a debug APK, and install it on the connected device or running emulator. Alternatively, from the project root, run `./scripts/run-frontend.sh`.
 - **Release build**: Go to Build -> Generate Signed App Bundle or APK -> APK. Follow the on-screen instructions to create a key, and select the "release" build variant. You will then have to manually install the generated APK on your device or the running emulator.
-
 
 ### Backend Configuration
 
 The app needs a running backend (see below). If you change where it runs, update `API_BASE_URL` in `frontend/local.properties` and rebuild.
 
 ---
+
 ## Backend Setup
 
 You can run the backend in one of two ways:
-* Locally via Node.js 
-* Via Docker Compose
+
+- Locally via Node.js
+- Via Docker Compose
 
 Both ways use the same `backend/.env` file (see below).
 
@@ -81,20 +82,22 @@ cp backend/.env.example backend/.env
 ```
 
 Set at least:
+
 - `JWT_SECRET`: a long random string used to sign auth tokens.
 - `GOOGLE_CLIENT_ID`: the Web OAuth client ID, used to verify Google sign-in tokens.
 - `GOOGLE_API_KEY`: the key with Places API (New) enabled, used to list nearby places and to add gems.
 - `MONGODB_URI`: only needed for local development (default in `.env.example` assumes MongoDB on `localhost:27017`). Ignored when running via Docker Compose.
 - `PORT` (optional): defaults to `3000` if unset.
 
-
 ### Option 1: Run locally
 
 **Requirements:** 
+
 - [Node.js](https://nodejs.org/en/download/) 22+
 - [npm](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm) 10+
 
 **Setup:** 
+
 1. Install dependencies:
 
    ```bash
@@ -118,10 +121,12 @@ Set at least:
 ### Option 2: Run with Docker Compose
 
 **Requirements:** 
+
 - [Docker](https://docs.docker.com/desktop/setup/install) and [Docker Compose](https://docs.docker.com/desktop/setup/install) v2.24+
 - [curl](https://curl.se/download.html)
 
-**Setup**
+#### Docker Compose Setup
+
 1. **Start** (from the project root):
 
    ```bash
@@ -155,6 +160,7 @@ npm run seed -- --reset     # removes the demo data only
 With Docker Compose, run `docker compose exec backend npm run seed` instead. The deploy workflow runs the seed on every deploy, and it never changes or removes data that isn't demo data.
 
 ---
+
 ## Tests
 
 Backend tests start their own in-memory MongoDB, so no database or `.env` is needed:
