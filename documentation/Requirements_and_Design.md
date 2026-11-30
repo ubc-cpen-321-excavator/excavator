@@ -142,15 +142,22 @@ Excavator is an app designed to let you find niche, high quality locations in yo
     - 6a1. The app shows a placeholder image instead; the rest of the details still show.
 
 #### Use Case 3: Contribute to GemScore
-**Description**: A User rates a gem from 1 to 5 stars; the gem's Gem Score is recomputed right away and shown to nearby users.
+**Description**: A User rates a gem from 1 to 5 stars, in half-star steps; the gem's Gem Score is recomputed and shown to nearby users.
 
 **Primary actor(s)**: User
 
 **Main success scenario**:
 1. The User opens a gem (Use Case 2).
-2. The User selects 1 to 5 stars.
-3. The app shows the gem's new Gem Score. If the User had rated the gem before, the new rating replaces the old one.
-4. Other users with that area open see the gem's new Gem Score without refreshing.
+2. The User taps and drags the star rating bar to their desired rating, from 1 to 5 stars in half-star steps. When they let go, the app shows a Submit button and a Cancel button.
+3. The User taps Submit, and the app sends the rating to the server.
+4. The star rating on the gem info sheet shows the User's rating, and it stays the same after the User closes and reopens the gem. If the User had rated the gem before, the new rating replaces the old one.
+5. Other users with that area open see the gem's new Gem Score without refreshing.
+
+**Success scenario 2 (cancel a rating)**:
+1. The User opens a gem (Use Case 2).
+2. The User drags the star rating bar to a new rating; the app shows Submit and Cancel.
+3. The User taps Cancel.
+4. The app hides the Submit and Cancel buttons, and the star rating returns to its previous value. Nothing is sent to the server.
 
 **Failure scenario(s)**:
 - 3a. The gem no longer exists.
@@ -199,7 +206,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 - 2a. The comments can't be loaded (no connection, or a server error).
     - 2a1. The app shows "Couldn't load comments" and a retry option.
 - 2b. The gem has no comments yet.
-    - 2b1. The app shows "No comments yet, be the first".
+    - 2b1. The app shows "No comments yet!".
 - 3a. The comment is empty or only spaces.
     - 3a1. The "Post" button stays disabled.
 - 3b. The comment is longer than 1000 characters.
