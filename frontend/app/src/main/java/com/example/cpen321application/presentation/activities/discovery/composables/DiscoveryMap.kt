@@ -255,6 +255,7 @@ private fun GemMarkers(
     onSelectedGemChange: (Gem) -> Unit,
     onGemSheetOpen: () -> Unit,
 ) {
+
     // TODO: Refactor this duplicated logic
     // NOTE: This logic implies that if either one of nearby gems or favorite gems fails
     // then nothing gets displayed until the error is resolved
@@ -282,7 +283,8 @@ private fun GemMarkers(
                         update=CameraUpdateFactory.newLatLng(gem.coords),
                         durationMs= CAMERA_PAN_DURATION_MS
                     )
-                }
+                },
+                isFavorite = gem in favoriteGemState.data
             )
         }
     }
