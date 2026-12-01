@@ -171,6 +171,25 @@ describe('Mocked: POST /gem/:pk/comments', () => {
     });
   });
 
+  // Mocked behavior: the Gem exists; CommentModel.create succeeds; looking the Gem up for the live feed fails
+  // Input: POST request to /gem/abc/comments with { body: "hello" }
+  // Expected status code: 201
+  // Expected behavior: the comment is stored; the feed failure is only logged
+  // Expected output: { id, body: "hello", author, authorName }
+  test('Live feed failure does not fail the comment', async () => {
+    mockedGemModel.exists.mockResolvedValue({ _id: 'gem' });
+    mockedCommentModel.create.mockResolvedValue({});
+    (GemModel as unknown as { findOne: jest.Mock }).findOne.mockReturnValue({ lean: () => Promise.reject(new Error('db down')) });
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await request(createApp()).post('/gem/abc/comments').set('Authorization', bearer()).send({ body: 'hello' });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({ body: 'hello' });
+    expect(mockedCommentModel.create).toHaveBeenCalledTimes(1);
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('Live comment feed publish failed'));
+  });
+
   // Mocked behavior: none
   // Input: POST request to /gem/abc/comments with a valid body but no Authorization header
   // Expected status code: 401

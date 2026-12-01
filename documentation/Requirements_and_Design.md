@@ -283,6 +283,12 @@ Excavator is an app designed to let you find niche, high quality locations in yo
             - **Purpose**: A gem within the client's area changed, e.g. its Gem Score after someone rated it; `gem` is the gem as it is now.
         4. `int publishGemAdded(Gem gem)` and `int publishGemUpdated(Gem gem)`
             - **Purpose**: Called by Gems after a gem is stored or rescored; sends it to every subscribed client in range and returns how many it was sent to. A failure here never fails adding or rating the gem.
+        5. WebSocket `/feed/comments`, client → server: `{ type: "subscribe", latitude, longitude, radius? }`; server → client: `{ type: "subscribed", latitude, longitude, radius }`
+            - **Purpose**: Starts listening for new comments on every gem within `radius` metres of the user. Same rules, limits and errors as `/feed`; a client subscribes to each feed separately.
+        6. WebSocket `/feed/comments`, server → client: `{ type: "comment.added", gem, comment }`
+            - **Purpose**: Someone just commented on a gem within the client's area; `gem` is the gem JSON (so the app knows which gem and where) and `comment` is the same JSON that `POST /gem/:pk/comments` returns.
+        7. `int publishCommentAdded(Gem gem, Comment comment)`
+            - **Purpose**: Called by Comments after a comment is stored; sends it to every client subscribed near the gem and returns how many it was sent to. A failure here never fails adding the comment.
 3. **Users**
     - **Purpose**: Signs users in with Google and keeps their profile (their name from Google). After verifying the Google ID token, the server issues its own JSON Web Token (JWT), valid for 7 days, which the app sends as `Authorization: Bearer <token>`. A JWT was chosen over server-side sessions because it survives server restarts and needs no session store; the server still checks the user exists on every request.
     - **Interfaces**:
