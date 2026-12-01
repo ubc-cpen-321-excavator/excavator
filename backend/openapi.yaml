@@ -24,6 +24,11 @@ info:
     `{ "type": "gem.updated", "gem": <Gem> }` whenever a Gem within it changes (e.g. its GemScore after a rating). Invalid messages get
     `{ "type": "error", "message": "..." }`. Messages over 1 KB close the connection; clients that stop answering
     pings are dropped within 30–60 s. The feed needs no login. See Requirements_and_Design.md section 4.1.
+
+    **Live comment feed.** New comments on *any* Gem near the user are pushed over a second WebSocket at
+    `ws://<server>/feed/comments` (same port). It takes the same `subscribe` message and has the same limits and errors
+    as `/feed`, and sends `{ "type": "comment.added", "gem": <Gem>, "comment": <Comment> }` whenever a comment is posted
+    (`POST /gem/{pk}/comments`) on a Gem within the subscribed radius. `comment` is the same JSON that POST returns.
 servers:
   - url: http://localhost:3000
     description: Local development (PORT defaults to 3000)

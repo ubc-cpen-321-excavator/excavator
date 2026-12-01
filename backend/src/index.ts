@@ -2,7 +2,7 @@ import { createApp } from './app';
 import { env } from './config/env';
 import { connectDB, disconnectDB } from './config/db';
 import { logError, logInfo } from './utils/log';
-import { attachFeed, closeFeed } from './controllers/feedController';
+import { attachCommentFeed, attachFeed, closeFeed } from './controllers/feedController';
 
 const app = createApp();
 
@@ -25,8 +25,9 @@ const server = app.listen(env.port, () => {
   logInfo(`Server listening on port ${env.port}: http://localhost:${env.port}`);
 });
 
-// Live feed of new Gems, as a WebSocket at ws://<server>/feed on the same port.
+// Live feeds on the same port: new Gems at ws://<server>/feed, new comments at ws://<server>/feed/comments.
 const feed = attachFeed(server);
+const commentFeed = attachCommentFeed(server);
 
 // Routes that don't touch the DB (e.g. /health) keep working if MongoDB is down.
 connectDB()
@@ -40,7 +41,7 @@ connectDB()
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     // Clients first: the HTTP server won't finish closing while a feed connection is open.
-    closeFeed(feed)
+    Promise.all([closeFeed(feed), closeFeed(commentFeed)])
       .then(() => new Promise<void>(resolve => {
         server.close(() => {
           resolve();

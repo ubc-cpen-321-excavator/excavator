@@ -94,11 +94,12 @@ export class TestFeedClient {
 
 /**
  * @param server a listening HTTP server.
+ * @param path the feed's path; defaults to the Gem feed's.
  * @returns the feed's WebSocket URL on it.
  */
-export function feedUrl(server: Server): string {
+export function feedUrl(server: Server, path = '/feed'): string {
   const { port } = server.address() as AddressInfo;
-  return `ws://127.0.0.1:${port}/feed`;
+  return `ws://127.0.0.1:${port}${path}`;
 }
 
 /**
