@@ -1,13 +1,12 @@
 package com.example.cpen321application.presentation.viewmodels
 
-import android.location.Location
 import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.example.cpen321application.data.dto.GemCandidate
 import com.example.cpen321application.data.dto.GemDTO
 import com.example.cpen321application.data.mappers.Mapper
 import com.example.cpen321application.data.remote.NewLocalRatingRequest
-import com.example.cpen321application.data.remote.websocket.DashboardLiveUpdatesClient
+import com.example.cpen321application.data.remote.websocket.DashboardLatestGemsClient
 import com.example.cpen321application.data.remote.websocket.models.FeedEvent
 import com.example.cpen321application.data.repositories.Resource
 import com.example.cpen321application.di.InjectGemMapper
@@ -37,7 +36,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -57,7 +55,7 @@ class GemViewModel @Inject constructor(
     gemUseCases: GemUseCases,
     favoriteGemUseCases: FavoriteGemUseCases,
     private val updateGemRatingUseCase: UpdateGemRatingUseCase,
-    private val liveUpdatesClient: DashboardLiveUpdatesClient,
+    private val latestGemsClient: DashboardLatestGemsClient,
     @param:InjectGemMapper private val mapper: Mapper<Gem, GemDTO>
 ) : BaseViewModel() {
 
@@ -345,27 +343,20 @@ class GemViewModel @Inject constructor(
     private suspend fun runLiveUpdates() {
         _newestLoaded.first { it } // HTTP snapshot first, then live updates on top
 
-        liveUpdatesClient.connect()
+        latestGemsClient.connect()
         try {
             coroutineScope {
                 // Keep the server's subscription centred on the user.
                 launch {
-                    coordinates
-                        .filterNotNull()
-                        .distinctUntilChanged { old, new -> distanceM(old, new) < MIN_MOVE_M }
-                        .conflate()
-                        .collect { c ->
-                            liveUpdatesClient.subscribe(c.latitude, c.longitude, LIVE_RADIUS_M)
-                            delay(SUBSCRIBE_GAP_MS) // server allows 1 subscribe/second
-                        }
+                    latestGemsClient.followLocation(coordinates.filterNotNull(), LIVE_RADIUS_M)
                 }
                 // Fold incoming gems into the list.
                 launch {
-                    liveUpdatesClient.events.collect { onFeedEvent(it) }
+                    latestGemsClient.events.collect { onFeedEvent(it) }
                 }
             }
         } finally {
-            liveUpdatesClient.disconnect()
+            latestGemsClient.disconnect()
         }
     }
 
@@ -390,12 +381,6 @@ class GemViewModel @Inject constructor(
 
     // placesName is the gem's primary key.
     private fun Gem.sameGemAs(other: Gem): Boolean = placesName == other.placesName
-
-    private fun distanceM(a: Coordinates, b: Coordinates): Float {
-        val out = FloatArray(1)
-        Location.distanceBetween(a.latitude, a.longitude, b.latitude, b.longitude, out)
-        return out[0]
-    }
 
     // ---------------------------------------------------------------------------------
     // Errors and location
@@ -423,8 +408,6 @@ class GemViewModel @Inject constructor(
         const val TAG = "GemViewModel"
         const val STOP_TIMEOUT_MS = 5_000L
         const val LIVE_RADIUS_M = 5_000      // matches the server default
-        const val MIN_MOVE_M = 100f          // re-subscribe only after moving this far
-        const val SUBSCRIBE_GAP_MS = 1_000L  // server's minimum gap between subscribes
         const val MAX_NEWEST_GEMS = 50
     }
 }
