@@ -81,12 +81,16 @@ class GemViewModel @Inject constructor(
 
     private val _latestRating = MutableStateFlow<UiState<Double>>(UiState(0.0))
 
+    private val _addedGem = MutableStateFlow<UiState<Gem?>>(UiState(null))
+
     val uiStateCollection = _uiState.asStateFlow()
     val gemCandidate = _gemCandidates.asStateFlow()
     val favoriteGems = _favoriteGems.asStateFlow()
     val newestGems = _newestGems.asStateFlow()
 
     val latestRating = _latestRating.asStateFlow()
+
+    val addedGem = _addedGem.asStateFlow()
 
     private val _access = MutableStateFlow(locationUtil.currentAccess())
 
@@ -173,15 +177,19 @@ class GemViewModel @Inject constructor(
 
     fun addGem(title: String, coords: LatLng) {
         launch {
-
             when(val result = addGemUseCase(AddGemUseCase.Params(title,coords))) {
-                is Resource.Error -> {_uiState.value = getErrorState(
-                    result.message,
-                    _uiState.value
-                )}
-
+                is Resource.Error -> {
+                    _addedGem.value = getErrorState(
+                        result.message,
+                        _addedGem.value
+                    )
+                }
                 else -> {
                     result.data?.collect { newGem ->
+                        _addedGem.value = _addedGem.value.copy(
+                            data = newGem,
+                            errorMessage = null
+                        )
                         _uiState.value = _uiState.value.copy(
                             data = _uiState.value.data + newGem,
                             errorMessage = null
@@ -189,7 +197,7 @@ class GemViewModel @Inject constructor(
                     }
                 }
             }
-            }
+        }
     }
 
     /** Loads the newest gems over HTTP. Live updates are layered on top once this lands. */
