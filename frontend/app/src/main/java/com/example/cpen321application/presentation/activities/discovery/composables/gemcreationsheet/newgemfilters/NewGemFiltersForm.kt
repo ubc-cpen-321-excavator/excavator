@@ -55,9 +55,8 @@ fun NewGemFiltersForm(
 
         Button(
             onClick = {
-
-            onSubmit(true)
-                      },
+                onSubmit(true)
+            },
             modifier = Modifier.align(Alignment.CenterHorizontally).testTag(TestTags.SUBMIT_BUTTON)) {
             Text("Submit")
         }
