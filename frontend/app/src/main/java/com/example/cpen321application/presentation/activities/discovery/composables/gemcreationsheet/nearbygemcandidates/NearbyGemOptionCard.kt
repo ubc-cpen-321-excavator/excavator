@@ -15,17 +15,14 @@ import com.example.cpen321application.presentation.TestTags
 @Composable
 fun NearbyGemOptionCard(
     gemCandidate: GemCandidate,
-    onOptionSelect: (NewGemRequestBody) -> Unit
+    onOptionSelect: (GemCandidate) -> Unit
 ) {
 
     Card(
         modifier = Modifier.fillMaxWidth().padding(8.dp).testTag(TestTags.CANDIDATE_CARD),
         onClick = {
             onOptionSelect(
-                NewGemRequestBody(gemCandidate.name,
-                    gemCandidate.latitude,
-                    gemCandidate.longitude
-                )
+                gemCandidate
             )
         }
     ) {
