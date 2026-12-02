@@ -27,6 +27,7 @@
 | 2026-12-01 | 3.2, 3.5, 4.1, 4.2 | Comments are listed newest first and carry their date and whether the signed-in user wrote them; users can delete their own comments, and deletions reach every nearby user through the live comment feed; the dashboard can load the newest comments near the user. |
 | 2026-12-02 | 3.5, 4.1 | Comments are now limited to 256 characters (was 1000), matching the app's comment field. Make comments 3b now describes what the app does: the field stops at 256 characters. |
 | 2026-12-02 | 3.2, 3.5, 4.1, 4.2, 4.5, 4.6 | Following the CP3 feedback: use case ovals named exactly as in 3.4 (no parentheses). 4.1: comments move to a new Social component and ratings to a new Ratings component, so Gems no longer holds them; Gems lists the interfaces the other components call (`getGem`, `getGems`, `getGemsWithImages`, `getGemNamesNear`, `nextRatingSeq`, `applyAppRatings`); Users gains `PATCH /user/me`; ratings allow half stars. 4.2 assigns each collection to its component. 4.5: the new components, and one Frontend → Live Feed arrow. 4.6: back-end calls use the 4.1 interface names (also in View new Gems nearby); Contribute to GemScore and Make comments go through Ratings and Social, and Make comments shows the new comment pushed through the Live Feed. Make comments step 4: new comments go at the top, since the list is newest first. |
+| 2026-12-02 | 3.1, 3.2, 3.4 | New use cases *Delete a comment* (feature 5) and *View latest comments nearby* (feature 3), served by `DELETE /gem/:pk/comments/:commentId`, `GET /comments/newest` and the `/feed/comments` Live Feed. *View comments* now says other users' new and deleted comments appear live. Use cases renumbered 1–15. |
 
 ---
 
@@ -42,9 +43,9 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 
 1. **Authentication**: Users sign in with their Google account (Google OAuth). The server then issues its own login token (JWT), which the app sends with every request.
 2. **Gems and Gem Score**: A gem is a real place that users add from nearby places. Each gem has a Gem Score from 0 to 100 that rewards places that are both well rated and little known. Users browse gems on a map and open a gem to see its details and score.
-3. **Live feed**: New gems, and gems whose Gem Score changed, appear in real time for users near them, without refreshing.
+3. **Live feed**: New gems, gems whose Gem Score changed, and new and deleted comments appear in real time for users near them, without refreshing.
 4. **In-app ratings**: Users rate gems from 1 to 5 stars, and their ratings feed into the gem's Gem Score.
-5. **Comments**: Users read and write comments on gems.
+5. **Comments**: Users read and write comments on gems, and delete their own.
 6. **Favorites**: Users save gems to a favorites list that follows their account.
 
 ### **3.2. Use Case Diagram**
@@ -69,15 +70,17 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 - Use cases for feature 3: Live feed
   6. **View newest Gems**: The User opens the dashboard and sees the most recently added gems near them, with their photos.
   7. **View new Gems nearby**: With the app open, gems added near the User, and gems whose Gem Score changed, appear without refreshing.
+  8. **View latest comments nearby**: The User opens the dashboard and sees the newest comments on gems near them, newest first, with the gem each is on; new comments appear and deleted ones disappear without refreshing.
 - Use cases for feature 4: In-app ratings
-  8. **Contribute to GemScore**: The User rates a gem from 1 to 5 stars; the gem's Gem Score is recomputed right away and shown to nearby users.
+  9. **Contribute to GemScore**: The User rates a gem from 1 to 5 stars; the gem's Gem Score is recomputed right away and shown to nearby users.
 - Use cases for feature 5: Comments
-  9. **View comments**: The User opens a gem's comments and reads what other users wrote, newest first.
-  10. **Make comments**: The User writes a comment on a gem and posts it; it shows their name.
+  10. **View comments**: The User opens a gem's comments and reads what other users wrote, newest first; comments other users post or delete while it is open appear or disappear without refreshing.
+  11. **Make comments**: The User writes a comment on a gem and posts it; it shows their name.
+  12. **Delete a comment**: The User deletes one of their own comments; it disappears from their screen, and from the screens of other users near the gem who are viewing it. Other users' comments can't be deleted.
 - Use cases for feature 6: Favorites
-  11. **Mark a Gem as favorite**: The User taps "favorite" on a gem to add it to their favorites.
-  12. **View favorites**: The User opens the favorites screen and sees their favorite gems, most recently added first.
-  13. **Remove a favorite**: The User removes a gem from their favorites.
+  13. **Mark a Gem as favorite**: The User taps "favorite" on a gem to add it to their favorites.
+  14. **View favorites**: The User opens the favorites screen and sees their favorite gems, most recently added first.
+  15. **Remove a favorite**: The User removes a gem from their favorites.
 
 ### **3.5. Formal Use Case Specifications (5 Most Major Use Cases)**
 
