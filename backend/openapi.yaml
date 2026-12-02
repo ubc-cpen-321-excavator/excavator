@@ -24,6 +24,13 @@ info:
     `{ "type": "gem.updated", "gem": <Gem> }` whenever a Gem within it changes (e.g. its GemScore after a rating). Invalid messages get
     `{ "type": "error", "message": "..." }`. Messages over 1 KB close the connection; clients that stop answering
     pings are dropped within 30–60 s. The feed needs no login. See Requirements_and_Design.md section 4.1.
+
+    **Live comment feed.** New comments on *any* Gem near the user are pushed over a second WebSocket at
+    `ws://<server>/feed/comments` (same port). It takes the same `subscribe` message and has the same limits and errors
+    as `/feed`, and sends `{ "type": "comment.added", "gem": <Gem>, "comment": <Comment> }` whenever a comment is posted
+    (`POST /gem/{pk}/comments`) on a Gem within the subscribed radius, and `{ "type": "comment.deleted", "gem": <Gem>, "commentId": "..." }`
+    whenever one is deleted (`DELETE /gem/{pk}/comments/{commentId}`). `comment` is the same JSON that POST returns, without
+    `isCreator` (the feed doesn't know who is listening). Load `GET /comments/newest` first, then apply these on top.
 servers:
   - url: http://localhost:3000
     description: Local development (PORT defaults to 3000)
@@ -295,7 +302,8 @@ paths:
     get:
       tags: [Comments]
       operationId: getComments
-      summary: All comments on a Gem, oldest first
+      summary: All comments on a Gem, newest first
+      security: [{ bearerAuth: [] }]
       responses:
         '200':
           description: The comments; empty if there are none.
@@ -303,8 +311,9 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/Comment' }
+                items: { $ref: '#/components/schemas/CommentForUser' }
         '400': { $ref: '#/components/responses/InvalidGemId' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NoSuchGem' }
         '405': { $ref: '#/components/responses/MethodNotAllowed' }
         '500':
@@ -335,10 +344,10 @@ paths:
             example: { body: Great view at sunset! }
       responses:
         '201':
-          description: The new comment.
+          description: The new comment (`isCreator` is always true). Also pushed to `/feed/comments` clients near the Gem.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Comment' }
+              schema: { $ref: '#/components/schemas/CommentForUser' }
         '400':
           description: Invalid place ID or comment body, or the body is not valid JSON.
           content:
@@ -356,6 +365,117 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { message: Add comment failed. }
+
+  /gem/{pk}/comments/{commentId}:
+    parameters:
+      - name: pk
+        in: path
+        required: true
+        description: The Gem's place ID (its name without `places/`).
+        schema: { $ref: '#/components/schemas/PlaceId' }
+      - name: commentId
+        in: path
+        required: true
+        description: The comment's ID, unique within the Gem.
+        schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,100}$' }
+    delete:
+      tags: [Comments]
+      operationId: deleteComment
+      summary: Delete one of your own comments
+      description: >-
+        Only the comment's author may delete it. Clients of the `/feed/comments` WebSocket near the
+        Gem are sent `{ type: "comment.deleted", gem, commentId }`.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Deleted. }
+        '400':
+          description: Invalid place ID or comment ID.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                gemId: { value: { message: Invalid Gem ID. } }
+                commentId: { value: { message: Invalid comment ID. } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Someone else wrote the comment; nothing is deleted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Not your comment. }
+        '404':
+          description: No Gem has that place ID, or it has no comment with that ID.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                gem: { value: { message: No such Gem. } }
+                comment: { value: { message: No such comment. } }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Delete comment failed. }
+
+  /comments/newest:
+    get:
+      tags: [Comments]
+      operationId: getNewestComments
+      summary: The most recent comments on any Gem, newest first
+      description: >-
+        For the dashboard: load this first, then apply the `/feed/comments` WebSocket's messages on top.
+        With `lat` and `lng`, only comments on Gems within `radius` of that point; without them,
+        comments anywhere. Give both or neither.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: lat
+          in: query
+          description: Latitude in degrees, as a plain decimal (e.g. `49.26`). Required with `lng`.
+          schema: { $ref: '#/components/schemas/Latitude' }
+        - name: lng
+          in: query
+          description: Longitude in degrees, as a plain decimal (e.g. `-123.25`). Required with `lat`.
+          schema: { $ref: '#/components/schemas/Longitude' }
+        - name: radius
+          in: query
+          description: Search radius in metres. Ignored without `lat` / `lng`.
+          schema: { type: integer, minimum: 1, maximum: 50000, default: 5000 }
+        - name: limit
+          in: query
+          description: Most comments to return.
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: The comments, each with the Gem it is on; empty if there are none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [gem, comment]
+                  properties:
+                    gem: { $ref: '#/components/schemas/Gem' }
+                    comment: { $ref: '#/components/schemas/CommentForUser' }
+        '400':
+          description: Only one of `lat` / `lng` given, or an invalid location, radius or limit.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                location: { value: { message: Invalid location. } }
+                radius: { value: { message: Invalid radius. } }
+                limit: { value: { message: Invalid limit. } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Get comments failed. }
 
   /gem/{pk}/rating:
     parameters:
@@ -760,14 +880,24 @@ components:
           properties:
             imageUrl: { $ref: '#/components/schemas/ImageUrl' }
     Comment:
+      description: A comment as the live comment feed sends it, to anyone.
       type: object
-      required: [id, body]
+      required: [id, body, dateAdded]
       properties:
         id: { type: string, description: 'Comment ID, unique within its Gem.' }
         body: { type: string }
         author: { type: string, description: User ID (Google account `sub`) of who wrote it; absent on older comments. }
         authorName: { type: string, description: Their name when they wrote it; absent on older comments. }
-      example: { id: 3f2b8c1e-6a4d-4f0e-9b7a-2d5c8e1f4a90, body: Great view at sunset!, author: '104837261938475610293', authorName: mermaid }
+        dateAdded: { type: string, format: date-time, description: 'When it was posted, ISO 8601 in UTC.' }
+      example: { id: 3f2b8c1e-6a4d-4f0e-9b7a-2d5c8e1f4a90, body: Great view at sunset!, author: '104837261938475610293', authorName: mermaid, dateAdded: '2026-12-01T18:39:00.000Z' }
+    CommentForUser:
+      description: A comment as the REST API returns it to the signed-in user.
+      allOf:
+        - { $ref: '#/components/schemas/Comment' }
+        - type: object
+          required: [isCreator]
+          properties:
+            isCreator: { type: boolean, description: 'Whether the signed-in user wrote it, so may delete it.' }
     Stars:
       type: integer
       minimum: 1

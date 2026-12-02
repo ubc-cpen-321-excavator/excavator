@@ -1,13 +1,12 @@
 package com.example.cpen321application.presentation.viewmodels
 
-import android.location.Location
 import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.example.cpen321application.data.dto.GemCandidate
 import com.example.cpen321application.data.dto.GemDTO
 import com.example.cpen321application.data.mappers.Mapper
 import com.example.cpen321application.data.remote.NewLocalRatingRequest
-import com.example.cpen321application.data.remote.websocket.DashboardLiveUpdatesClient
+import com.example.cpen321application.data.remote.websocket.DashboardLatestGemsClient
 import com.example.cpen321application.data.remote.websocket.models.FeedEvent
 import com.example.cpen321application.data.repositories.Resource
 import com.example.cpen321application.di.InjectGemMapper
@@ -16,8 +15,10 @@ import com.example.cpen321application.domain.usecases.gem.AddGemUseCase
 import com.example.cpen321application.domain.usecases.gem.GetGemCandidatesUseCase
 import com.example.cpen321application.domain.usecases.gem.GetNearestGemsUseCase
 import com.example.cpen321application.domain.usecases.gem.GetNewestGemsUseCase
+import com.example.cpen321application.domain.usecases.gem.GemUseCases
 import com.example.cpen321application.domain.usecases.gem.favorites.AddFavoriteGemUseCase
 import com.example.cpen321application.domain.usecases.gem.favorites.DeleteFavoriteGemUseCase
+import com.example.cpen321application.domain.usecases.gem.favorites.FavoriteGemUseCases
 import com.example.cpen321application.domain.usecases.gem.favorites.GetFavoriteGemsUseCase
 import com.example.cpen321application.domain.usecases.gem.ratings.UpdateGemRatingUseCase
 import com.example.cpen321application.utils.location.Coordinates
@@ -35,7 +36,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -52,21 +52,21 @@ import javax.inject.Inject
 @HiltViewModel
 class GemViewModel @Inject constructor(
     private val locationUtil: LocationUtil,
-
-    private val getNearestGemsUseCase: GetNearestGemsUseCase,
-    private val getNewestGemsUseCase: GetNewestGemsUseCase,
-    private val addGemUseCase: AddGemUseCase,
-    private val getGemCandidatesUseCase: GetGemCandidatesUseCase,
-
-    private val getFavoriteGemsUseCase: GetFavoriteGemsUseCase,
-    private val addFavoriteGemUseCase: AddFavoriteGemUseCase,
-    private val deleteFavoriteGemUseCase: DeleteFavoriteGemUseCase,
-
+    gemUseCases: GemUseCases,
+    favoriteGemUseCases: FavoriteGemUseCases,
     private val updateGemRatingUseCase: UpdateGemRatingUseCase,
-
-    private val liveUpdatesClient: DashboardLiveUpdatesClient,
+    private val latestGemsClient: DashboardLatestGemsClient,
     @param:InjectGemMapper private val mapper: Mapper<Gem, GemDTO>
 ) : BaseViewModel() {
+
+    private val getNearestGemsUseCase = gemUseCases.getNearestGems
+    private val getNewestGemsUseCase = gemUseCases.getNewestGems
+    private val addGemUseCase = gemUseCases.addGem
+    private val getGemCandidatesUseCase = gemUseCases.getGemCandidates
+
+    private val getFavoriteGemsUseCase = favoriteGemUseCases.getFavoriteGems
+    private val addFavoriteGemUseCase = favoriteGemUseCases.addFavoriteGem
+    private val deleteFavoriteGemUseCase = favoriteGemUseCases.deleteFavoriteGem
 
     private val _uiState = MutableStateFlow<UiState<List<Gem>>>(UiState(emptyList()))
 
@@ -76,10 +76,12 @@ class GemViewModel @Inject constructor(
 
     private val _newestGems = MutableStateFlow<UiState<List<Gem>>>(UiState(emptyList()))
 
-    /** True once the first HTTP load of the newest gems has landed. Live updates wait for it. */
+    // True once the first HTTP load of the newest gems has landed. Live updates wait for it.
     private val _newestLoaded = MutableStateFlow(false)
 
     private val _latestRating = MutableStateFlow<UiState<Double>>(UiState(0.0))
+
+    private val _addedGem = MutableStateFlow<UiState<Gem?>>(UiState(null))
 
     val uiStateCollection = _uiState.asStateFlow()
     val gemCandidate = _gemCandidates.asStateFlow()
@@ -87,6 +89,8 @@ class GemViewModel @Inject constructor(
     val newestGems = _newestGems.asStateFlow()
 
     val latestRating = _latestRating.asStateFlow()
+
+    val addedGem = _addedGem.asStateFlow()
 
     private val _access = MutableStateFlow(locationUtil.currentAccess())
 
@@ -173,15 +177,19 @@ class GemViewModel @Inject constructor(
 
     fun addGem(title: String, coords: LatLng) {
         launch {
-
             when(val result = addGemUseCase(AddGemUseCase.Params(title,coords))) {
-                is Resource.Error -> {_uiState.value = getErrorState(
-                    result.message,
-                    _uiState.value
-                )}
-
+                is Resource.Error -> {
+                    _addedGem.value = getErrorState(
+                        result.message,
+                        _addedGem.value
+                    )
+                }
                 else -> {
                     result.data?.collect { newGem ->
+                        _addedGem.value = _addedGem.value.copy(
+                            data = newGem,
+                            errorMessage = null
+                        )
                         _uiState.value = _uiState.value.copy(
                             data = _uiState.value.data + newGem,
                             errorMessage = null
@@ -189,7 +197,7 @@ class GemViewModel @Inject constructor(
                     }
                 }
             }
-            }
+        }
     }
 
     /** Loads the newest gems over HTTP. Live updates are layered on top once this lands. */
@@ -325,10 +333,8 @@ class GemViewModel @Inject constructor(
     // Live updates
     // ---------------------------------------------------------------------------------
 
-    /**
-     * Runs the live feed only while a composable observes [newestGems]. The grace period
-     * keeps the socket open across brief gaps such as a configuration change.
-     */
+    // Runs the live feed only while a composable observes [newestGems]. The grace period
+    // keeps the socket open across brief gaps such as a configuration change.
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeLiveUpdates() {
         viewModelScope.launch {
@@ -341,31 +347,24 @@ class GemViewModel @Inject constructor(
         }
     }
 
-    /** Suspends while the feed is live; cancelling it (no observers) closes the socket. */
+    // Suspends while the feed is live; cancelling it (no observers) closes the socket.
     private suspend fun runLiveUpdates() {
         _newestLoaded.first { it } // HTTP snapshot first, then live updates on top
 
-        liveUpdatesClient.connect()
+        latestGemsClient.connect()
         try {
             coroutineScope {
                 // Keep the server's subscription centred on the user.
                 launch {
-                    coordinates
-                        .filterNotNull()
-                        .distinctUntilChanged { old, new -> distanceM(old, new) < MIN_MOVE_M }
-                        .conflate()
-                        .collect { c ->
-                            liveUpdatesClient.subscribe(c.latitude, c.longitude, LIVE_RADIUS_M)
-                            delay(SUBSCRIBE_GAP_MS) // server allows 1 subscribe/second
-                        }
+                    latestGemsClient.followLocation(coordinates.filterNotNull(), LIVE_RADIUS_M)
                 }
                 // Fold incoming gems into the list.
                 launch {
-                    liveUpdatesClient.events.collect { onFeedEvent(it) }
+                    latestGemsClient.events.collect { onFeedEvent(it) }
                 }
             }
         } finally {
-            liveUpdatesClient.disconnect()
+            latestGemsClient.disconnect()
         }
     }
 
@@ -388,14 +387,8 @@ class GemViewModel @Inject constructor(
         }
     }
 
-    /** placesName is the gem's primary key. */
+    // placesName is the gem's primary key.
     private fun Gem.sameGemAs(other: Gem): Boolean = placesName == other.placesName
-
-    private fun distanceM(a: Coordinates, b: Coordinates): Float {
-        val out = FloatArray(1)
-        Location.distanceBetween(a.latitude, a.longitude, b.latitude, b.longitude, out)
-        return out[0]
-    }
 
     // ---------------------------------------------------------------------------------
     // Errors and location
@@ -423,8 +416,6 @@ class GemViewModel @Inject constructor(
         const val TAG = "GemViewModel"
         const val STOP_TIMEOUT_MS = 5_000L
         const val LIVE_RADIUS_M = 5_000      // matches the server default
-        const val MIN_MOVE_M = 100f          // re-subscribe only after moving this far
-        const val SUBSCRIBE_GAP_MS = 1_000L  // server's minimum gap between subscribes
         const val MAX_NEWEST_GEMS = 50
     }
 }

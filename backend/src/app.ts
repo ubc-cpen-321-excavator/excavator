@@ -1,6 +1,7 @@
 import express, { type Express, type NextFunction, type Request, type Response } from 'express';
 
-import { gemRouter } from './controllers/gemController';
+import { gemRouter, gemService } from './controllers/gemController';
+import { createCommentsRouter } from './controllers/commentController';
 import { placeRouter } from './controllers/placeController';
 import { authRouter } from './controllers/authController';
 import { favoriteRouter } from './controllers/favoriteController';
@@ -18,6 +19,8 @@ export function createApp(): Express {
   });
 
   app.use('/gem', gemRouter);
+
+  app.use('/comments', createCommentsRouter(gemService));
 
   app.use('/place', placeRouter);
 

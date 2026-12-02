@@ -15,7 +15,7 @@ import com.example.cpen321application.presentation.TestTags
 
 
 @Composable
-fun NewGemButton(modifier: Modifier,
+fun NewGemButton(modifier: Modifier = Modifier,
                  onShowNewGemSheet: (Boolean) -> Unit){
 
     FilledIconButton(

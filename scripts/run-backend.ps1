@@ -15,8 +15,12 @@ $ErrorActionPreference = 'Stop'
 $Root = (Resolve-Path (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) '..')).Path
 Set-Location $Root
 
-function Info($msg) { Write-Host "==> $msg" -ForegroundColor Blue }
-function Die($msg)  { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 1 }
+# Show- verb: these print status lines for the person running the script, in colour, so they go to the host (Write-Host), not the output stream.
+function Show-Message([string]$Text, [string]$Color) {
+    if ($Color) { Write-Host $Text -ForegroundColor $Color } else { Write-Host $Text }
+}
+function Info($msg) { Show-Message -Text "==> $msg" -Color Blue }
+function Die($msg)  { Show-Message -Text "ERROR: $msg" -Color Red; exit 1 }
 
 # ---------------------------------------------------------------------------
 # Prerequisites
@@ -53,5 +57,5 @@ for ($i = 0; $i -lt 120; $i++) {
 }
 if (-not $healthy) { Die "Backend not healthy. Try: docker compose logs backend" }
 
-Write-Host ""
+Show-Message -Text ''
 Info "Backend is up. Stop with: docker compose down"

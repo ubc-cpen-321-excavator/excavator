@@ -20,6 +20,8 @@ class Constants {
 
         // Comments endpoints
         const val COMMENT_ENDPOINT = "$GEM_DETAIL_ENDPOINT/comments"
+        const val COMMENT_DETAIL_ENDPOINT = "$COMMENT_ENDPOINT/{commentId}"
+        const val NEWEST_COMMENTS_ENDPOINT = "/comments/newest"
 
         // User & favorites endpoints
         const val USERS_BASE_ENDPOINT = "/user"

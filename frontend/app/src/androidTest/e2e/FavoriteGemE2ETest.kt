@@ -64,7 +64,7 @@ class FavoriteGemE2ETest : E2ETestBase() {
         waitUntilGone(favoriteCard())
     }
 
-    /** Opens the gem from the Dashboard, taps its grey star, and checks it is now a favorite. */
+    // Opens the gem from the Dashboard, taps its grey star, and checks it is now a favorite.
     private fun addAsFavoriteFromInfoSheet() {
         // The user taps the gem's card on the Dashboard and fully expands its info sheet.
         openFullyExpandedInfoSheet()
@@ -85,7 +85,7 @@ class FavoriteGemE2ETest : E2ETestBase() {
         expandGemInfoSheet()
     }
 
-    /** The gem's card on the Favorites screen. Only favorite cards carry the ★ badge. */
+    // The gem's card on the Favorites screen. Only favorite cards carry the ★ badge.
     private fun favoriteCard() = hasTestTag(TestTags.GEM_CARD) and hasText(gem.title) and hasText(FAVORITE_BADGE)
 
     private companion object {
