@@ -66,6 +66,7 @@ fun DiscoveryMap(
     val nearestGemsState by viewModel.uiStateCollection.collectAsStateWithLifecycle()
     val coordinates by viewModel.coordinates.collectAsStateWithLifecycle()
     val favoriteGemState by viewModel.favoriteGems.collectAsStateWithLifecycle()
+    val addedGemState by viewModel.addedGem.collectAsStateWithLifecycle()
 
     var showGemInfoSheet by remember {mutableStateOf(false)}
     var showNewGemSheet by remember {mutableStateOf(false)}
@@ -119,6 +120,7 @@ fun DiscoveryMap(
                 onSelectedGemChange = { selectedGem = it },
                 onGemSheetVisibilityChange = { showGemInfoSheet = it },
                 onMapLoaded = { isMapLoaded = true },
+                addedGemState = addedGemState,
             )
             DiscoveryActions(
                 onShowNewGemSheet = {showNewGemSheet = true},
@@ -142,6 +144,7 @@ private fun DiscoveryGoogleMap(
     cameraPositionState: CameraPositionState,
     nearestGems: UiState<List<Gem>>,
     favoriteGemState: UiState<List<Gem>>,
+    addedGemState: UiState<Gem?>,
     onSelectedGemChange: (Gem) -> Unit,
     onGemSheetVisibilityChange: (Boolean) -> Unit,
     onMapLoaded: () -> Unit,
@@ -168,6 +171,16 @@ private fun DiscoveryGoogleMap(
             onSelectedGemChange(gem ?: PLACEHOLDER_SELECTED_GEM)
             if (gem != null) {
                 // A requested gem takes priority: never auto-center on the user after this.
+                hasCenteredCamera = true
+                cameraPositionState.panTo(gem.coords, BUILDING_LEVEL_ZOOM)
+            }
+        }
+
+        LaunchedEffect(addedGemState) {
+            val gem = addedGemState.data
+            onGemSheetVisibilityChange(gem != null)
+            onSelectedGemChange(gem ?: PLACEHOLDER_SELECTED_GEM)
+            if (gem != null) {
                 hasCenteredCamera = true
                 cameraPositionState.panTo(gem.coords, BUILDING_LEVEL_ZOOM)
             }
