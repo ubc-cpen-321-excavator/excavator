@@ -31,6 +31,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CommentOnGemE2ETest : E2ETestBase() {
 
+    /** UC5 main success scenario, steps 1-4: the posted comment appears in the gem's comment list. */
     @Test
     fun addCommentToExistingGem() {
         launchDashboard()
@@ -73,9 +74,8 @@ class CommentOnGemE2ETest : E2ETestBase() {
     }
 
     /**
-     * UC5 2b: a gem without comments shows the app's empty-list message. The spec words it
-     * "No comments yet, be the first"; this test checks the text the app shows (see Testing.md).
-     * It needs one of the Dashboard's newest gems to have no comments, and never creates a gem.
+     * UC5 2b: a gem without comments shows "No comments yet!". It needs one of the Dashboard's newest
+     * gems to have no comments, and never creates a gem.
      */
     @Test
     fun showsNoCommentsMessage() {

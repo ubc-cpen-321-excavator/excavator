@@ -14,9 +14,10 @@ import org.junit.runner.RunWith
 /**
  * Scenario 3 (UC3): contributing to a gem's Gem Score by rating it.
  *
- * Each test opens the first gem card on the Dashboard, fully expands its info sheet and taps the star
- * bar at 3 or 4 stars (never 0.5, which the server rejects). The star bar describes itself as
- * "Rating: X out of 5 stars"; letting go shows "Submit" and "Cancel".
+ * Each test opens a gem card on the Dashboard (the first one, except in [ratingStaysAfterReopening]),
+ * fully expands its info sheet and taps the star bar at 3 or 4 stars (never 0.5, which the server
+ * rejects). The star bar describes itself as "Rating: X out of 5 stars"; letting go shows "Submit" and
+ * "Cancel". The stars show the gem's average rating from all users, rounded to the nearest half star.
  *
  * Submitting replaces the signed-in user's earlier rating of the gem, so the tests that submit leave
  * one rating by that user behind. Cancelling sends nothing.
@@ -24,7 +25,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RateGemE2ETest : E2ETestBase() {
 
-    /** UC3 steps 1-2: letting go of the star bar shows "Submit" and "Cancel". */
+    /** UC3 main success scenario, steps 1-2: letting go of the star bar shows "Submit" and "Cancel". */
     @Test
     fun ratingShowsSubmitAndCancel() {
         openStarBar()
@@ -33,7 +34,10 @@ class RateGemE2ETest : E2ETestBase() {
         displayed(hasText(CANCEL))
     }
 
-    /** UC3 step 3: after "Submit", the stars show the submitted rating and the buttons are gone. */
+    /**
+     * UC3 main success scenario, steps 3-4: after "Submit", the buttons are gone and the stars show the
+     * submitted rating.
+     */
     @Test
     fun submittedRatingIsShown() {
         openStarBar()
@@ -42,35 +46,38 @@ class RateGemE2ETest : E2ETestBase() {
         displayed(hasText(SUBMIT)).performClick()
         waitUntilGone(hasText(SUBMIT))
         waitUntilGone(hasText(CANCEL))
-        assertStarBarSays(ratingDescription(newRating), "UC3 step 3: after Submit")
+        assertStarBarSays(ratingDescription(newRating), "UC3 step 4: after Submit")
     }
 
     /**
-     * UC3 step 4: after "Submit", the Gem Score changes. The test submits 3 stars, then 4: the first sets
-     * the user's own rating to 3 whatever it was, so the second always changes the average and the score.
-     * Expected to FAIL: the Gem Score bar only updates when the gem is opened again (known bug, see Testing.md).
+     * UC3 main success scenario, step 4: the submitted rating is still shown after the gem is closed and
+     * reopened. The stars show the gem's average rating, so the test uses a Dashboard gem that no one but
+     * the signed-in user has rated: its average is then that user's rating.
      */
     @Test
-    fun gemScoreUpdatesAfterRating() {
-        openStarBar()
-        val start = textOf(gemScore())
-        submitRating(LOW_RATING)
-        // Gives the first rating's score time to show (if the app shows it), so it isn't read too early.
-        runCatching { poll("the Gem Score changes after the first rating") { textOf(gemScore()) != start } }
-        val afterFirst = textOf(gemScore())
-        submitRating(HIGH_RATING)
-        runCatching { poll("the Gem Score is no longer \"$afterFirst\"") { textOf(gemScore()) != afterFirst } }
-            .onFailure {
-                throw AssertionError(
-                    "Known bug (UC3 step 4): changing the rating from 3 to 4 stars should change the Gem Score, " +
-                        "but it still shows \"$afterFirst\". The app only shows the new score when the gem " +
-                        "is reopened.",
-                    it,
-                )
-            }
+    fun ratingStaysAfterReopening() {
+        val api = BackendClient(signedInToken())
+        val gem = gemRatedOnlyByUser(api)
+        launchDashboard()
+        openGemFromDashboard(gem.title)
+        expandGemInfoSheet()
+        val newRating = differentRating(currentRating())
+        submitRating(newRating)
+        closeGemInfoSheet()
+        // Closing the app could cancel the rating's request, so first wait until the server has saved it.
+        poll("the server has saved the rating $newRating") { api.ownRating(gem.name) == newRating }
+        // Opens the app again: a new Dashboard lists only gems it just loaded, so no card holds the old average.
+        closeApp()
+        launchDashboard()
+        openGemFromDashboard(gem.title)
+        assertStarBarSays(ratingDescription(newRating), "UC3 step 4: after closing and reopening '${gem.title}'")
     }
 
-    /** UC3 2a: after "Cancel", the stars show the rating from before and the buttons are gone. */
+    /**
+     * UC3 success scenario 2 (cancel a rating), steps 2-4: after "Cancel", the buttons are gone and the stars
+     * show the rating from before. Fails on a gem whose average isn't a whole or half star: Cancel shows the
+     * unrounded average (known bug, see Testing.md).
+     */
     @Test
     fun cancelRestoresPreviousRating() {
         openStarBar()
@@ -79,7 +86,17 @@ class RateGemE2ETest : E2ETestBase() {
         displayed(hasText(CANCEL)).performClick()
         waitUntilGone(hasText(SUBMIT))
         waitUntilGone(hasText(CANCEL))
-        assertStarBarSays(before, "UC3 2a: after Cancel")
+        assertStarBarSays(before, "UC3 success scenario 2, step 4: after Cancel")
+    }
+
+    /** A gem on the Dashboard with no ratings, or only the signed-in user's, so its average is that rating. */
+    private fun gemRatedOnlyByUser(api: BackendClient): ApiGem {
+        val gems = api.newestGems(deviceLocation())
+        val gem = gems.firstOrNull { it.ratingCount == 0 || (it.ratingCount == 1 && api.ownRating(it.name) != null) }
+        return checkNotNull(gem) {
+            "Setup: none of the ${gems.size} newest gems on the Dashboard is unrated or rated only by the " +
+                "signed-in user, and this test needs one. It never creates a gem."
+        }
     }
 
     /** Opens the first gem on the Dashboard and fully expands its sheet, so the buttons fit below the stars. */
@@ -107,8 +124,6 @@ class RateGemE2ETest : E2ETestBase() {
         displayed(hasText(SUBMIT)).performClick()
         waitUntilGone(hasText(SUBMIT))
     }
-
-    private fun gemScore() = hasText(GEM_SCORE, substring = true)
 
     /** 4 stars, or 3 if the bar already shows 4: always between 1 and 5 and different from [current]. */
     private fun differentRating(current: Float): Float = if (current == HIGH_RATING) LOW_RATING else HIGH_RATING
@@ -143,7 +158,6 @@ class RateGemE2ETest : E2ETestBase() {
     private companion object {
         const val SUBMIT = "Submit"
         const val CANCEL = "Cancel"
-        const val GEM_SCORE = "Gem Score:"
         const val RATING_PREFIX = "Rating: "
         val RATING_PATTERN = Regex("Rating: ([0-9.]+) out of 5 stars")
 

@@ -14,6 +14,7 @@
 | 2026-11-18 | 4.1, 4.2 | Replaced the template with the front-end end-to-end tests: where they are, how to run them, and the expected behaviours of Add a Gem, Make comments, Mark a Gem as favorite and Remove a favorite. |
 | 2026-11-27 | 4.1, 4.2 | Added three Make comments tests (Send disabled on an empty field, the empty-list message, the field's 256-character limit), the phone setup and how to rerun one test, the data each run creates, User B's manual step for Add a Gem, and the scenarios left out with their reasons. |
 | 2026-11-29 | 4.1, 4.2, 4.3 | Added the four Contribute to GemScore tests (Submit and Cancel appear, the submitted rating is shown, the Gem Score updates, Cancel restores the rating), User B's manual step for live Gem Score updates, the scenarios left out with their reasons, and a new section for the known bugs the tests found. |
+| 2026-12-01 | 4.1, 4.2, 4.3 | Followed the updated Use Cases 3 and 5. Contribute to GemScore: replaced the Gem Score update test with `ratingStaysAfterReopening` (the rating stays after the gem is reopened, step 4), mapped `cancelRestoresPreviousRating` to success scenario 2 (cancel a rating), updated the scenario steps, and removed the Gem Score bar from the known bugs (accepted behaviour). Add a Gem: `addNewGem` now also checks that the added place is no longer in the list of places (step 4). Make comments: 2b1 now matches the app's "No comments yet!", and the steps say "Send" instead of "Post". UC3 step 4 now says the stars show the gem's updated rating. The UC1 5e left-out row matches the spec, and its 5a row points to the new step 4 check. The Favorites tests are marked as additional tests without numbered steps, since Favorites has no formal use case. |
 
 ---
 
@@ -160,12 +161,12 @@ Run them with `./scripts/run-backend-nfr-tests.sh`, or `npm test -- tests/nfr/` 
 
 | **File** | **Contents** |
 | -------- | ------------ |
-| [`AddGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/AddGemE2ETest.kt) | Use Case 1: Add a Gem. |
-| [`RateGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/RateGemE2ETest.kt) | Use Case 3: Contribute to GemScore: Submit and Cancel appear, the submitted rating is shown, the Gem Score updates (fails, known bug), and Cancel restores the rating (2a). |
+| [`AddGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/AddGemE2ETest.kt) | Use Case 1: Add a Gem, including that the added place is no longer in the list of places. |
+| [`RateGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/RateGemE2ETest.kt) | Use Case 3: Contribute to GemScore: Submit and Cancel appear, the submitted rating is shown, the rating stays after reopening the gem, and Cancel restores the rating (success scenario 2). |
 | [`CommentOnGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/CommentOnGemE2ETest.kt) | Use Case 5: Make comments: posting a comment, Send disabled on an empty field (3a), the empty-list message (2b) and the field's 256-character limit. |
 | [`FavoriteGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/FavoriteGemE2ETest.kt) | Mark a Gem as favorite, and Remove a favorite. |
 | [`E2ETestBase.kt`](../frontend/app/src/androidTest/e2e/E2ETestBase.kt) | Setup shared by every test (location on, location permission granted, app opened on the Dashboard) and the UI helpers (waiting for elements, opening and expanding a gem's info sheet, reading the star's colour). |
-| [`BackendClient.kt`](../frontend/app/src/androidTest/e2e/BackendClient.kt) | Calls the backend as the signed-in user. Only used to set up and clean up the favorites tests and to pick a gem with no comments for `showsNoCommentsMessage`, never to check a result. |
+| [`BackendClient.kt`](../frontend/app/src/androidTest/e2e/BackendClient.kt) | Calls the backend as the signed-in user. Only used to set up and clean up the favorites tests, to pick a gem with no comments for `showsNoCommentsMessage`, to pick a gem rated only by the test account for `ratingStaysAfterReopening`, and to wait until the server has saved that test's rating, never to check a result. |
 
 **Commit hash on main where the tests run:** `<to be filled in after the merge into main>`
 
@@ -205,7 +206,7 @@ Replace `CommentOnGemE2ETest#sendDisabledWhenFieldEmpty` with any other class an
 - *Add a Gem*: the device needs a location fix with at least one place within 200 m that is not a gem yet. Gems can't be deleted, so each run leaves one new gem behind.
 - *Make comments*: the Dashboard must list at least one gem. Comments can't be deleted, so each run leaves one comment starting with "UI test comment" (from `addCommentToExistingGem`; the other comment tests post nothing). `showsNoCommentsMessage` also needs one of the Dashboard's newest gems to have no comments: if none has, it fails with a setup message, and it never creates a gem.
 - *Favorites*: the Dashboard must list at least one gem. The newest gem is removed from the user's favorites through the backend before and after each test, so its star starts grey and no favorite is left behind.
-- *Contribute to GemScore*: the Dashboard must list at least one gem. `submittedRatingIsShown` and `gemScoreUpdatesAfterRating` submit a rating for the first gem on the Dashboard. A new rating replaces the user's old one, so the runs leave at most one rating by the test account on that gem. `ratingShowsSubmitAndCancel` and `cancelRestoresPreviousRating` submit nothing.
+- *Contribute to GemScore*: the Dashboard must list at least one gem. `submittedRatingIsShown` submits a rating for the first gem on the Dashboard. `ratingStaysAfterReopening` also needs one of the Dashboard's newest gems to have no ratings, or only one by the test account: if none has, it fails with a setup message, and it never creates a gem. A new rating replaces the user's old one, so the runs leave at most one rating by the test account on each gem they rate. `ratingShowsSubmitAndCancel` and `cancelRestoresPreviousRating` submit nothing.
 
 Each full run of the Add a Gem and Make comments tests creates **one gem and one comment**, neither of which can be deleted.
 
@@ -214,7 +215,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 - **Use Case: Add a Gem (Use Case 1)**
 
   - **Test:** `AddGemE2ETest.addNewGem`
-  - **Expected Behaviors:**
+  - **Expected Behaviors:** After adding the gem, the test lists the places again and checks that the added place is no longer among them (step 4, last row). The check is part of this test so each run still adds only one gem.
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
@@ -225,6 +226,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | 5. The User picks a place and confirms adding it. | Tap the first place card.<br>Check that the list of places closes. |
     | 6. The app shows the new gem, with its Gem Score, on the map. | Tap "Dashboard" in the navigation bar.<br>Check that "Latest Gems:" is displayed.<br>Check that the first gem card (`GEM_CARD`) under "Latest Gems:" has the name of the picked place. |
     | 7. Other users with that area open see the new gem appear without refreshing. | Manual, as User B (steps below). |
+    | 4. (again, after the gem is added) The app lists only places that aren't gems yet. | Tap "Discovery" in the navigation bar.<br>Tap the "Add gem" button (`ADD_GEM_BUTTON`).<br>Tap "Submit" (`SUBMIT_BUTTON`).<br>Check, within 15 s, that the list of places shows either "No gem candididates found! Check back later" (the app's spelling) or place cards (`CANDIDATE_CARD`) of which none, scrolling through the whole list, has the name of the added place. The sheet can first show the list from before, which still has the place, so the test waits for the new list. |
 
   - **Manual steps for User B (step 7):**
     1. User B signs in on a second phone, within 5 km of User A's phone, and opens the Dashboard.
@@ -233,6 +235,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 
   - **Test Logs:**
   - ![Add gem test logs](images/addGemE2ETest.png)
+  - *Placeholder: log of the next run on the test phone, with the check that the added place is no longer listed (the screenshot above is from before that check was added).*
 
   - **Scenarios left out:**
 
@@ -242,11 +245,11 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | 4a. There are no places within 200 m. | Needs either a location with no places nearby, which would mean faking the phone's location, or a filter that leaves the list empty, which doesn't work today because the app loses the selected filters. |
     | 4b. A selected filter is not a type Google Places knows. | Can't happen from the app: the filters are a fixed list of types. |
     | 4c. Google Places is unavailable. | Needs a forced failure of Google Places (mocking). |
-    | 5a. The place is already a gem. | Would add a second gem per run (gems can't be deleted), and the app shows this error as a Toast, which is outside the Compose UI. |
+    | 5a. The place is already a gem. | Would add a second gem per run (gems can't be deleted), and the app shows this error as a Toast, which is outside the Compose UI. The last steps of `addNewGem` do check that the added gem no longer appears in the list of places (step 4). |
     | 5b. The User is more than 200 m from the place. | Can't happen from the app: it sends the place's own coordinates as the User's location. |
     | 5c. The place no longer exists on Google Places. | Can't be produced on demand. |
     | 5d. The User's login has expired. | Expiring the login would sign out the account the tests run as, so the remaining tests couldn't run. |
-    | 5e. The gem can't be added (no connection, a server error). | Needs a forced network or server failure. |
+    | 5e. The gem can't be added (no connection, a server error, or Google Places is unavailable). | Needs a forced network or server failure. |
 
 
 - **Use Case: Contribute to GemScore (Use Case 3)**
@@ -257,7 +260,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
     | 1. The User opens a gem (Use Case 2). | Open the app on the Dashboard.<br>Check that "Latest Gems:" is displayed.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and drag its handle to the top of the screen.<br>Check that the sheet is fully expanded.<br>Check that the star bar ("Rating: X out of 5 stars") is displayed. |
-    | 2. The User drags the star bar to a rating, 1 to 5 stars in half-star steps. When they let go, Submit and Cancel buttons appear. | Read the rating the star bar shows.<br>Tap the star bar at 4 stars, or at 3 stars if it already shows 4.<br>Check that the star bar says "Rating: 4.0 out of 5 stars" (or "Rating: 3.0 out of 5 stars").<br>Check that "Submit" and "Cancel" are displayed. |
+    | 2. The User taps and drags the star rating bar to their desired rating, from 1 to 5 stars in half-star steps. When they let go, the app shows a Submit button and a Cancel button. | Read the rating the star bar shows.<br>Tap the star bar at 4 stars, or at 3 stars if it already shows 4.<br>Check that the star bar says "Rating: 4.0 out of 5 stars" (or "Rating: 3.0 out of 5 stars").<br>Check that "Submit" and "Cancel" are displayed. |
 
   - **Test Logs:**
   - *Placeholder: log of the next run on the test phone.*
@@ -268,35 +271,35 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
     | 1. The User opens a gem (Use Case 2). | Open the app on the Dashboard.<br>Check that "Latest Gems:" is displayed.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and drag its handle to the top of the screen.<br>Check that the sheet is fully expanded.<br>Check that the star bar ("Rating: X out of 5 stars") is displayed. |
-    | 2. The User drags the star bar to a rating, 1 to 5 stars in half-star steps. When they let go, Submit and Cancel buttons appear. | Read the rating the star bar shows.<br>Tap the star bar at 4 stars, or at 3 stars if it already shows 4.<br>Check that the star bar says "Rating: 4.0 out of 5 stars" (or "Rating: 3.0 out of 5 stars").<br>Check that "Submit" is displayed. |
-    | 3. The User taps Submit and the app sends the rating to the server. | Tap "Submit".<br>Check that "Submit" and "Cancel" are no longer displayed.<br>Check that the star bar still says the new rating. |
+    | 2. The User taps and drags the star rating bar to their desired rating, from 1 to 5 stars in half-star steps. When they let go, the app shows a Submit button and a Cancel button. | Read the rating the star bar shows.<br>Tap the star bar at 4 stars, or at 3 stars if it already shows 4.<br>Check that the star bar says "Rating: 4.0 out of 5 stars" (or "Rating: 3.0 out of 5 stars").<br>Check that "Submit" is displayed. |
+    | 3. The User taps Submit, and the app sends the rating to the server. | Tap "Submit".<br>Check that "Submit" and "Cancel" are no longer displayed. |
+    | 4. The star rating on the gem info sheet shows the gem's updated rating, which now includes the User's rating, and it stays the same after the User closes and reopens the gem. If the User had rated the gem before, the new rating replaces the old one. | Check that the star bar still says the new rating. (Reopening the gem is checked by `ratingStaysAfterReopening`.) |
 
   - **Test Logs:**
   - *Placeholder: log of the next run on the test phone.*
 
-  - **Test:** `RateGemE2ETest.gemScoreUpdatesAfterRating`
-  - **Expected Behaviors:** Expected to **fail** today: the Gem Score bar only updates when the gem is opened again (known bug, see 4.3). The failure message says so.
+  - **Test:** `RateGemE2ETest.ratingStaysAfterReopening`
+  - **Expected Behaviors:** The stars show the gem's average rating from all users, so the test uses a gem the test account alone has rated (or that no one has rated yet): after Submit, the gem's rating is then exactly the test account's rating.
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
-    | 1. The User opens a gem (Use Case 2). | Open the app on the Dashboard.<br>Check that "Latest Gems:" is displayed.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and drag its handle to the top of the screen.<br>Check that the sheet is fully expanded.<br>Check that the star bar ("Rating: X out of 5 stars") is displayed. |
-    | 2. The User drags the star bar to a rating, 1 to 5 stars in half-star steps. When they let go, Submit and Cancel buttons appear. | Read the Gem Score text ("Gem Score: S / 100.0").<br>Tap the star bar at 3 stars.<br>Check that the star bar says "Rating: 3.0 out of 5 stars". |
-    | 3. The User taps Submit and the app sends the rating to the server. | Tap "Submit".<br>Check that "Submit" is no longer displayed.<br>Wait up to 15 s for the Gem Score text to change, so it isn't read before the app shows the new score (it may not change: the account's own rating may already have been 3).<br>Read the Gem Score text. |
-    | 2. (second rating) | Tap the star bar at 4 stars.<br>Check that the star bar says "Rating: 4.0 out of 5 stars". |
-    | 3. (second rating) | Tap "Submit".<br>Check that "Submit" is no longer displayed. |
-    | 4. The app shows the gem's new Gem Score. A new rating replaces the User's old one. | Check, within 15 s, that the Gem Score text is no longer the one read after the first Submit. The second rating changes the account's own rating from 3 to 4, which always changes the gem's average and so its Gem Score. |
+    | 1. The User opens a gem (Use Case 2). | Before the test, get the gems the Dashboard lists from the backend (`GET /gem/newest` near the phone's location, as the app does) and pick the first one that the test account alone has rated: one rating, which is the test account's (`GET /gem/:pk/rating`), or no ratings yet. If there is none, fail with a setup message.<br>Open the app on the Dashboard.<br>Scroll the "Latest Gems:" grid to that gem's card and tap it.<br>Check that the gem's info sheet opens, and fully expand it.<br>Check that the star bar ("Rating: X out of 5 stars") is displayed. |
+    | 2. The User taps and drags the star rating bar to their desired rating, from 1 to 5 stars in half-star steps. When they let go, the app shows a Submit button and a Cancel button. | Read the rating the star bar shows.<br>Tap the star bar at 4 stars, or at 3 stars if it already shows 4.<br>Check that the star bar says "Rating: 4.0 out of 5 stars" (or "Rating: 3.0 out of 5 stars"). |
+    | 3. The User taps Submit, and the app sends the rating to the server. | Tap "Submit".<br>Check that "Submit" is no longer displayed. |
+    | 4. The star rating on the gem info sheet shows the gem's updated rating, which now includes the User's rating, and it stays the same after the User closes and reopens the gem. If the User had rated the gem before, the new rating replaces the old one. | Close the info sheet with the Back button.<br>Wait up to 15 s until the backend has the new rating for the test account (`GET /gem/:pk/rating`), so closing the app doesn't cancel the request.<br>Close the app and open it again on the Dashboard, so the gem cards are loaded again.<br>Scroll the "Latest Gems:" grid to the same gem's card and tap it.<br>Check that the star bar says the submitted rating. |
 
   - **Test Logs:**
   - *Placeholder: log of the next run on the test phone.*
 
   - **Test:** `RateGemE2ETest.cancelRestoresPreviousRating`
-  - **Expected Behaviors:** Fails on a gem whose average rating isn't a whole or half star (known bug, see 4.3).
+  - **Expected Behaviors:** Success scenario 2 (cancel a rating). Fails on a gem whose average rating isn't a whole or half star (known bug, see 4.3).
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
     | 1. The User opens a gem (Use Case 2). | Open the app on the Dashboard.<br>Check that "Latest Gems:" is displayed.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and drag its handle to the top of the screen.<br>Check that the sheet is fully expanded.<br>Check that the star bar ("Rating: X out of 5 stars") is displayed. |
-    | 2. The User drags the star bar to a rating, 1 to 5 stars in half-star steps. When they let go, Submit and Cancel buttons appear. | Read the star bar's description ("Rating: X out of 5 stars").<br>Read the rating the star bar shows.<br>Tap the star bar at 4 stars, or at 3 stars if it already shows 4.<br>Check that the star bar says "Rating: 4.0 out of 5 stars" (or "Rating: 3.0 out of 5 stars"). |
-    | 2a. The User taps Cancel: the buttons hide, the rating returns to its previous value, and nothing is sent. | Tap "Cancel".<br>Check that "Submit" and "Cancel" are no longer displayed.<br>Check that the star bar's description is the one read in step 2. |
+    | 2. The User drags the star rating bar to a new rating; the app shows Submit and Cancel. | Read the star bar's description ("Rating: X out of 5 stars").<br>Read the rating the star bar shows.<br>Tap the star bar at 4 stars, or at 3 stars if it already shows 4.<br>Check that the star bar says "Rating: 4.0 out of 5 stars" (or "Rating: 3.0 out of 5 stars"). |
+    | 3. The User taps Cancel. | Tap "Cancel". |
+    | 4. The app hides the Submit and Cancel buttons, and the star rating returns to its previous value. Nothing is sent to the server. | Check that "Submit" and "Cancel" are no longer displayed.<br>Check that the star bar's description is the one read in step 2. |
 
   - **Test Logs:**
   - *Placeholder: log of the next run on the test phone.*
@@ -308,7 +311,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 
   - **Notes:**
     - The tests set the rating by tapping the star bar at one spot instead of dragging. The bar treats a tap like a drag that ends there: it shows the rating under the finger and, when the finger lifts, Submit and Cancel.
-    - The stars show the gem's average rating from all users, rounded to the nearest half star, so `ratingShowsSubmitAndCancel`, `submittedRatingIsShown` and `cancelRestoresPreviousRating` pick a rating different from that average.
+    - The stars show the gem's average rating from all users, rounded to the nearest half star, so every test picks a rating different from that average.
     - The tests don't check what is sent to the server; the backend tests of `PUT /gem/:pk/rating` cover saving a rating, replacing an earlier one and rescoring the gem (see 2.1). They also don't check that Cancel sends nothing.
     - The star bar can currently be set to 0.5 stars, which the server rejects; a fix is in progress. The tests only use 3 and 4 stars.
 
@@ -330,7 +333,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | ------------------ | ------------------- |
     | 1. The User opens a gem (Use Case 2) and opens its comments. | Open the app on the Dashboard.<br>Check that "Latest Gems:" is displayed.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens on the Discovery map, showing the gem's title and the favorite star.<br>Drag the sheet's handle to the top of the screen.<br>Check that the sheet is fully expanded (its handle now offers "collapse"). |
     | 2. The app shows the gem's comments, oldest first. | Check that the new comment field (`COMMENT_INPUT`) is displayed. |
-    | 3. The User types a comment and taps "Post". | Type "UI test comment &lt;current time in ms&gt;" in the comment field.<br>Check that the field holds the typed comment.<br>Tap "Send Comment" (`SEND_COMMENT_BUTTON`). |
+    | 3. The User types a comment and taps "Send". | Type "UI test comment &lt;current time in ms&gt;" in the comment field.<br>Check that the field holds the typed comment.<br>Tap "Send Comment" (`SEND_COMMENT_BUTTON`). |
     | 4. The app adds the comment at the bottom of the list, with the User's name. | Check that the comment field is cleared.<br>Scroll the comment list to a comment body (`COMMENT_BODY`) with the typed text.<br>Check that the comment is displayed. |
 
   - **Test Logs:**
@@ -343,7 +346,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | ------------------ | ------------------- |
     | 1. The User opens a gem (Use Case 2) and opens its comments. | Open the app on the Dashboard.<br>Check that "Latest Gems:" is displayed.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and drag its handle to the top of the screen.<br>Check that the sheet is fully expanded. |
     | 3a. The comment is empty or only spaces. | Check that the comment field (`COMMENT_INPUT`) is empty. |
-    | 3a1. The "Post" button stays disabled. | Check that "Send Comment" (`SEND_COMMENT_BUTTON`) is not enabled. |
+    | 3a1. The "Send" button stays disabled. | Check that "Send Comment" (`SEND_COMMENT_BUTTON`) is not enabled. |
 
   - **Test Logs:**
   - *Placeholder: log of the next run on the test phone.*
@@ -356,7 +359,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | ------------------ | ------------------- |
     | 1. The User opens a gem (Use Case 2) and opens its comments. | Before the test, get the gems the Dashboard lists from the backend (`GET /gem/newest` near the phone's location, as the app does) and pick the first one with no comments (`GET /gem/:pk/comments`). If none has zero comments, fail with a setup message.<br>Open the app on the Dashboard.<br>Scroll the "Latest Gems:" grid to that gem's card and tap it.<br>Check that the gem's info sheet opens, and fully expand it. |
     | 2b. The gem has no comments yet. | The gem picked before the test has no comments. |
-    | 2b1. The app shows "No comments yet, be the first". | Check that "No comments yet!" is displayed (the app's wording; see the note below). |
+    | 2b1. The app shows "No comments yet!". | Check that "No comments yet!" is displayed. |
 
   - **Test Logs:**
   - *Placeholder: log of the next run on the test phone.*
@@ -368,13 +371,12 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
     | 1. The User opens a gem (Use Case 2) and opens its comments. | Open the app on the Dashboard.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and fully expand it. |
-    | 3. The User types a comment and taps "Post". | Type "E2E test comment " followed by "a" up to 256 characters in the comment field (`COMMENT_INPUT`).<br>Check that the field holds all 256 characters.<br>Type one more character, "b".<br>Check that the field still holds the same 256 characters.<br>Don't tap "Send Comment", so nothing is posted. |
+    | 3. The User types a comment and taps "Send". | Type "E2E test comment " followed by "a" up to 256 characters in the comment field (`COMMENT_INPUT`).<br>Check that the field holds all 256 characters.<br>Type one more character, "b".<br>Check that the field still holds the same 256 characters.<br>Don't tap "Send Comment", so nothing is posted. |
 
   - **Test Logs:**
   - *Placeholder: log of the next run on the test phone.*
 
   - **Notes:**
-    - 2b1: the spec's text is "No comments yet, be the first", but the app shows "No comments yet!". The difference is only in wording, so `showsNoCommentsMessage` checks the app's text. The team will decide whether the spec or the app changes.
     - The comment field stops at 256 characters, while 3b and the backend allow up to 1000. 3b itself is covered by the backend tests (see the note under the table below).
 
   - **Scenarios left out:**
@@ -393,13 +395,13 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 - **Use Case: Mark a Gem as favorite**
 
   - **Test:** `FavoriteGemE2ETest.addGemAsFavorite`
-  - **Expected Behaviors:**
+  - **Expected Behaviors:** An additional test: Favorites has no formal use case in 3.5 of the Requirements and Design document, so the scenario steps below are not numbered.
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
-    | 1. The User opens a gem that is not a favorite. | Before the test, get the first gem the Dashboard lists from the backend (`GET /gem/newest` near the phone's location, as the app does) and remove it from the user's favorites (`DELETE /user/favorites/:placeId`).<br>Open the app on the Dashboard.<br>Scroll the "Latest Gems:" grid to the gem's card and tap it.<br>Check that the gem's info sheet opens, and fully expand it.<br>Check that the star is grey. |
-    | 2. The User taps "favorite" on the gem. | Tap the star.<br>Check that the star turns yellow. |
-    | 3. The gem is in the User's favorites. | Close the info sheet with the Back button.<br>Tap "Favorites" in the navigation bar.<br>Check that "Your favorites:" is displayed.<br>Check that the gem's card, with the ★ badge, is displayed.<br>After the test, remove the gem from the user's favorites through the backend. |
+    | The User opens a gem that is not a favorite. | Before the test, get the first gem the Dashboard lists from the backend (`GET /gem/newest` near the phone's location, as the app does) and remove it from the user's favorites (`DELETE /user/favorites/:placeId`).<br>Open the app on the Dashboard.<br>Scroll the "Latest Gems:" grid to the gem's card and tap it.<br>Check that the gem's info sheet opens, and fully expand it.<br>Check that the star is grey. |
+    | The User taps "favorite" on the gem. | Tap the star.<br>Check that the star turns yellow. |
+    | The gem is in the User's favorites. | Close the info sheet with the Back button.<br>Tap "Favorites" in the navigation bar.<br>Check that "Your favorites:" is displayed.<br>Check that the gem's card, with the ★ badge, is displayed.<br>After the test, remove the gem from the user's favorites through the backend. |
 
   - **Test Logs:**
   - ![Add gem as favorite test logs](images/addFavoriteE2ETest.png)
@@ -408,14 +410,14 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 - **Use Case: Remove a favorite**
 
   - **Test:** `FavoriteGemE2ETest.removeGemFromFavorites`
-  - **Expected Behaviors:**
+  - **Expected Behaviors:** An additional test: Favorites has no formal use case in 3.5 of the Requirements and Design document, so the scenario steps below are not numbered.
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
-    | 1. The User has a gem in their favorites. | Make the newest gem a favorite through the UI, with the same steps as `addGemAsFavorite`. |
-    | 2. The User opens the gem. | Tap "Dashboard" in the navigation bar.<br>Tap the gem's card and fully expand its info sheet.<br>Check that the star is yellow. |
-    | 3. The User removes the gem from their favorites. | Tap the star.<br>Check that the star turns grey. |
-    | 4. The gem is no longer in the User's favorites. | Close the info sheet with the Back button.<br>Tap "Favorites" in the navigation bar.<br>Check that "Your favorites:" is displayed.<br>Check that the gem's card is no longer displayed.<br>After the test, remove the gem from the user's favorites through the backend (does nothing if it is not one). |
+    | The User has a gem in their favorites. | Make the newest gem a favorite through the UI, with the same steps as `addGemAsFavorite`. |
+    | The User opens the gem. | Tap "Dashboard" in the navigation bar.<br>Tap the gem's card and fully expand its info sheet.<br>Check that the star is yellow. |
+    | The User removes the gem from their favorites. | Tap the star.<br>Check that the star turns grey. |
+    | The gem is no longer in the User's favorites. | Close the info sheet with the Back button.<br>Tap "Favorites" in the navigation bar.<br>Check that "Your favorites:" is displayed.<br>Check that the gem's card is no longer displayed.<br>After the test, remove the gem from the user's favorites through the backend (does nothing if it is not one). |
 
   - **Test Logs:**
   - ![remove favorite gems test logs](images/removeFavoriteE2ETest.png)
@@ -424,5 +426,4 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 
 | **Bug** | **Found by** | **Status** |
 | ------- | ------------ | ---------- |
-| After a rating is submitted, the Gem Score bar on the gem's info sheet keeps the old score. The new score only shows when the gem is opened again (Use Case 3, step 4). | `RateGemE2ETest.gemScoreUpdatesAfterRating`, which fails until it is fixed. | Ticket being filed. |
-| Cancel shows the unrounded average instead of rounding to the nearest half star. The star bar shows the gem's average rating rounded to the nearest half star, but Cancel resets it to the unrounded average, e.g. "Rating: 3.5" before and "Rating: 3.25" after Cancel (Use Case 3, 2a). | `RateGemE2ETest.cancelRestoresPreviousRating`, which fails on a gem whose average isn't a whole or half star, and passes otherwise. | Open. |
+| Cancel shows the unrounded average instead of rounding to the nearest half star. The star bar shows the gem's average rating rounded to the nearest half star, but Cancel resets it to the unrounded average, e.g. "Rating: 3.5" before and "Rating: 3.25" after Cancel (Use Case 3, success scenario 2, step 4). | `RateGemE2ETest.cancelRestoresPreviousRating`, which fails on a gem whose average isn't a whole or half star, and passes otherwise. | Open. |

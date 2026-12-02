@@ -8,12 +8,16 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** A gem as the app shows it: [title] is its place's display name, else its name (see GemMapper). */
-data class ApiGem(val name: String, val title: String)
+/**
+ * A gem as the app shows it: [title] is its place's display name, else its name (see GemMapper).
+ * [ratingCount] is how many users have rated it (0 if none).
+ */
+data class ApiGem(val name: String, val title: String, val ratingCount: Int = 0)
 
 /**
  * Calls the app's backend as the signed-in user. The tests only use it to set up and clean up data
- * around what they do through the UI, or to pick the data a test needs, never to check results.
+ * around what they do through the UI, to pick the data a test needs, or to wait until the server has
+ * saved what the UI sent, never to check results.
  */
 class BackendClient(private val token: String) {
 
@@ -36,6 +40,14 @@ class BackendClient(private val token: String) {
         return JSONArray(request("GET", "/gem/$placeId/comments", setOf(HttpURLConnection.HTTP_OK))).length()
     }
 
+    /** The signed-in user's rating of the gem, or null if they haven't rated it (GET /gem/:pk/rating). */
+    fun ownRating(gemName: String): Float? {
+        val placeId = gemName.removePrefix("places/")
+        val codes = setOf(HttpURLConnection.HTTP_OK, HttpURLConnection.HTTP_NOT_FOUND)
+        val body = JSONObject(request("GET", "/gem/$placeId/rating", codes))
+        return if (body.has("stars")) body.getDouble("stars").toFloat() else null
+    }
+
     /** Removes a gem from the user's favorites; does nothing if it is not one. */
     fun removeFavorite(gemName: String) {
         val placeId = gemName.removePrefix("places/")
@@ -50,7 +62,7 @@ class BackendClient(private val token: String) {
         val name = json.getString("name")
         val place = json.optJSONObject("place")
         val displayName = if (place == null || place.isNull("displayName")) null else place.optString("displayName")
-        return ApiGem(name = name, title = displayName ?: name)
+        return ApiGem(name = name, title = displayName ?: name, ratingCount = json.optInt("ratingCount", 0))
     }
 
     private fun request(method: String, path: String, expected: Set<Int>): String {
