@@ -7,7 +7,7 @@ import { env } from '../../src/config/env';
 import { CommentModel } from '../../src/models/commentModel';
 import { GemModel } from '../../src/models/gemModel';
 import { UserModel } from '../../src/models/userModel';
-import { TEST_USER_ID } from '../helpers/auth';
+import { TEST_USER_ID, bearer } from '../helpers/auth';
 import { DB_START_TIMEOUT_MS, UBC, clearDb, seedGem, seedUser, startDb, stopDb } from '../helpers/db';
 
 beforeAll(startDb, DB_START_TIMEOUT_MS);
@@ -40,17 +40,20 @@ describe('Demo data seeding', () => {
     expect(newest.status).toBe(200);
     expect(names).toEqual(DEMO_GEMS.map(g => g.name).reverse().slice(0, 6));
 
+    // Reading comments requires login.
+    await seedUser();
     const counts: number[] = [];
     for (const name of names) {
-      const comments = await request(app).get(`/gem/${pk(name)}/comments`);
+      const comments = await request(app).get(`/gem/${pk(name)}/comments`).set('Authorization', bearer());
       expect(comments.status).toBe(200);
       counts.push((comments.body as unknown[]).length);
     }
     expect(counts).toEqual([9, 1, 0, 0, 0, 0]);
 
-    const many = await request(app).get(`/gem/${pk(names[0] ?? '')}/comments`);
+    // Demo comments are written in list order, so the API (newest first) returns them reversed.
+    const many = await request(app).get(`/gem/${pk(names[0] ?? '')}/comments`).set('Authorization', bearer());
     expect((many.body as { body: string }[]).map(c => c.body))
-      .toEqual(DEMO_COMMENTS.filter(c => c.gem === names[0]).map(c => c.body));
+      .toEqual(DEMO_COMMENTS.filter(c => c.gem === names[0]).map(c => c.body).reverse());
     expect(many.body).toContainEqual(expect.objectContaining({ author: 'seed-user-2', authorName: 'priya.explores' }));
   });
 

@@ -368,6 +368,15 @@ class GemService {
   }
 
   /**
+   * @param center point to search around.
+   * @param radius in metres.
+   * @returns the names of every Gem within `radius` of `center`, e.g. to find the comments near a user.
+   */
+  async getGemNamesNear(center: LatLng, radius: number): Promise<string[]> {
+    return this.repo.namesNear(center, radius);
+  }
+
+  /**
    * @param bounds the map viewport.
    * @param limit most Gems to return.
    * @returns Gems inside `bounds`, highest GemScore first.

@@ -80,7 +80,8 @@ describe('Unmocked: WS /feed/comments', () => {
     expect(await ubc.next()).toEqual({
       type: 'comment.added',
       gem: expect.objectContaining({ name: 'places/cafe', place: expect.objectContaining(UBC) }),
-      comment: { id: response.body.id, body: 'Great view!', author: TEST_USER_ID, authorName: 'mermaid' },
+      // Same as the POST response, minus isCreator: the feed doesn't know who is listening.
+      comment: { id: response.body.id, body: 'Great view!', author: TEST_USER_ID, authorName: 'mermaid', dateAdded: response.body.dateAdded },
     });
     expect(await downtown.drain()).toEqual([]);
     expect(await gems.drain()).toEqual([]);
@@ -99,6 +100,46 @@ describe('Unmocked: WS /feed/comments', () => {
 
     expect(await client.next()).toMatchObject({ gem: { name: 'places/cafe' }, comment: { body: 'first' } });
     expect(await client.next()).toMatchObject({ gem: { name: 'places/tower' }, comment: { body: 'second' } });
+  });
+
+  // Input: comment-feed clients at UBC and downtown (1 km each); a comment on the cafe (UBC) is posted, then deleted
+  // Expected behavior: the UBC client is told of both; the downtown client of neither
+  // Expected output: comment.added, then { type: "comment.deleted", gem, commentId } on the UBC client
+  test('Deleted comment pushed to clients near its Gem', async () => {
+    const ubc = await connect();
+    const downtown = await connect();
+    ubc.send({ type: 'subscribe', ...UBC, radius: 1000 });
+    downtown.send({ type: 'subscribe', ...DOWNTOWN, radius: 1000 });
+    await Promise.all([ubc.next(), downtown.next()]);
+
+    const posted = await request(server).post('/gem/cafe/comments').set('Authorization', bearer()).send({ body: 'oops' });
+    const deleted = await request(server).delete(`/gem/cafe/comments/${posted.body.id}`).set('Authorization', bearer());
+
+    expect(deleted.status).toBe(204);
+    expect(await ubc.next()).toMatchObject({ type: 'comment.added' });
+    expect(await ubc.next()).toEqual({
+      type: 'comment.deleted',
+      gem: expect.objectContaining({ name: 'places/cafe' }),
+      commentId: posted.body.id,
+    });
+    expect(await downtown.drain()).toEqual([]);
+  });
+
+  // Input: a subscribed client; another user's delete is refused (403)
+  // Expected behavior: nothing was deleted, so nothing is pushed
+  // Expected output: only the comment.added message
+  test('Refused delete is not pushed', async () => {
+    await seedUser('google-sub-other', 'kyoko');
+    const client = await connect();
+    client.send({ type: 'subscribe', ...UBC });
+    await client.next();
+
+    const posted = await request(server).post('/gem/cafe/comments').set('Authorization', bearer()).send({ body: 'mine' });
+    const refused = await request(server).delete(`/gem/cafe/comments/${posted.body.id}`).set('Authorization', bearer('google-sub-other'));
+
+    expect(refused.status).toBe(403);
+    expect(await client.next()).toMatchObject({ type: 'comment.added' });
+    expect(await client.drain()).toEqual([]);
   });
 
   // Input: a subscribed client; a comment that fails validation

@@ -103,6 +103,23 @@ function storedFromDoc(doc: GemDoc): StoredGem {
 }
 
 /**
+ * Mongo filter for Gems within a circle. `$centerSphere` rather than `$nearSphere`, which would
+ * also sort by distance and so override any other sort.
+ *
+ * @param near the circle: centre and radius in metres.
+ * @returns the filter on `place.location` (uses the 2dsphere index).
+ */
+function withinFilter(near: { center: LatLng; radius: number }): Record<string, unknown> {
+  return {
+    'place.location': {
+      $geoWithin: {
+        $centerSphere: [[near.center.longitude, near.center.latitude], near.radius / EARTH_RADIUS_M],
+      },
+    },
+  };
+}
+
+/**
  * Stores Gems in the `gems` collection. Does no validation; `GemService` does that.
  */
 export class GemRepo {
@@ -197,21 +214,22 @@ export class GemRepo {
   }
 
   /**
+   * @param center point to search around.
+   * @param radius in metres.
+   * @returns the names of every Gem within `radius` of `center`, in no particular order.
+   */
+  async namesNear(center: LatLng, radius: number): Promise<string[]> {
+    const docs = await GemModel.find(withinFilter({ center, radius }), { name: 1 }).lean<{ name: string }[]>();
+    return docs.map(doc => doc.name);
+  }
+
+  /**
    * @param limit most Gems to return.
    * @param near if given, only Gems within `near.radius` metres of `near.center`.
    * @returns the most recently added Gems, newest first, with their stored photo names.
    */
   async newest(limit: number, near?: { center: LatLng; radius: number }): Promise<StoredGem[]> {
-    // $centerSphere rather than $nearSphere, which would sort by distance instead of age.
-    const filter = near
-      ? {
-        'place.location': {
-          $geoWithin: {
-            $centerSphere: [[near.center.longitude, near.center.latitude], near.radius / EARTH_RADIUS_M],
-          },
-        },
-      }
-      : {};
+    const filter = near ? withinFilter(near) : {};
     const docs = await GemModel.find(filter).sort({ createdAt: -1, _id: -1 }).limit(limit).lean<GemDoc[]>();
     return docs.map(storedFromDoc);
   }

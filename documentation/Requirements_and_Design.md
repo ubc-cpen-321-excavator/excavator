@@ -24,6 +24,7 @@
 | 2026-11-18 | 4.1 | Favorites: `POST /user/favorites` returns the whole gem, like `GET /user/favorites`, instead of only its name, so the app can show it without another request. |
 | 2026-11-18 | 4.1, 4.2 | Ratings: two users rating a gem at once could leave the older totals and Gem Score stored (found in peer review). Each rating now takes a sequence number, and only the latest rating's totals are saved. |
 | 2026-11-29 | 3.5 | Add a Gem 4b, 5b and 5c and Make comments 2b now give the messages the app actually shows. |
+| 2026-12-01 | 3.2, 3.5, 4.1, 4.2 | Comments are listed newest first and carry their date and whether the signed-in user wrote them; users can delete their own comments, and deletions reach every nearby user through the live comment feed; the dashboard can load the newest comments near the user. |
 
 ---
 
@@ -69,7 +70,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 - Use cases for feature 4: In-app ratings
   8. **Contribute to GemScore**: The User rates a gem from 1 to 5 stars; the gem's Gem Score is recomputed right away and shown to nearby users.
 - Use cases for feature 5: Comments
-  9. **View comments**: The User opens a gem's comments and reads what other users wrote, oldest first.
+  9. **View comments**: The User opens a gem's comments and reads what other users wrote, newest first.
   10. **Make comments**: The User writes a comment on a gem and posts it; it shows their name.
 - Use cases for feature 6: Favorites
   11. **Mark a Gem as favorite**: The User taps "favorite" on a gem to add it to their favorites.
@@ -211,7 +212,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 **Main success scenario**:
 
 1. The User opens a gem (Use Case 2) and opens its comments.
-2. The app shows the gem's comments, oldest first.
+2. The app shows the gem's comments, newest first.
 3. The User types a comment and taps "Post".
 4. The app adds the comment at the bottom of the list, with the User's name.
 
@@ -267,15 +268,19 @@ Excavator is an app designed to let you find niche, high quality locations in yo
             - **Purpose**: The latest gems, for the dashboard. With `lat` / `lng`, only the gems within `radius` metres of the user (default 5000, max 50000); without them, gems anywhere. `limit` is 20 by default and at most 50; 400 if it is invalid.
         6. `GET /gem/:pk/photo[?maxWidth]` → 302 redirect to a photo of the place
             - **Purpose**: Shows a photo of the gem whose place ID is `pk`, on the dashboard and its info sheet. Every gem's JSON has a `photoUrl` pointing here, which the app uses as the image source. The photo comes from Google Places through the server, so the Google API key never reaches the app; the server stores the name of the place's first photo and asks Google for a short-lived image URL on each request. Gems whose place ID Google doesn't know (e.g. demo data) get the photo of the best text-search match for their name near their location. Returns 404 if the gem doesn't exist or Google has no photo of it, and 502 if Google Places is unavailable.
-        7. `GET /gem/:pk/comments` → `[{ id, body, author, authorName }]`, oldest first; `POST /gem/:pk/comments { body }` → 201 `{ id, body, author, authorName }` (posting requires login)
-            - **Purpose**: Reads and adds the comments of the gem whose place ID is `pk`. A new comment records the signed-in user and their name. The body is trimmed and must then be 1–1000 characters with no control characters. Both return 400 if `pk` is not a valid place ID and 404 if no gem has it; posting also returns 400 for an invalid body and 401 if not signed in.
-        8. `PUT /gem/:pk/rating { stars }` → `{ stars, gem }`; `GET /gem/:pk/rating` → `{ stars }` (both require login)
+        7. `GET /gem/:pk/comments` → `[{ id, body, author, authorName, dateAdded, isCreator }]`, newest first; `POST /gem/:pk/comments { body }` → 201 `{ id, body, author, authorName, dateAdded, isCreator }` (both require login)
+            - **Purpose**: Reads and adds the comments of the gem whose place ID is `pk`. A new comment records the signed-in user and their name. The body is trimmed and must then be 1–1000 characters with no control characters. `dateAdded` is when the comment was posted (ISO 8601, UTC); `isCreator` is whether the signed-in user wrote it, so the app knows which comments they may delete. Both return 400 if `pk` is not a valid place ID, 401 if not signed in and 404 if no gem has it; posting also returns 400 for an invalid body.
+        8. `DELETE /gem/:pk/comments/:commentId` → 204 (requires login)
+            - **Purpose**: Deletes one of the signed-in user's own comments, and tells nearby users through the Live Feed. Returns 403 if someone else wrote it, 404 if there is no such gem or comment, and 400 for a malformed `pk` or `commentId`.
+        9. `GET /comments/newest?lat&lng[&radius][&limit]` → `[{ gem, comment }]`, newest first (requires login)
+            - **Purpose**: The most recent comments on gems within `radius` metres of the user (default 5000, max 50000), at most `limit` (default 20, max 50), for the dashboard; the Live Feed's `comment.added` and `comment.deleted` messages then keep the list current. Without `lat` / `lng`, comments anywhere.
+        10. `PUT /gem/:pk/rating { stars }` → `{ stars, gem }`; `GET /gem/:pk/rating` → `{ stars }` (both require login)
             - **Purpose**: Sets the signed-in user's 1–5 star rating of the gem, returning the gem with its new rating totals and Gem Score; or reads their rating. Both return 400 if `pk` is not a valid place ID, 401 if not signed in, and 404 if no gem has that place ID. `PUT` also returns 400 if `stars` is not a whole number from 1 to 5; `GET` returns 404 if the user hasn't rated the gem.
-        9. `GET /place/nearby?lat&lng[&type=cafe,park]` → up to 20 places within 200 m that are not gems yet, nearest first
+        11. `GET /place/nearby?lat&lng[&type=cafe,park]` → up to 20 places within 200 m that are not gems yet, nearest first
             - **Purpose**: Lets the user pick a place that isn't labelled on the map when adding a gem. Places that are already gems are left out, since they can't be added again; the app then sends its `name` to `POST /gem`. `type` optionally limits the list to one or more Google Places types, comma-separated (`type=cafe,park`) or repeated (`type=cafe&type=park`), so the app can send all the filters the user selected; a place matching any of them is listed. Returns 400 if the location is invalid, or a type is empty, malformed or unknown to Google, or there are more than 50, and 502 if Google Places is unavailable.
-        10. `boolean hasGem(String name)`
+        12. `boolean hasGem(String name)`
             - **Purpose**: Used by Favorites and by comments and ratings to check a gem exists before acting on it.
-        11. `List<Gem> getGems(List<String> names)`
+        13. `List<Gem> getGems(List<String> names)`
             - **Purpose**: Used by Favorites to load a user's favorite gems in one query, in the order given; names with no gem are left out.
     - Any other method on these paths gets 405 with an `Allow` header. The rating routes check login first, so another method on `/gem/:pk/rating` without a valid token gets 401 instead.
 2. **Live Feed**
@@ -292,9 +297,11 @@ Excavator is an app designed to let you find niche, high quality locations in yo
         5. WebSocket `/feed/comments`, client → server: `{ type: "subscribe", latitude, longitude, radius? }`; server → client: `{ type: "subscribed", latitude, longitude, radius }`
             - **Purpose**: Starts listening for new comments on every gem within `radius` metres of the user. Same rules, limits and errors as `/feed`; a client subscribes to each feed separately.
         6. WebSocket `/feed/comments`, server → client: `{ type: "comment.added", gem, comment }`
-            - **Purpose**: Someone just commented on a gem within the client's area; `gem` is the gem JSON (so the app knows which gem and where) and `comment` is the same JSON that `POST /gem/:pk/comments` returns.
-        7. `int publishCommentAdded(Gem gem, Comment comment)`
-            - **Purpose**: Called by Comments after a comment is stored; sends it to every client subscribed near the gem and returns how many it was sent to. A failure here never fails adding the comment.
+            - **Purpose**: Someone just commented on a gem within the client's area; `gem` is the gem JSON (so the app knows which gem and where) and `comment` is the same JSON that `POST /gem/:pk/comments` returns, without `isCreator` (the feed doesn't know who is listening).
+        7. WebSocket `/feed/comments`, server → client: `{ type: "comment.deleted", gem, commentId }`
+            - **Purpose**: A comment on a gem within the client's area was deleted by its author, so every app showing it can remove it.
+        8. `int publishCommentAdded(Gem gem, Comment comment)` and `int publishCommentDeleted(Gem gem, String commentId)`
+            - **Purpose**: Called by Comments after a comment is stored or deleted; sends it to every client subscribed near the gem and returns how many it was sent to. A failure here never fails adding or deleting the comment.
 3. **Users**
     - **Purpose**: Signs users in with Google and keeps their profile (their name from Google). After verifying the Google ID token, the server issues its own JSON Web Token (JWT), valid for 7 days, which the app sends as `Authorization: Bearer <token>`. A JWT was chosen over server-side sessions because it survives server restarts and needs no session store; the server still checks the user exists on every request.
     - **Interfaces**:
@@ -326,7 +333,7 @@ Excavator has one database, a MongoDB database, with the five collections below.
 2. **`users` collection**
     - **Purpose**: Stores every Excavator user, keyed by their Google account ID. Each user holds their name from Google and the name shown to other users. A user is created the first time they sign in with Google, and the same ID is what each gem stores as the user who added it.
 3. **`comments` collection**
-    - **Purpose**: Stores the comments users leave on gems. Comments are a weak entity of gems (many comments to one gem): each comment belongs to exactly one gem and is identified by that gem together with its own comment ID, and holds the comment body, the user who wrote it, and their name at the time (so listing comments needs no user lookups). Comments are indexed by gem, so a gem's comments can be listed oldest first.
+    - **Purpose**: Stores the comments users leave on gems. Comments are a weak entity of gems (many comments to one gem): each comment belongs to exactly one gem and is identified by that gem together with its own comment ID, and holds the comment body, the user who wrote it, and their name at the time (so listing comments needs no user lookups). Comments are indexed by gem and date, so a gem's comments, and the newest comments on the gems near a user, can be listed newest first.
 4. **`ratings` collection**
     - **Purpose**: Stores users' 1–5 star ratings of gems. Ratings are a weak entity of gems, identified by their gem together with the user who gave them, so a user has at most one rating per gem and rating again replaces it. After each rating, MongoDB recounts the gem's ratings and their average, which are stored on the gem for its Gem Score. The gem also stores a rating sequence number and the number of the rating whose totals it holds, so concurrent ratings never leave older totals in place.
 5. **`favorites` collection**

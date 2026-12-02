@@ -16,7 +16,8 @@ function gemAt(latitude: number, longitude: number, name = 'places/abc'): Gem {
 
 const UBC = { latitude: 49.2606, longitude: -123.246 };
 const DOWNTOWN = { latitude: 49.2827, longitude: -123.1207 };
-const COMMENT = new Comment('places/abc', 'c1', 'Great view!', { id: 'user-1', name: 'mermaid' });
+const POSTED = new Date('2026-12-01T18:39:00.000Z');
+const COMMENT = new Comment('places/abc', 'c1', 'Great view!', { id: 'user-1', name: 'mermaid' }, POSTED);
 
 // Interface CommentFeedService.publishCommentAdded
 describe('CommentFeedService.publishCommentAdded', () => {
@@ -33,7 +34,7 @@ describe('CommentFeedService.publishCommentAdded', () => {
     expect(client.received).toEqual([{
       type: 'comment.added',
       gem: expect.objectContaining({ name: 'places/abc', place: expect.objectContaining(UBC) }),
-      comment: { id: 'c1', body: 'Great view!', author: 'user-1', authorName: 'mermaid' },
+      comment: { id: 'c1', body: 'Great view!', author: 'user-1', authorName: 'mermaid', dateAdded: '2026-12-01T18:39:00.000Z' },
     }]);
   });
 
@@ -62,9 +63,9 @@ describe('CommentFeedService.publishCommentAdded', () => {
     const client = recordingClient();
     feed.subscribe(client, { center: UBC, radius: 5000 });
 
-    feed.publishCommentAdded(gemAt(UBC.latitude, UBC.longitude), new Comment('places/abc', 'c2', 'old'));
+    feed.publishCommentAdded(gemAt(UBC.latitude, UBC.longitude), new Comment('places/abc', 'c2', 'old', undefined, POSTED));
 
-    expect(client.received).toEqual([expect.objectContaining({ comment: { id: 'c2', body: 'old' } })]);
+    expect(client.received).toEqual([expect.objectContaining({ comment: { id: 'c2', body: 'old', dateAdded: POSTED.toISOString() } })]);
   });
 
   // Input: two clients in range, one whose send throws
@@ -81,5 +82,28 @@ describe('CommentFeedService.publishCommentAdded', () => {
 
     expect(good.received).toHaveLength(1);
     expect(feed.size()).toBe(1);
+  });
+});
+
+// Interface CommentFeedService.publishCommentDeleted
+describe('CommentFeedService.publishCommentDeleted', () => {
+  // Input: clients subscribed 1 km around UBC and 1 km around downtown; a comment on a Gem at UBC is deleted
+  // Expected behavior: only the UBC client is told, with the Gem and the comment ID
+  // Expected output: 1
+  test('Only clients near the Gem', () => {
+    const feed = new CommentFeedService();
+    const ubc = recordingClient();
+    const downtown = recordingClient();
+    feed.subscribe(ubc, { center: UBC, radius: 1000 });
+    feed.subscribe(downtown, { center: DOWNTOWN, radius: 1000 });
+
+    expect(feed.publishCommentDeleted(gemAt(UBC.latitude, UBC.longitude), 'c1')).toBe(1);
+
+    expect(ubc.received).toEqual([{
+      type: 'comment.deleted',
+      gem: expect.objectContaining({ name: 'places/abc' }),
+      commentId: 'c1',
+    }]);
+    expect(downtown.received).toEqual([]);
   });
 });
