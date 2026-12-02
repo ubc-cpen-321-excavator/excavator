@@ -33,6 +33,9 @@ import kotlin.math.sin
 
 private const val STAR_COUNT = 5
 
+// The server only accepts ratings from 1 to 5 stars, so a touch left of the first full star still selects 1.
+private const val MIN_RATING = 1f
+
 /** Rounds to the nearest 0.5 (ties round up) and keeps the result within 0..5. */
 fun roundToHalfStar(rating: Float?): Float =
     (floor((rating ?: 0f) * 2f + 0.5f) / 2f).coerceIn(0f, STAR_COUNT.toFloat())
@@ -103,7 +106,7 @@ private fun StarRatingCanvas(
                         val starWidthPx = size.width / STAR_COUNT.toFloat()
 
                         fun ratingAt(x: Float): Float =
-                            (ceil(x / starWidthPx * 2f) / 2f).coerceIn(0.5f, STAR_COUNT.toFloat())
+                            (ceil(x / starWidthPx * 2f) / 2f).coerceIn(MIN_RATING, STAR_COUNT.toFloat())
 
                         val down = awaitFirstDown()
                         onRatingDrag(ratingAt(down.position.x))
