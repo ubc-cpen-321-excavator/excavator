@@ -110,12 +110,19 @@ abstract class E2ETestBase {
     }
 
     /** The signed-in user's token, as the app stores it (TokenStore). */
-    protected fun signedInToken(): String {
-        val prefs = appContext.getSharedPreferences(appContext.getString(R.string.prefs_auth), Context.MODE_PRIVATE)
-        return checkNotNull(prefs.getString(TOKEN_KEY, null)) {
-            "No signed-in user: open the app on the device, sign in, then run the tests."
-        }
+    protected fun signedInToken(): String =
+        checkNotNull(storedToken()) { "No signed-in user: open the app on the device, sign in, then run the tests." }
+
+    /** The token the app has stored (TokenStore), or null if no one is signed in. */
+    protected fun storedToken(): String? = authPrefs().getString(TOKEN_KEY, null)
+
+    /** Stores [token] as the app's token again, as TokenStore does, e.g. to sign back in after a sign-out test. */
+    protected fun restoreToken(token: String) {
+        authPrefs().edit().putString(TOKEN_KEY, token).commit()
     }
+
+    private fun authPrefs() =
+        appContext.getSharedPreferences(appContext.getString(R.string.prefs_auth), Context.MODE_PRIVATE)
 
     /** Opens the app on the Dashboard. */
     protected fun launchDashboard() {

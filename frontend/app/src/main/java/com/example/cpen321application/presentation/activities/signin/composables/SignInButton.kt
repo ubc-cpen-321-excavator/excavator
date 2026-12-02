@@ -8,8 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import com.example.cpen321application.R
+import com.example.cpen321application.presentation.TestTags
 import com.example.cpen321application.presentation.activities.NavDestination
 import com.example.cpen321application.presentation.activities.navigateTo
 import com.example.cpen321application.utils.auth.AuthAPIService
@@ -74,9 +76,10 @@ fun SignInButton(
     }
     Image(
         painter = painterResource(id = R.drawable.signin_pill),
-        contentDescription = "",
+        contentDescription = "Sign in with Google",
         modifier = Modifier
             .fillMaxSize()
+            .testTag(TestTags.SIGN_IN_BUTTON)
             .clickable(enabled = true, onClick = onClick)
     )
 }
