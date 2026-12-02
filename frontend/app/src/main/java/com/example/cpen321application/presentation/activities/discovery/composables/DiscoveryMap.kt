@@ -178,11 +178,13 @@ private fun DiscoveryGoogleMap(
 
         LaunchedEffect(addedGemState) {
             // No gem added yet: leave the sheet alone so a requested gem's sheet stays open.
-            val gem = addedGemState.data ?: return@LaunchedEffect
-            onGemSheetVisibilityChange(true)
-            onSelectedGemChange(gem)
-            hasCenteredCamera = true
-            cameraPositionState.panTo(gem.coords, BUILDING_LEVEL_ZOOM)
+            val gem = addedGemState.data
+            if (gem != null) {
+                onGemSheetVisibilityChange(true)
+                onSelectedGemChange(gem)
+                hasCenteredCamera = true
+                cameraPositionState.panTo(gem.coords, BUILDING_LEVEL_ZOOM)
+            }
         }
 
         // Reacts to the user's location.
