@@ -22,6 +22,8 @@ sealed interface CommentFeedEvent {
     data class Subscribed(val latitude: Double, val longitude: Double, val radius: Int) : CommentFeedEvent
     /** [comment] was just posted on [gem], which is within the subscribed area. */
     data class CommentAdded(val gem: GemDTO, val comment: Comment) : CommentFeedEvent
+    /** The comment [commentId] on [gem] was deleted by its author. */
+    data class CommentDeleted(val gem: GemDTO, val commentId: String) : CommentFeedEvent
     data class Error(val message: String) : CommentFeedEvent
 }
 

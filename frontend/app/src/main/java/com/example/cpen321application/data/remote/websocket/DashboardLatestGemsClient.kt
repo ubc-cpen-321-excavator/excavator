@@ -22,8 +22,8 @@ import javax.inject.Singleton
  */
 @Singleton
 class DashboardLatestGemsClient @Inject constructor(
-    @param:WebSocketClient client: OkHttpClient,
-    @param:LatestGemsFeed request: Request
+    @WebSocketClient client: OkHttpClient,
+    @LatestGemsFeed request: Request
 ) {
     private val gson = Gson()
 

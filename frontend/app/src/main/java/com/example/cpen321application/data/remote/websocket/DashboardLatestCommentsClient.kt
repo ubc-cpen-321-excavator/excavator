@@ -18,14 +18,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Live feed of comments posted on any Gem near the user, from the server's
+ * Live feed of comments posted on, and deleted from, any Gem near the user, from the server's
  * `/feed/comments` WebSocket. Works exactly like [DashboardLatestGemsClient]; see
  * [FeedSocket] for how connecting and subscribing work.
  */
 @Singleton
 class DashboardLatestCommentsClient @Inject constructor(
-    @param:WebSocketClient client: OkHttpClient,
-    @param:LatestCommentsFeed request: Request
+    @WebSocketClient client: OkHttpClient,
+    @LatestCommentsFeed request: Request
 ) {
     private val gson = Gson()
 
@@ -61,6 +61,11 @@ class DashboardLatestCommentsClient @Inject constructor(
             val gem = gson.fromJson(message.get("gem"), GemDTO::class.java)
             val comment = gson.fromJson(message.get("comment"), Comment::class.java)
             if (gem.isComplete() && comment.isComplete()) CommentFeedEvent.CommentAdded(gem, comment) else null
+        }
+        "comment.deleted" -> {
+            val gem = gson.fromJson(message.get("gem"), GemDTO::class.java)
+            val commentId = message.get("commentId")?.asString
+            if (gem.isComplete() && commentId != null) CommentFeedEvent.CommentDeleted(gem, commentId) else null
         }
         "error" -> CommentFeedEvent.Error(message.errorMessage())
         else -> null // unknown event type: ignore
