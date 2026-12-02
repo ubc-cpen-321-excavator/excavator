@@ -34,15 +34,15 @@ beforeEach(() => {
 
 // Interface isValidCommentBody
 describe('isValidCommentBody', () => {
-  // Input: bodies of 1–1000 characters after trimming, incl. newlines, tabs, non-ASCII and emoji
+  // Input: bodies of 1–256 characters after trimming, incl. newlines, tabs, non-ASCII and emoji
   // Expected output: true
-  test.each(['Great view!', '  padded  ', 'x', 'a'.repeat(1000), 'line one\nline two', 'tab\there', '景色がいい 💎'])('Valid: %p', (body) => {
+  test.each(['Great view!', '  padded  ', 'x', 'a'.repeat(256), 'line one\nline two', 'tab\there', '景色がいい 💎'])('Valid: %p', (body) => {
     expect(isValidCommentBody(body)).toBe(true);
   });
 
   // Input: non-strings, empty or whitespace-only, too long, or with other control characters
   // Expected output: false
-  test.each([undefined, null, 37, {}, ['hi'], '', '  \n\t ', 'a'.repeat(1001), 'bell\u0007', 'nul\u0000'])('Invalid: %p', (body) => {
+  test.each([undefined, null, 37, {}, ['hi'], '', '  \n\t ', 'a'.repeat(257), 'bell\u0007', 'nul\u0000'])('Invalid: %p', (body) => {
     expect(isValidCommentBody(body)).toBe(false);
   });
 });

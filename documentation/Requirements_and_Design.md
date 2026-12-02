@@ -224,8 +224,8 @@ Excavator is an app designed to let you find niche, high quality locations in yo
     - 2b1. The app shows "No comments yet!".
 - 3a. The comment is empty or only spaces.
   - 3a1. The "Post" button stays disabled.
-- 3b. The comment is longer than 1000 characters.
-  - 3b1. The app shows "Comments can be at most 1000 characters" and keeps the text so the User can shorten it.
+- 3b. The comment is longer than 256 characters.
+  - 3b1. The app shows "Comments can be at most 256 characters" and keeps the text so the User can shorten it.
 - 4a. The gem no longer exists.
   - 4a1. The app shows "This gem is no longer available". The comment is not posted.
 - 4b. The User's login has expired.
@@ -269,7 +269,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
         6. `GET /gem/:pk/photo[?maxWidth]` → 302 redirect to a photo of the place
             - **Purpose**: Shows a photo of the gem whose place ID is `pk`, on the dashboard and its info sheet. Every gem's JSON has a `photoUrl` pointing here, which the app uses as the image source. The photo comes from Google Places through the server, so the Google API key never reaches the app; the server stores the name of the place's first photo and asks Google for a short-lived image URL on each request. Gems whose place ID Google doesn't know (e.g. demo data) get the photo of the best text-search match for their name near their location. Returns 404 if the gem doesn't exist or Google has no photo of it, and 502 if Google Places is unavailable.
         7. `GET /gem/:pk/comments` → `[{ id, body, author, authorName, dateAdded, isCreator }]`, newest first; `POST /gem/:pk/comments { body }` → 201 `{ id, body, author, authorName, dateAdded, isCreator }` (both require login)
-            - **Purpose**: Reads and adds the comments of the gem whose place ID is `pk`. A new comment records the signed-in user and their name. The body is trimmed and must then be 1–1000 characters with no control characters. `dateAdded` is when the comment was posted (ISO 8601, UTC); `isCreator` is whether the signed-in user wrote it, so the app knows which comments they may delete. Both return 400 if `pk` is not a valid place ID, 401 if not signed in and 404 if no gem has it; posting also returns 400 for an invalid body.
+            - **Purpose**: Reads and adds the comments of the gem whose place ID is `pk`. A new comment records the signed-in user and their name. The body is trimmed and must then be 1–256 characters with no control characters. `dateAdded` is when the comment was posted (ISO 8601, UTC); `isCreator` is whether the signed-in user wrote it, so the app knows which comments they may delete. Both return 400 if `pk` is not a valid place ID, 401 if not signed in and 404 if no gem has it; posting also returns 400 for an invalid body.
         8. `DELETE /gem/:pk/comments/:commentId` → 204 (requires login)
             - **Purpose**: Deletes one of the signed-in user's own comments, and tells nearby users through the Live Feed. Returns 403 if someone else wrote it, 404 if there is no such gem or comment, and 400 for a malformed `pk` or `commentId`.
         9. `GET /comments/newest?lat&lng[&radius][&limit]` → `[{ gem, comment }]`, newest first (requires login)

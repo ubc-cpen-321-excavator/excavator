@@ -389,9 +389,6 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
   - **Test Logs:**
   - *Placeholder: log of the next run on the test phone.*
 
-  - **Notes:**
-    - The comment field stops at 256 characters, while 3b and the backend allow up to 1000. 3b itself is covered by the backend tests (see the note under the table below).
-
   - **Scenarios left out:**
 
     | **Scenario** | **Reason** |
