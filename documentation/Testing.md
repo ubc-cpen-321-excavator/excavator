@@ -378,30 +378,27 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 
 
   - **Test:** `CommentOnGemE2ETest.commentStopsAt256Characters`
-  - **Expected Behaviors:** This test checks the app's own limit on the comment field (256 characters), which the use case doesn't state; it maps to step 3.
+  - **Expected Behaviors:** Checks failure scenario 3b: the comment field stops at 256 characters, the same limit the backend enforces.
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
     | 1. The User opens a gem (Use Case 2) and opens its comments. | Open the app on the Dashboard.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and fully expand it. |
-    | 3. The User types a comment and taps "Send". | Type "E2E test comment " followed by "a" up to 256 characters in the comment field (`COMMENT_INPUT`).<br>Check that the field holds all 256 characters.<br>Type one more character, "b".<br>Check that the field still holds the same 256 characters.<br>Don't tap "Send Comment", so nothing is posted. |
+    | 3b. The User types more than 256 characters.<br>3b1. The comment field stops at 256 characters. | Type "E2E test comment " followed by "a" up to 256 characters in the comment field (`COMMENT_INPUT`).<br>Check that the field holds all 256 characters.<br>Type one more character, "b".<br>Check that the field still holds the same 256 characters.<br>Don't tap "Send Comment", so nothing is posted. |
 
   - **Test Logs:**
   - *Placeholder: log of the next run on the test phone.*
 
   - **Notes:**
-    - The comment field stops at 256 characters, while 3b and the backend allow up to 1000. 3b itself is covered by the backend tests (see the note under the table below).
+    - The backend also rejects comments over 256 characters with 400: [`backend/tests/mock/comment.test.ts`](../backend/tests/mock/comment.test.ts) ("too long", a 257-character comment).
 
   - **Scenarios left out:**
 
     | **Scenario** | **Reason** |
     | ------------ | ---------- |
     | 2a. The comments can't be loaded. | Needs a forced network or server failure. |
-    | 3b. The comment is longer than 1000 characters. | Covered by the backend tests.¹ |
     | 4a. The gem no longer exists. | Gems can't be deleted, from the app or through the backend's interface. |
     | 4b. The User's login has expired. | Expiring the login would sign out the account the tests run as, so the remaining tests couldn't run. |
     | 4c. The comment can't be saved. | Needs a forced network or server failure. |
-
-    ¹ The backend enforces the 1000-character limit: [`backend/tests/mock/comment.test.ts`](../backend/tests/mock/comment.test.ts) ("too long", a 1001-character comment) checks it is rejected with 400.
 
 
 - **Use Case: Mark a Gem as favorite**

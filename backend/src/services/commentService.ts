@@ -27,7 +27,7 @@ const DISALLOWED_CONTROL_CHARS = /[^\P{Cc}\t\n\r]/u;
  * Checks a comment body a user wants to post.
  *
  * @param body value to check, usually taken straight from a request.
- * @returns `true` if it is a string that, once trimmed, is 1–1000 characters with no control
+ * @returns `true` if it is a string that, once trimmed, is 1–256 characters with no control
  *          characters other than tabs and newlines.
  */
 export function isValidCommentBody(body: unknown): body is string {

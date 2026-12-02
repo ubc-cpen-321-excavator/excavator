@@ -105,7 +105,7 @@ export function createCommentRouter(gemService: GemService, feed: CommentFeedSer
    *   pushed to clients of the `/feed/comments` WebSocket near the Gem, as `{ type: 'comment.added', gem, comment }`
    *   (without `isCreator`, since the feed doesn't know who is listening).
    * - 400 `{ message: 'Invalid Gem ID.' }`: `pk` is not a place ID.
-   * - 400 `{ message: 'Invalid comment body.' }`: `body` is missing, not a string, blank, over 1000 characters, or has control characters.
+   * - 400 `{ message: 'Invalid comment body.' }`: `body` is missing, not a string, blank, over 256 characters, or has control characters.
    * - 401 `{ message }`: not signed in (see `AuthService.reqJwt`).
    * - 404 `{ message: 'No such Gem.' }`: no Gem has that place ID; nothing is stored.
    * - 500 `{ message: 'Add comment failed.' }`: database error.

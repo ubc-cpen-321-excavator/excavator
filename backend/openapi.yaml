@@ -338,9 +338,9 @@ paths:
               properties:
                 body:
                   type: string
-                  description: Stored trimmed. 1–1000 characters after trimming; newlines and tabs allowed, other control characters not.
+                  description: Stored trimmed. 1–256 characters after trimming; newlines and tabs allowed, other control characters not.
                   minLength: 1
-                  maxLength: 1000
+                  maxLength: 256
             example: { body: Great view at sunset! }
       responses:
         '201':
