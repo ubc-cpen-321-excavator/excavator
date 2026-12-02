@@ -1,7 +1,24 @@
 import { CommentModel, COMMENT_BODY_MAX_LENGTH, type CommentDoc, type CommentInput } from "../models/commentModel";
 import { definedOnly } from "../utils/defined";
+import type { LatLng } from "../utils/geo";
 import { NoSuchGemError } from "./gemService";
 import type GemService from "./gemService";
+import type { Gem } from "./gemService";
+
+/** Default and largest number of comments `GET /comments/newest` returns. */
+export const COMMENT_LIST_DEFAULT = 20;
+export const COMMENT_LIST_MAX = 50;
+
+/** Comment IDs: UUIDs for new comments, `seed-comment-01` style for demo data. */
+const COMMENT_ID_PATTERN = /^[A-Za-z0-9_-]{1,100}$/;
+
+/**
+ * @param id value to check, usually taken straight from a route parameter.
+ * @returns `true` if it is shaped like a comment ID.
+ */
+export function isValidCommentId(id: unknown): id is string {
+  return typeof id === 'string' && COMMENT_ID_PATTERN.test(id);
+}
 
 /** Control characters other than tab, line feed and carriage return; newlines are fine in a comment. */
 const DISALLOWED_CONTROL_CHARS = /[^\P{Cc}\t\n\r]/u;
@@ -32,6 +49,22 @@ export class InvalidCommentError extends Error {
   }
 }
 
+/** Thrown when a Gem has no comment with the given ID. The client's fault (404). */
+export class NoSuchCommentError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'NoSuchCommentError';
+  }
+}
+
+/** Thrown when a user tries to delete a comment someone else wrote. The client's fault (403). */
+export class NotCommentAuthorError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'NotCommentAuthorError';
+  }
+}
+
 // Re-exported so comment code can keep importing it from here.
 export { NoSuchGemError };
 
@@ -50,6 +83,20 @@ export interface CommentJson {
   /** Absent on comments written before authors were recorded. */
   author?: string;
   authorName?: string;
+  /** When it was posted, ISO 8601 in UTC, e.g. `2026-12-01T18:39:00.000Z`. */
+  dateAdded: string;
+}
+
+/** A comment as the REST API returns it to a signed-in user. */
+export interface CommentJsonForUser extends CommentJson {
+  /** Whether the user asking wrote it, i.e. may delete it. */
+  isCreator: boolean;
+}
+
+/** A recent comment with the Gem it is on, as `GET /comments/newest` and the comment feed return it. */
+export interface GemComment {
+  gem: Gem;
+  comment: Comment;
 }
 
 /**
@@ -62,6 +109,8 @@ class Comment {
   readonly id: string;
   readonly body: string;
   readonly author?: CommentAuthor | undefined;
+  /** When it was posted. */
+  readonly createdAt: Date;
 
   /**
    * Does not validate the comment! Use `CommentService.addComment` to add a validated comment.
@@ -70,23 +119,43 @@ class Comment {
    * @param id comment ID, unique within the Gem.
    * @param body the comment text.
    * @param author who wrote it.
+   * @param createdAt when it was posted; defaults to now.
    */
-  constructor(gem: string, id: string, body: string, author?: CommentAuthor) {
+  constructor(gem: string, id: string, body: string, author?: CommentAuthor, createdAt: Date = new Date()) {
     this.gem = gem;
     this.id = id;
     this.body = body;
     this.author = author;
+    this.createdAt = createdAt;
   }
 
   /**
-   * @returns what the API returns for a comment: its `id`, `body`, and author's ID and name.
+   * @param userId a user's ID.
+   * @returns `true` if that user wrote the comment. Comments with no recorded author have no creator.
+   */
+  isWrittenBy(userId: string): boolean {
+    return this.author !== undefined && this.author.id === userId;
+  }
+
+  /**
+   * @returns what the API returns for a comment to anyone: its `id`, `body`, author's ID and name,
+   *   and `dateAdded`. Used by the live comment feed, which doesn't know who is listening.
    */
   toJSON(): CommentJson {
     return {
       id: this.id,
       body: this.body,
       ...definedOnly({ author: this.author?.id, authorName: this.author?.name }),
+      dateAdded: this.createdAt.toISOString(),
     };
+  }
+
+  /**
+   * @param userId the signed-in user asking.
+   * @returns `toJSON()` plus `isCreator`: whether that user wrote the comment.
+   */
+  toJsonFor(userId: string): CommentJsonForUser {
+    return { ...this.toJSON(), isCreator: this.isWrittenBy(userId) };
   }
 }
 
@@ -119,7 +188,7 @@ class CommentService {
   }
 
   /**
-   * Gets every comment on a Gem, oldest first.
+   * Gets every comment on a Gem, newest first.
    *
    * @param gem Gem name, `places/<place ID>`.
    * @returns the comments; empty if the Gem has none.
@@ -156,6 +225,64 @@ class CommentService {
 
     return comment;
   }
+
+  /**
+   * Deletes a comment. Only the user who wrote it may.
+   *
+   * @param gem Gem name, `places/<place ID>`.
+   * @param commentId the comment's ID within the Gem.
+   * @param userId the signed-in user asking.
+   * @returns the deleted comment.
+   * @throws `NoSuchGemError` if no Gem has that name.
+   * @throws `NoSuchCommentError` if the Gem has no such comment (including one deleted meanwhile).
+   * @throws `NotCommentAuthorError` if someone else wrote it (or no author was recorded); nothing is deleted.
+   * @throws the database error for anything else.
+   */
+  async deleteComment(gem: string, commentId: string, userId: string): Promise<Comment> {
+    await this.requireGem(gem);
+
+    const comment = await this.repo.get(gem, commentId);
+    if (!comment) {
+      throw new NoSuchCommentError('No such comment.');
+    }
+    if (!comment.isWrittenBy(userId)) {
+      throw new NotCommentAuthorError('Not your comment.');
+    }
+
+    // Two deletes at once: only one removes it; the other gets 404, as if it came second.
+    if (!(await this.repo.delete(gem, commentId, userId))) {
+      throw new NoSuchCommentError('No such comment.');
+    }
+
+    return comment;
+  }
+
+  /**
+   * Gets the most recent comments, on any Gem, each with its Gem. For the dashboard.
+   *
+   * @param limit most comments to return.
+   * @param near if given, only comments on Gems within `near.radius` metres of `near.center`.
+   * @returns the comments, newest first. Comments whose Gem is gone are left out.
+   * @throws the database error.
+   */
+  async getNewestComments(limit: number, near?: { center: LatLng; radius: number }): Promise<GemComment[]> {
+    let gemNames: string[] | undefined;
+    if (near) {
+      gemNames = await this.gemService.getGemNamesNear(near.center, near.radius);
+      if (gemNames.length === 0) {
+        return [];
+      }
+    }
+
+    const comments = await this.repo.newest(limit, gemNames);
+    const gems = await this.gemService.getGems([...new Set(comments.map(c => c.gem))]);
+    const gemsByName = new Map(gems.map(g => [g.name, g]));
+
+    return comments.flatMap(comment => {
+      const gem = gemsByName.get(comment.gem);
+      return gem ? [{ gem, comment }] : [];
+    });
+  }
 }
 
 /**
@@ -170,6 +297,7 @@ function toDoc(comment: Comment): CommentInput {
     commentId: comment.id,
     body: comment.body,
     ...definedOnly({ author: comment.author?.id, authorName: comment.author?.name }),
+    createdAt: comment.createdAt,
   };
 }
 
@@ -181,7 +309,7 @@ function toDoc(comment: Comment): CommentInput {
  */
 function fromDoc(doc: CommentDoc): Comment {
   const author = doc.author ? { id: doc.author, name: doc.authorName ?? '' } : undefined;
-  return new Comment(doc.gem, doc.commentId, doc.body, author);
+  return new Comment(doc.gem, doc.commentId, doc.body, author, new Date(doc.createdAt));
 }
 
 /**
@@ -200,10 +328,44 @@ class CommentRepo {
 
   /**
    * @param gem Gem name, `places/<place ID>`.
-   * @returns the Gem's comments, oldest first (ties broken by insertion order).
+   * @returns the Gem's comments, newest first (ties broken by insertion order, latest first).
    */
   async listByGem(gem: string): Promise<Comment[]> {
-    const docs = await CommentModel.find({ gem }).sort({ createdAt: 1, _id: 1 }).lean<CommentDoc[]>();
+    const docs = await CommentModel.find({ gem }).sort({ createdAt: -1, _id: -1 }).lean<CommentDoc[]>();
+    return docs.map(fromDoc);
+  }
+
+  /**
+   * @param gem Gem name.
+   * @param commentId the comment's ID within the Gem.
+   * @returns the comment, or `undefined` if there is none.
+   */
+  async get(gem: string, commentId: string): Promise<Comment | undefined> {
+    const doc = await CommentModel.findOne({ gem, commentId }).lean<CommentDoc>();
+    return doc ? fromDoc(doc) : undefined;
+  }
+
+  /**
+   * Deletes a comment, only if `author` wrote it.
+   *
+   * @param gem Gem name.
+   * @param commentId the comment's ID within the Gem.
+   * @param author the user ID it must have been written by.
+   * @returns `true` if a comment was deleted.
+   */
+  async delete(gem: string, commentId: string, author: string): Promise<boolean> {
+    const { deletedCount } = await CommentModel.deleteOne({ gem, commentId, author });
+    return deletedCount === 1;
+  }
+
+  /**
+   * @param limit most comments to return.
+   * @param gems if given, only comments on these Gems.
+   * @returns the most recent comments, newest first.
+   */
+  async newest(limit: number, gems?: string[]): Promise<Comment[]> {
+    const filter = gems ? { gem: { $in: gems } } : {};
+    const docs = await CommentModel.find(filter).sort({ createdAt: -1, _id: -1 }).limit(limit).lean<CommentDoc[]>();
     return docs.map(fromDoc);
   }
 
