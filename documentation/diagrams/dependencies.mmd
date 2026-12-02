@@ -12,7 +12,9 @@ flowchart TB
     direction LR
     Users["Users"]
     Favs["Favorites"]
-    Gems["Gems<br/>(incl. comments and ratings)"]
+    Gems["Gems"]
+    Ratings["Ratings"]
+    Social["Social"]
     Feed["Live Feed"]
   end
 
@@ -23,12 +25,20 @@ flowchart TB
   App --> Users
   App --> Favs
   App --> Gems
-  App <--> Feed
+  App --> Ratings
+  App --> Social
+  App --> Feed
 
   Favs --> Users
   Gems --> Users
+  Ratings --> Users
+  Social --> Users
   Favs --> Gems
+  Ratings --> Gems
+  Social --> Gems
   Gems --> Feed
+  Ratings --> Feed
+  Social --> Feed
 
   Users --> SignIn
   Gems --> Places
@@ -36,3 +46,5 @@ flowchart TB
   Users --> DB
   Favs --> DB
   Gems --> DB
+  Ratings --> DB
+  Social --> DB

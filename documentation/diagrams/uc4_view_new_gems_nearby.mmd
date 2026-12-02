@@ -23,9 +23,9 @@ sequenceDiagram
     LF-)F: subscribed
     Note over OF,G: Another user adds a gem within the radius (Use Case 1)
     OF->>+G: POST /gem
-    G->>+LF: publish the new gem
+    G->>+LF: publishGemAdded(gem)
     LF-)F: gem.added
-    LF-->>-G: done
+    LF-->>-G: number of apps it was sent to
     G-->>-OF: 201 gem
     F-)U: the new gem appears at the top of the list, without refreshing
     Note over F,LF: A rating in the area sends gem.updated the same way, and the Gem Score updates in place

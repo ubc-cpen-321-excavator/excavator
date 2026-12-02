@@ -1,35 +1,46 @@
 sequenceDiagram
   actor U as User
   participant F as :Frontend
-  participant G as :Gems
+  participant R as :Ratings
   participant US as :Users
+  participant G as :Gems
   participant DB as :Database
   participant LF as :Live Feed
   participant OF as :Frontend (other users)
 
-  U->>F: choose S stars (1–5) on gem places/{pk}
-  F->>+G: PUT /gem/{pk}/rating { stars: S } + login token
-  G->>+US: check the login token
-  US-->>-G: the user, or invalid
-  opt token valid
+  U->>F: choose S stars (1–5, in half stars) on gem places/{pk}
+  F->>+R: PUT /gem/{pk}/rating { stars: S } + login token
+  R->>+US: reqJwt(req)
+  US-->>-R: req.user (token valid and the user exists), or 401
+  opt signed in
+    R->>+G: hasGem(places/{pk})
     G->>+DB: does gem places/{pk} exist
     DB-->>-G: yes, no, or an error
-    opt gem exists
-      G->>+DB: save the user's rating S (replaces their earlier one), recount the gem's ratings
-      DB-->>-G: rating count and average, or an error
+    G-->>-R: true, false, or an error
+    opt true
+      R->>+DB: save the user's rating S (replaces their earlier one)
+      DB-->>-R: saved, or an error
       opt saved
+        R->>+G: nextRatingSeq(places/{pk})
+        G->>+DB: add 1 to the gem's rating sequence number
+        DB-->>-G: the new number, or an error
+        G-->>-R: ratingSeq, or an error
+        R->>+DB: recount the gem's ratings
+        DB-->>-R: rating count and average, or an error
+        R->>+G: applyAppRatings(places/{pk}, count, average, ratingSeq)
         G->>G: recompute the Gem Score
-        G->>+DB: save the rating totals and Gem Score
-        DB-->>-G: updated gem, or an error
-        opt updated
-          G->>+LF: publish the updated gem
+        G->>+DB: save the rating totals and Gem Score, unless a later rating's are already saved
+        DB-->>-G: saved, already newer (the gem is then read back as stored), or an error
+        G-->>-R: the gem as stored, or an error
+        opt gem returned
+          R->>+LF: publishGemUpdated(gem)
           LF-)OF: gem.updated (to each app whose area contains it)
-          LF-->>-G: done
+          LF-->>-R: number of apps it was sent to
         end
       end
     end
   end
-  G-->>-F: 200 { stars, gem }, 401 (login invalid or expired), 404 "No such Gem.", or 500 "Rate Gem failed."
+  R-->>-F: 200 { stars, gem }, 401 (login invalid or expired), 404 "No such Gem.", or 500 "Rate Gem failed."
   alt 200 rated
     F-->>U: the gem's new Gem Score
   else 401 login expired
