@@ -11,9 +11,11 @@ sequenceDiagram
   Note over U,F: Starts with the place places/{id} picked in the first diagram
   U->>F: confirm adding places/{id}
   F->>+G: POST /gem { name: places/{id}, user's location } + login token
-  G->>+US: check the login token
-  US-->>-G: the user, or invalid
-  opt token valid
+  G->>+US: reqJwt(req)
+  US-->>-G: req.user (token valid and the user exists), or 401
+  opt signed in
+    G->>+US: currentUser(req)
+    US-->>-G: the user
     G->>+DB: is places/{id} already a gem
     DB-->>-G: yes or no
     opt not a gem yet
@@ -24,9 +26,9 @@ sequenceDiagram
         G->>+DB: insert the gem, added by the user
         DB-->>-G: inserted, duplicate, or an error
         opt inserted
-          G->>+LF: publish the new gem
+          G->>+LF: publishGemAdded(gem)
           LF-)OF: gem.added (to each app whose area contains it)
-          LF-->>-G: done
+          LF-->>-G: number of apps it was sent to
         end
       end
     end
