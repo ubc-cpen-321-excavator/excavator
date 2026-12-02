@@ -15,6 +15,7 @@
 | 2026-11-27 | 4.1, 4.2 | Added three Make comments tests (Send disabled on an empty field, the empty-list message, the field's 256-character limit), the phone setup and how to rerun one test, the data each run creates, User B's manual step for Add a Gem, and the scenarios left out with their reasons. |
 | 2026-11-29 | 4.1, 4.2, 4.3 | Added the four Contribute to GemScore tests (Submit and Cancel appear, the submitted rating is shown, the Gem Score updates, Cancel restores the rating), User B's manual step for live Gem Score updates, the scenarios left out with their reasons, and a new section for the known bugs the tests found. |
 | 2026-12-01 | 4.1, 4.2, 4.3 | Followed the updated Use Cases 3 and 5. Contribute to GemScore: replaced the Gem Score update test with `ratingStaysAfterReopening` (the rating stays after the gem is reopened, step 4), mapped `cancelRestoresPreviousRating` to success scenario 2 (cancel a rating), updated the scenario steps, and removed the Gem Score bar from the known bugs (accepted behaviour). Add a Gem: `addNewGem` now also checks that the added place is no longer in the list of places (step 4). Make comments: 2b1 now matches the app's "No comments yet!", and the steps say "Send" instead of "Post". UC3 step 4 now says the stars show the gem's updated rating. The UC1 5e left-out row matches the spec, and its 5a row points to the new step 4 check. The Favorites tests are marked as additional tests without numbered steps, since Favorites has no formal use case. |
+| 2026-12-01 | 4.2, 4.3 | Followed the new Discovery UI. Add a Gem: `addNewGem` waits for the map's loading screen before tapping "Add gem", confirms the place in the new "Add gem: &lt;place&gt;?" dialog, checks that the new gem's info sheet opens with the place's name, and closes it before going to the Dashboard. Make comments: the Send button fix is merged, so `sendDisabledWhenFieldEmpty` is expected to pass. Known bugs: the Send button bug is marked as fixed, and the Dashboard gem card that doesn't open the info sheet after a fresh app start is added. |
 
 ---
 
@@ -219,14 +220,14 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
-    | 1. The User taps "Add gem" on the Discovery screen. | Open the app on the Dashboard.<br>Tap "Discovery" in the navigation bar.<br>Tap the "Add gem" button (`ADD_GEM_BUTTON`).<br>Check that the "Add New Gem" sheet is displayed. |
+    | 1. The User taps "Add gem" on the Discovery screen. | Open the app on the Dashboard.<br>Tap "Discovery" in the navigation bar.<br>Wait, up to 30 s, until the "Loading Discovery Screen" loading screen is gone (it covers the map and takes every tap until the map has loaded).<br>Tap the "Add gem" button (`ADD_GEM_BUTTON`).<br>Check that the "Add New Gem" sheet is displayed. |
     | 2. The app gets the User's location, asking for location permission if it hasn't been granted. | Before the test, switch on the device's location and grant the app `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`, so no system dialog covers the app. |
     | 3. The User optionally selects type filters (e.g. café, park). | Select no filter.<br>Tap "Submit" (`SUBMIT_BUTTON`). |
     | 4. The app lists the places within 200 m of the User that aren't gems yet, nearest first. | Check that at least one place card (`CANDIDATE_CARD`) is displayed within 30 s.<br>Read the name of the first place. |
-    | 5. The User picks a place and confirms adding it. | Tap the first place card.<br>Check that the list of places closes. |
-    | 6. The app shows the new gem, with its Gem Score, on the map. | Tap "Dashboard" in the navigation bar.<br>Check that "Latest Gems:" is displayed.<br>Check that the first gem card (`GEM_CARD`) under "Latest Gems:" has the name of the picked place. |
+    | 5. The User picks a place and confirms adding it. | Tap the first place card.<br>Check that the "Add gem: &lt;place&gt;?" dialog is displayed, with the name of the place.<br>Tap "Confirm".<br>Check that the list of places closes. |
+    | 6. The app shows the new gem, with its Gem Score, on the map. | Check that the new gem's info sheet opens and shows the name of the picked place.<br>Close the info sheet with the Back button.<br>Tap "Dashboard" in the navigation bar.<br>Check that "Latest Gems:" is displayed.<br>Check that the first gem card (`GEM_CARD`) under "Latest Gems:" has the name of the picked place. |
     | 7. Other users with that area open see the new gem appear without refreshing. | Manual, as User B (steps below). |
-    | 4. (again, after the gem is added) The app lists only places that aren't gems yet. | Tap "Discovery" in the navigation bar.<br>Tap the "Add gem" button (`ADD_GEM_BUTTON`).<br>Tap "Submit" (`SUBMIT_BUTTON`).<br>Check, within 15 s, that the list of places shows either "No gem candididates found! Check back later" (the app's spelling) or place cards (`CANDIDATE_CARD`) of which none, scrolling through the whole list, has the name of the added place. The sheet can first show the list from before, which still has the place, so the test waits for the new list. |
+    | 4. (again, after the gem is added) The app lists only places that aren't gems yet. | Tap "Discovery" in the navigation bar.<br>Wait until the loading screen, if shown, is gone.<br>Tap the "Add gem" button (`ADD_GEM_BUTTON`).<br>Tap "Submit" (`SUBMIT_BUTTON`).<br>Check, within 15 s, that the list of places shows either "No gem candididates found! Check back later" (the app's spelling) or place cards (`CANDIDATE_CARD`) of which none, scrolling through the whole list, has the name of the added place. The sheet can first show the list from before, which still has the place, so the test waits for the new list. |
 
   - **Manual steps for User B (step 7):**
     1. User B signs in on a second phone, within 5 km of User A's phone, and opens the Dashboard.
@@ -340,7 +341,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
   - ![Add a comment to a gem test logs](images/addCommentE2ETest.png)
 
   - **Test:** `CommentOnGemE2ETest.sendDisabledWhenFieldEmpty`
-  - **Expected Behaviors:**
+  - **Expected Behaviors:** Expected to pass: the fix that disables "Send Comment" on an empty field is merged (see 4.3).
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
@@ -427,3 +428,5 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 | **Bug** | **Found by** | **Status** |
 | ------- | ------------ | ---------- |
 | Cancel shows the unrounded average instead of rounding to the nearest half star. The star bar shows the gem's average rating rounded to the nearest half star, but Cancel resets it to the unrounded average, e.g. "Rating: 3.5" before and "Rating: 3.25" after Cancel (Use Case 3, success scenario 2, step 4). | `RateGemE2ETest.cancelRestoresPreviousRating`, which fails on a gem whose average isn't a whole or half star, and passes otherwise. | Open. |
+| "Send Comment" was enabled, and could be tapped, while the comment field was empty (Use Case 5, 3a1). | `CommentOnGemE2ETest.sendDisabledWhenFieldEmpty`. | Fixed: the button is now disabled while the field is empty or only spaces, and the test is expected to pass. |
+| After a fresh app start, tapping a Dashboard gem card before opening the map doesn't open the gem info sheet; fix in progress. The map pans to the gem, but the sheet stays closed. | Every test that opens a gem from the Dashboard fails at `openGemFromDashboard` until it's fixed: all of `CommentOnGemE2ETest`, `RateGemE2ETest` and `FavoriteGemE2ETest`. Each test starts the app fresh, so it always hits this. Confirmed by hand. | Open; fix in progress. |
