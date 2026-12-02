@@ -160,8 +160,8 @@ abstract class E2ETestBase {
     }
 
     /** Waits until no node matching [matcher] is on screen. */
-    protected fun waitUntilGone(matcher: SemanticsMatcher) {
-        compose.waitUntil("${matcher.description} is gone", UI_TIMEOUT_MS) { firstDisplayed(matcher) == null }
+    protected fun waitUntilGone(matcher: SemanticsMatcher, timeoutMs: Long = UI_TIMEOUT_MS) {
+        compose.waitUntil("${matcher.description} is gone", timeoutMs) { firstDisplayed(matcher) == null }
     }
 
     /**
