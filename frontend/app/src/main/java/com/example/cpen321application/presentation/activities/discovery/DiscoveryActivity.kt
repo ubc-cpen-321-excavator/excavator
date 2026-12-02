@@ -12,14 +12,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import com.example.cpen321application.domain.models.Gem
 import com.example.cpen321application.presentation.activities.GemExtras
-import com.example.cpen321application.presentation.activities.NavBar
+import com.example.cpen321application.presentation.activities.AppNavBar
 import com.example.cpen321application.presentation.activities.NavDestination
 import com.example.cpen321application.presentation.activities.discovery.composables.DiscoveryMap
 import com.example.cpen321application.presentation.activities.discovery.ui.theme.CPEN321ApplicationTheme
-import com.example.cpen321application.presentation.activities.navigateTo
 import com.example.cpen321application.utils.auth.AuthenticatedActivity
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.AndroidEntryPoint
@@ -39,15 +37,11 @@ class DiscoveryActivity : AuthenticatedActivity() {
 
         setContent {
             CPEN321ApplicationTheme {
-                val context = LocalContext.current
 
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     bottomBar = {
-                        NavBar(
-                            current = NavDestination.DISCOVERY,
-                            onNavigate = { navigateTo(context, it) }
-                        )
+                        AppNavBar(current = NavDestination.DISCOVERY)
                     }
                 ) { innerPadding ->
                     Box(modifier = Modifier.padding(innerPadding)) {
