@@ -23,6 +23,10 @@ object TestTags {
     const val COMMENT_INPUT = "comment_input"
     const val SEND_COMMENT_BUTTON = "send_comment_button"
 
+    // Sign-in and sign-out
+    const val SIGN_IN_BUTTON = "sign_in_button"
+    const val SIGN_OUT_BUTTON = "sign_out_button"
+
     // Dashboard and Favorites
     const val LATEST_GEMS_GRID = "latest_gems_grid"
     const val FAVORITES_GRID = "favorites_grid"
