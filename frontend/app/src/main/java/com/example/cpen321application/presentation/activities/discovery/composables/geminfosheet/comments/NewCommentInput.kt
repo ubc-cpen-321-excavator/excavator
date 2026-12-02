@@ -56,11 +56,8 @@ fun NewCommentInput(
         )
 
         IconButton(onClick = {
-            val comment = commentState.text.toString()
-            if (comment.isBlank()) return@IconButton
-            viewModel.addComment(gemID, comment)
+            viewModel.addComment(gemID, commentState.text.toString())
             commentState.clearText()
-
         },
             enabled = commentState.text.isNotBlank(),
             modifier = Modifier.align(Alignment.CenterVertically).testTag(TestTags.SEND_COMMENT_BUTTON)) {
