@@ -333,11 +333,13 @@ class GemViewModel @Inject constructor(
     private fun fillThumbnail(gem: Gem, list: MutableStateFlow<UiState<List<Gem>>>) {
         if (gem.imageUrl != null) return
         launch {
-            val imageUrl = photoLink(gem.placesName, THUMBNAIL_WIDTH_PX) ?: return@launch
-            list.update { state ->
-                state.copy(data = state.data.map {
-                    if (it.sameGemAs(gem) && it.imageUrl == null) it.copy(imageUrl = imageUrl) else it
-                })
+            val imageUrl = photoLink(gem.placesName, THUMBNAIL_WIDTH_PX)
+            if (imageUrl != null) {
+                list.update { state ->
+                    state.copy(data = state.data.map {
+                        if (it.sameGemAs(gem) && it.imageUrl == null) it.copy(imageUrl = imageUrl) else it
+                    })
+                }
             }
         }
     }

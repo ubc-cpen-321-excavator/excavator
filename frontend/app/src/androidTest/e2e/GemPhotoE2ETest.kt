@@ -42,7 +42,7 @@ class GemPhotoE2ETest : E2ETestBase() {
         val card = hasTestTag(TestTags.GEM_CARD) and hasText(gem.title)
         if (hasPhoto) {
             displayed(card and hasContentDescription(gem.title))
-            assertNotShown(card and hasContentDescription(NO_PHOTO))
+            assertNothingMatchesOnceIdle(card and hasContentDescription(NO_PHOTO))
         } else {
             displayed(card and hasContentDescription(NO_PHOTO))
         }
@@ -53,15 +53,14 @@ class GemPhotoE2ETest : E2ETestBase() {
         openGemFromDashboard(gem.title)
         if (hasPhoto) {
             displayed(hasTestTag(TestTags.GEM_PHOTO) and hasContentDescription(gem.title))
-            assertNotShown(hasTestTag(TestTags.NO_PHOTO))
+            assertNothingMatchesOnceIdle(hasTestTag(TestTags.NO_PHOTO))
         } else {
             displayed(hasTestTag(TestTags.NO_PHOTO))
-            assertNotShown(hasTestTag(TestTags.GEM_PHOTO))
+            assertNothingMatchesOnceIdle(hasTestTag(TestTags.GEM_PHOTO))
         }
     }
 
-    /** Checks that nothing matching [matcher] is on screen, once the app has settled. */
-    private fun assertNotShown(matcher: SemanticsMatcher) {
+    private fun assertNothingMatchesOnceIdle(matcher: SemanticsMatcher) {
         compose.waitForIdle()
         check(compose.onAllNodes(matcher).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty()) {
             "${matcher.description} is on screen"

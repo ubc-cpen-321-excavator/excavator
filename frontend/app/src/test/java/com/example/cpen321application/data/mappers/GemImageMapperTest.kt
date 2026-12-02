@@ -17,14 +17,13 @@ class GemImageMapperTest {
     private val gson = Gson()
     private val gemMapper = GemMapper()
 
-    /** A gem as the server sends it; [extra] is added to its fields. */
-    private fun gemJson(extra: String = ""): String = """
+    private fun serverGemJsonWithExtraFields(extraFields: String = ""): String = """
         {
           "name": "places/abc",
           "place": { "name": "places/abc", "displayName": "Mitakihara Cafe", "latitude": 49.26, "longitude": -123.25 },
           "photoUrl": "/gem/abc/photo",
           "score": 72.5
-          $extra
+          $extraFields
         }
     """.trimIndent()
 
@@ -32,7 +31,7 @@ class GemImageMapperTest {
     // Expected output: the Gem has that link as imageUrl
     @Test
     fun gemWithImageUrl() {
-        val dto = gson.fromJson(gemJson(""", "imageUrl": "https://lh3.googleusercontent.com/p/x=w400""""), GemDTO::class.java)
+        val dto = gson.fromJson(serverGemJsonWithExtraFields(""", "imageUrl": "https://lh3.googleusercontent.com/p/x=w400""""), GemDTO::class.java)
 
         assertEquals("https://lh3.googleusercontent.com/p/x=w400", gemMapper.toDomain(dto).imageUrl)
     }
@@ -41,7 +40,7 @@ class GemImageMapperTest {
     // Expected output: the Gem's imageUrl is null
     @Test
     fun gemWithNullImageUrl() {
-        val dto = gson.fromJson(gemJson(""", "imageUrl": null"""), GemDTO::class.java)
+        val dto = gson.fromJson(serverGemJsonWithExtraFields(""", "imageUrl": null"""), GemDTO::class.java)
 
         assertNull(gemMapper.toDomain(dto).imageUrl)
     }
@@ -50,7 +49,7 @@ class GemImageMapperTest {
     // Expected output: the Gem's imageUrl is null (the app gets the photo through the photo endpoint)
     @Test
     fun gemWithoutImageUrl() {
-        val dto = gson.fromJson(gemJson(), GemDTO::class.java)
+        val dto = gson.fromJson(serverGemJsonWithExtraFields(), GemDTO::class.java)
 
         val gem = gemMapper.toDomain(dto)
         assertNull(gem.imageUrl)
