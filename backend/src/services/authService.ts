@@ -264,14 +264,6 @@ class AuthService {
   }
 
   /**
-   * @param userId Google account ID.
-   * @returns the stored user, or `undefined` if there is none.
-   */
-  async getUser(userId: string): Promise<User | undefined> {
-    return this.repo.get(userId);
-  }
-
-  /**
    * Sets and stores a user's display name.
    *
    * @param userId Google account ID.

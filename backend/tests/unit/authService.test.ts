@@ -291,18 +291,6 @@ describe('Mocked: AuthService.setDisplayName', () => {
 
     expect(mockedUserModel.updateOne).not.toHaveBeenCalled();
   });
-
-  // Mocked behavior: UserModel.findOne returns the user without a chosen name
-  // Input: AuthService.getUser
-  // Expected output: the user, whose display name falls back to the Google name
-  test('Display name defaults to the Google name', async () => {
-    mockFindOne(Promise.resolve(SAYAKA_DOC));
-
-    const user = await new AuthService().getUser('google-sub-123');
-
-    expect(user?.getDisplayName()).toBe('Sayaka Miki');
-    expect(user?.getChosenDisplayName()).toBeUndefined();
-  });
 });
 
 // Interface currentUser

@@ -215,24 +215,6 @@ class GemService {
   }
 
   /**
-   * Recomputes and stores a Gem's GemScore from its stored inputs.
-   *
-   * @param name Gem name, `places/<place ID>`.
-   * @returns the new GemScore, or `undefined` if there is no such Gem (nothing is stored).
-   */
-  async scoreGem(name: string): Promise<number | undefined> {
-    const gem = await this.getGem(name);
-    if (!gem) {
-      return undefined;
-    }
-
-    gem.rescore();
-    await this.repo.saveScore(gem);
-
-    return gem.getScore();
-  }
-
-  /**
    * Takes the sequence number of a rating just stored, for `applyAppRatings`. Call it after storing the
    * rating and before recounting, so a rating with a later number always has a recount that includes it.
    *
