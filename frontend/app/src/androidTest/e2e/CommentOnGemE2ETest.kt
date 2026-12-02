@@ -22,11 +22,14 @@ import org.junit.runner.RunWith
  * map, fully expands the sheet to reach the "New comment..." field, types a comment and taps
  * "Send Comment". The field must be cleared and the comment must appear in the gem's comment list.
  *
- * Comments cannot be deleted, so each run leaves one comment behind, starting with "UI test comment".
+ * addCommentToExistingGem and postedCommentShowsAuthorOnTop each post a comment, starting with
+ * "UI test comment", on the newest gem. The app can't delete comments yet, so each run leaves them
+ * behind. Both come after showsNoCommentsMessage, which needs that gem to have no comments.
+ * commentsNewestFirst checks the order of that gem's comments.
  *
  * The other tests check failure scenarios and the field's limit, and post nothing: Send is disabled
- * on an empty field (UC5 3a), a gem without comments shows the empty-list message (UC5 2b), and
- * typing stops at the field's 256-character limit.
+ * on an empty field or one with only spaces (UC5 3a), a gem without comments shows the empty-list
+ * message (UC5 2b), and typing stops at the field's 256-character limit.
  */
 @RunWith(AndroidJUnit4::class)
 class CommentOnGemE2ETest : E2ETestBase() {
@@ -34,8 +37,8 @@ class CommentOnGemE2ETest : E2ETestBase() {
     /**
      * UC5 2b: a gem without comments shows "No comments yet!". It uses the newest gem, the first card
      * on the Dashboard, which AddGemE2ETest.addNewGem has just added, and never creates a gem. It comes
-     * first in this file because the run script runs the tests in file order, and addCommentToExistingGem
-     * comments on that same gem.
+     * first in this file because the run script runs the tests in file order, and the tests below it
+     * comment on that same gem.
      */
     @Test
     fun showsNoCommentsMessage() {
@@ -61,15 +64,10 @@ class CommentOnGemE2ETest : E2ETestBase() {
         openGemFromDashboard()
         // The user fully expands the sheet, which shows the field for a new comment.
         expandGemInfoSheet()
-        val input = hasTestTag(TestTags.COMMENT_INPUT)
-        displayed(input)
-        // The user types a comment and taps "Send Comment".
-        val comment = "UI test comment ${System.currentTimeMillis()}"
-        displayed(input).performTextInput(comment)
-        poll("the comment field holds the typed comment") { textOf(input) == comment }
-        displayed(hasTestTag(TestTags.SEND_COMMENT_BUTTON)).performClick()
-        // The field is cleared and the comment is in the gem's comment list.
-        poll("the comment field is cleared") { textOf(input).isEmpty() }
+        // The user types a comment and taps "Send Comment"; the field is cleared.
+        val comment = newCommentText()
+        postComment(comment)
+        // The comment is in the gem's comment list.
         val posted = hasTestTag(TestTags.COMMENT_BODY) and hasText(comment)
         val commentList = hasScrollAction() and hasAnyDescendant(hasTestTag(TestTags.COMMENT_CARD))
         poll("'$comment' is in the comment list") {
@@ -77,6 +75,61 @@ class CommentOnGemE2ETest : E2ETestBase() {
             true
         }
         displayed(posted)
+    }
+
+    /**
+     * UC5 main success scenario, step 4: the posted comment is shown at the top of the list, with the
+     * user's name. The name is the one the server puts on the user's comments (GET /user/me).
+     */
+    @Test
+    fun postedCommentShowsAuthorOnTop() {
+        val name = BackendClient(signedInToken()).displayName()
+        launchDashboard()
+        openGemFromDashboard()
+        expandGemInfoSheet()
+        val comment = newCommentText()
+        postComment(comment)
+        val expected = hasAnyDescendant(hasTestTag(TestTags.COMMENT_BODY) and hasText(comment)) and
+            hasAnyDescendant(hasTestTag(TestTags.COMMENT_AUTHOR) and hasText(name))
+        runCatching {
+            poll("the first comment card holds '$comment' by $name") {
+                displayedInScreenOrder(hasTestTag(TestTags.COMMENT_CARD)).firstOrNull()?.let(expected::matches) == true
+            }
+        }.onFailure {
+            val author = textsInScreenOrder(hasTestTag(TestTags.COMMENT_AUTHOR)).firstOrNull()
+            val body = textsInScreenOrder(hasTestTag(TestTags.COMMENT_BODY)).firstOrNull()
+            throw AssertionError(
+                "UC5 step 4: the first comment should be \"$comment\" by $name, but it is \"$body\" by $author",
+                it,
+            )
+        }
+    }
+
+    /**
+     * View comments: a gem's comments are listed newest first. Uses the newest gem, which the two tests
+     * above have each commented on; if it has fewer than two comments, comments are added through the
+     * server first. The expected order is the server's comments sorted by the time they were added.
+     */
+    @Test
+    fun commentsNewestFirst() {
+        val api = BackendClient(signedInToken())
+        val gem = newestDashboardGem(api)
+        repeat(MIN_COMMENTS - api.commentCount(gem.name)) { api.addComment(gem.name, newCommentText()) }
+        val expected = api.comments(gem.name).sortedByDescending { it.dateAdded }.take(MIN_COMMENTS).map { it.body }
+        openGemFromDashboard(gem.title)
+        expandGemInfoSheet()
+        var shown = emptyList<String>()
+        runCatching {
+            poll("the first comments are $expected") {
+                shown = textsInScreenOrder(hasTestTag(TestTags.COMMENT_BODY)).take(MIN_COMMENTS)
+                shown == expected
+            }
+        }.onFailure {
+            throw AssertionError(
+                "View comments: the list should start with $expected (newest first), but it starts with $shown",
+                it,
+            )
+        }
     }
 
     /** UC5 3a: with nothing typed, "Send Comment" must be disabled. */
@@ -90,6 +143,23 @@ class CommentOnGemE2ETest : E2ETestBase() {
         runCatching { send.assertIsNotEnabled() }.onFailure {
             throw AssertionError(
                 "UC5 3a: Send Comment should be disabled when the comment field is empty, but it is enabled.",
+                it,
+            )
+        }
+    }
+
+    /** UC5 3a: with only spaces typed, "Send Comment" must be disabled. Nothing is sent. */
+    @Test
+    fun sendDisabledForSpacesOnly() {
+        launchDashboard()
+        openGemFromDashboard()
+        expandGemInfoSheet()
+        displayed(hasTestTag(TestTags.COMMENT_INPUT)).performTextInput(SPACES_ONLY)
+        assertCommentFieldHolds(SPACES_ONLY, "UC5 3a")
+        val send = displayed(hasTestTag(TestTags.SEND_COMMENT_BUTTON))
+        runCatching { send.assertIsNotEnabled() }.onFailure {
+            throw AssertionError(
+                "UC5 3a: Send Comment should be disabled when the comment holds only spaces, but it is enabled.",
                 it,
             )
         }
@@ -109,6 +179,18 @@ class CommentOnGemE2ETest : E2ETestBase() {
         assertCommentFieldHolds(atLimit, "Typing $MAX_COMMENT_CHARS characters")
         displayed(hasTestTag(TestTags.COMMENT_INPUT)).performTextInput("b")
         assertCommentFieldHolds(atLimit, "Typing one more character after $MAX_COMMENT_CHARS")
+    }
+
+    /** A comment body no earlier run has used. */
+    private fun newCommentText() = "UI test comment ${System.currentTimeMillis()}"
+
+    /** Types [comment] into the open sheet's field, taps "Send Comment" and waits until the field is cleared. */
+    private fun postComment(comment: String) {
+        val input = hasTestTag(TestTags.COMMENT_INPUT)
+        displayed(input).performTextInput(comment)
+        poll("the comment field holds the typed comment") { textOf(input) == comment }
+        displayed(hasTestTag(TestTags.SEND_COMMENT_BUTTON)).performClick()
+        poll("the comment field is cleared") { textOf(input).isEmpty() }
     }
 
     /** Waits until the comment field holds [expected]; on failure, says what it holds instead. */
@@ -146,5 +228,8 @@ class CommentOnGemE2ETest : E2ETestBase() {
         /** The maxLength of NewCommentInput's text field. */
         const val MAX_COMMENT_CHARS = 256
         const val PREVIEW_CHARS = 40
+
+        const val SPACES_ONLY = "   "
+        const val MIN_COMMENTS = 2
     }
 }

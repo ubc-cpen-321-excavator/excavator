@@ -13,10 +13,14 @@ import java.net.URL
  */
 data class ApiGem(val name: String, val title: String, val ratingCount: Int = 0)
 
+/** A comment as the server lists it: [dateAdded] is an ISO-8601 time, so it sorts as text. */
+data class ApiComment(val body: String, val dateAdded: String)
+
 /**
  * Calls the app's backend as the signed-in user. The tests only use it to set up and clean up data
  * around what they do through the UI, to pick the data a test needs, or to wait until the server has
- * saved what the UI sent, never to check results.
+ * saved what the UI sent. It checks a result in one place only: RateGemE2ETest.cancelSendsNothing,
+ * since "nothing is sent" can't be seen on screen.
  */
 class BackendClient(private val token: String) {
 
@@ -34,9 +38,39 @@ class BackendClient(private val token: String) {
     }
 
     /** How many comments a gem has (GET /gem/:pk/comments). */
-    fun commentCount(gemName: String): Int {
+    fun commentCount(gemName: String): Int = comments(gemName).size
+
+    /** A gem's comments, in the order the server lists them (GET /gem/:pk/comments). */
+    fun comments(gemName: String): List<ApiComment> {
         val placeId = gemName.removePrefix("places/")
-        return JSONArray(request("GET", "/gem/$placeId/comments", setOf(HttpURLConnection.HTTP_OK))).length()
+        val json = JSONArray(request("GET", "/gem/$placeId/comments", setOf(HttpURLConnection.HTTP_OK)))
+        return (0 until json.length()).map {
+            val comment = json.getJSONObject(it)
+            ApiComment(body = comment.getString("body"), dateAdded = comment.optString("dateAdded"))
+        }
+    }
+
+    /** Adds a comment to a gem as the signed-in user (POST /gem/:pk/comments). */
+    fun addComment(gemName: String, body: String) {
+        val placeId = gemName.removePrefix("places/")
+        val json = JSONObject().put("body", body).toString()
+        request("POST", "/gem/$placeId/comments", setOf(HttpURLConnection.HTTP_CREATED), json)
+    }
+
+    /** The name other users see on the signed-in user's comments (GET /user/me, displayName). */
+    fun displayName(): String =
+        JSONObject(request("GET", "/user/me", setOf(HttpURLConnection.HTTP_OK))).getString("displayName")
+
+    /** The names of the signed-in user's favorite gems (GET /user/favorites). */
+    fun favoriteNames(): Set<String> {
+        val gems = JSONArray(request("GET", "/user/favorites", setOf(HttpURLConnection.HTTP_OK)))
+        return (0 until gems.length()).map { gems.getJSONObject(it).getString("name") }.toSet()
+    }
+
+    /** Adds a gem to the user's favorites; does nothing if it already is one (POST /user/favorites). */
+    fun addFavorite(gemName: String) {
+        val json = JSONObject().put("gem", gemName).toString()
+        request("POST", "/user/favorites", setOf(HttpURLConnection.HTTP_OK, HttpURLConnection.HTTP_CREATED), json)
     }
 
     /** The signed-in user's rating of the gem, or null if they haven't rated it (GET /gem/:pk/rating). */
@@ -64,7 +98,7 @@ class BackendClient(private val token: String) {
         return ApiGem(name = name, title = displayName ?: name, ratingCount = json.optInt("ratingCount", 0))
     }
 
-    private fun request(method: String, path: String, expected: Set<Int>): String {
+    private fun request(method: String, path: String, expected: Set<Int>, jsonBody: String? = null): String {
         // Resolved like the app's Retrofit paths: an absolute path replaces any path in the base URL.
         val connection = URL(base, path).openConnection() as HttpURLConnection
         try {
@@ -73,6 +107,11 @@ class BackendClient(private val token: String) {
             connection.readTimeout = TIMEOUT_MS
             connection.setRequestProperty("Authorization", "Bearer $token")
             connection.setRequestProperty("Accept", "application/json")
+            if (jsonBody != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(jsonBody.toByteArray()) }
+            }
             val code = connection.responseCode
             val failed = code >= HttpURLConnection.HTTP_BAD_REQUEST
             val stream = if (failed) connection.errorStream else connection.inputStream

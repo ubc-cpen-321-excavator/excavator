@@ -271,6 +271,23 @@ abstract class E2ETestBase {
         }.onFailure { throw AssertionError("The star should be $expected, but it is $actual", it) }
     }
 
+    /**
+     * The displayed nodes matching [matcher], top to bottom, and left to right within a row, as they
+     * sit on screen (a lazy list's semantics order need not follow its items' order).
+     */
+    protected fun displayedInScreenOrder(matcher: SemanticsMatcher): List<SemanticsNode> {
+        val nodes = compose.onAllNodes(matcher)
+        val count = runCatching { nodes.fetchSemanticsNodes(atLeastOneRootRequired = false).size }.getOrDefault(0)
+        return (0 until count).map { nodes[it] }
+            .filter { runCatching { it.assertIsDisplayed() }.isSuccess }
+            .map { it.fetchSemanticsNode() }
+            .sortedWith(compareBy({ it.boundsInWindow.top }, { it.boundsInWindow.left }))
+    }
+
+    /** The texts of [displayedInScreenOrder]'s nodes, in that order. */
+    protected fun textsInScreenOrder(matcher: SemanticsMatcher): List<String> =
+        displayedInScreenOrder(matcher).map { it.firstText() }
+
     private fun firstDisplayed(matcher: SemanticsMatcher): SemanticsNodeInteraction? {
         val nodes = compose.onAllNodes(matcher)
         val count = runCatching { nodes.fetchSemanticsNodes(atLeastOneRootRequired = false).size }.getOrDefault(0)

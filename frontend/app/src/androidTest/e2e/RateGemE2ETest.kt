@@ -1,5 +1,6 @@
 package e2e
 
+import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.click
@@ -90,6 +91,29 @@ class RateGemE2ETest : E2ETestBase() {
     }
 
     /**
+     * UC3 success scenario 2 (cancel a rating), step 3: after "Cancel", nothing is sent, so the server
+     * still holds the signed-in user's rating from before (or none). This can't be seen on screen, so
+     * the server is asked, after a short wait that gives a wrongly sent rating time to arrive.
+     */
+    @Test
+    fun cancelSendsNothing() {
+        val api = BackendClient(signedInToken())
+        val gem = newestDashboardGem(api)
+        val before = api.ownRating(gem.name)
+        openGemFromDashboard(gem.title)
+        expandGemInfoSheet()
+        setRating(differentRating(currentRating()))
+        displayed(hasText(CANCEL)).performClick()
+        waitUntilGone(hasText(CANCEL))
+        SystemClock.sleep(SEND_WAIT_MS)
+        val after = api.ownRating(gem.name)
+        if (after != before) {
+            throw AssertionError("UC3 success scenario 2, step 3: after Cancel your rating of '${gem.title}' " +
+                "should still be $before on the server, but it is $after")
+        }
+    }
+
+    /**
      * Opens the Dashboard and returns its newest gem, the first card, after checking that it has no
      * ratings or only the signed-in user's, so its average is that rating. Earlier tests in this file
      * may have rated it as that user, which still fits. It never creates a gem.
@@ -167,5 +191,8 @@ class RateGemE2ETest : E2ETestBase() {
         const val QUARTER_STAR = 0.25f
         const val HIGH_RATING = 4f
         const val LOW_RATING = 3f
+
+        /** How long cancelSendsNothing waits for a rating that Cancel should not have sent. */
+        const val SEND_WAIT_MS = 3_000L
     }
 }
