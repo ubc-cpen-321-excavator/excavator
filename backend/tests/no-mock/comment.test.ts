@@ -26,7 +26,8 @@ describe('Unmocked: POST /gem/:pk/comments', () => {
     expect(response.body).toEqual({
       id: expect.any(String), body: 'Great view!', author: TEST_USER_ID, authorName: 'mermaid', dateAdded: expect.any(String), isCreator: true,
     });
-    expect(Math.abs(Date.parse(response.body.dateAdded) - Date.now())).toBeLessThan(60_000);
+    const { dateAdded } = response.body as { dateAdded: string };
+    expect(Math.abs(Date.parse(dateAdded) - Date.now())).toBeLessThan(60_000);
     expect(await CommentModel.findOne({ gem: 'places/cafe', commentId: response.body.id }).lean())
       .toMatchObject({ body: 'Great view!', author: TEST_USER_ID, authorName: 'mermaid' });
   });

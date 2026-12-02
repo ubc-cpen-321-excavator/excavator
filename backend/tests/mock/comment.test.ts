@@ -211,7 +211,7 @@ describe('Mocked: POST /gem/:pk/comments', () => {
       body: 'Great view!',
       author: TEST_USER_DOC.googleId,
       authorName: 'mermaid',
-      createdAt: new Date(response.body.dateAdded),
+      createdAt: new Date((response.body as { dateAdded: string }).dateAdded),
     });
   });
 
