@@ -23,6 +23,7 @@
 | 2026-11-18 | 3.4, 3.5, 4.1, 4.6 | `GET /place/nearby` leaves out places that are already gems instead of marking them with `isGem`, so the list when adding a gem only shows places that can be added. |
 | 2026-11-18 | 4.1 | Favorites: `POST /user/favorites` returns the whole gem, like `GET /user/favorites`, instead of only its name, so the app can show it without another request. |
 | 2026-11-18 | 4.1, 4.2 | Ratings: two users rating a gem at once could leave the older totals and Gem Score stored (found in peer review). Each rating now takes a sequence number, and only the latest rating's totals are saved. |
+| 2026-11-29 | 3.5 | Add a Gem 4b, 5b and 5c and Make comments 2b now give the messages the app actually shows. |
 
 ---
 
@@ -35,6 +36,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 ## 3. Requirements Specification
 
 ### **3.1. List of Features**
+
 1. **Authentication**: Users sign in with their Google account (Google OAuth). The server then issues its own login token (JWT), which the app sends with every request.
 2. **Gems and Gem Score**: A gem is a real place that users add from nearby places. Each gem has a Gem Score from 0 to 100 that rewards places that are both well rated and little known. Users browse gems on a map and open a gem to see its details and score.
 3. **Live feed**: New gems, and gems whose Gem Score changed, appear in real time for users near them, without refreshing.
@@ -43,47 +45,47 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 6. **Favorites**: Users save gems to a favorites list that follows their account.
 
 ### **3.2. Use Case Diagram**
+
 ![Use case diagram](./images/use_case_diagram.png)
 
 ### **3.3. Actors Description**
+
 1. **User**: Someone using the app with their Google account. They sign in first, and can then use every feature of the app. There is no admin or other role.
 2. **Google Sign-In**: Google's authentication service. It signs the user in and gives the app an ID token, which the server verifies.
 3. **Google Places API**: Google's place database. It lists the places near a user who is adding a gem, gives the chosen place's location, rating and review count, and provides the photos shown for each gem.
 
 ### **3.4. Use Case Description**
+
 - Use cases for feature 1: Authentication
-1. **Sign in**: The User signs in with their Google account, the first time they open the app or after their login has expired.
-2. **Sign out**: The User signs out, and the app forgets their login.
-
+  1. **Sign in**: The User signs in with their Google account, the first time they open the app or after their login has expired.
+  2. **Sign out**: The User signs out, and the app forgets their login.
 - Use cases for feature 2: Gems and Gem Score
-3. **Add a Gem**: The User picks a place within 200 m of them from a list of nearby places that aren't gems yet, optionally filtered by type (e.g. café, park), and adds it as a gem; the gem is then scored and shared with nearby users.
-4. **Browse Gems on the map**: The User sees the gems in the area shown on the map, highest Gem Score first.
-5. **View a Gem**: The User opens a gem and sees its photo, its details and its Gem Score.
-
+  3. **Add a Gem**: The User picks a place within 200 m of them from a list of nearby places that aren't gems yet, optionally filtered by type (e.g. café, park), and adds it as a gem; the gem is then scored and shared with nearby users.
+  4. **Browse Gems on the map**: The User sees the gems in the area shown on the map, highest Gem Score first.
+  5. **View a Gem**: The User opens a gem and sees its photo, its details and its Gem Score.
 - Use cases for feature 3: Live feed
-6. **View newest Gems**: The User opens the dashboard and sees the most recently added gems near them, with their photos.
-7. **View new Gems nearby**: With the app open, gems added near the User, and gems whose Gem Score changed, appear without refreshing.
-
+  6. **View newest Gems**: The User opens the dashboard and sees the most recently added gems near them, with their photos.
+  7. **View new Gems nearby**: With the app open, gems added near the User, and gems whose Gem Score changed, appear without refreshing.
 - Use cases for feature 4: In-app ratings
-8. **Contribute to GemScore**: The User rates a gem from 1 to 5 stars; the gem's Gem Score is recomputed right away and shown to nearby users.
-
+  8. **Contribute to GemScore**: The User rates a gem from 1 to 5 stars; the gem's Gem Score is recomputed right away and shown to nearby users.
 - Use cases for feature 5: Comments
-9. **View comments**: The User opens a gem's comments and reads what other users wrote, oldest first.
-10. **Make comments**: The User writes a comment on a gem and posts it; it shows their name.
-
+  9. **View comments**: The User opens a gem's comments and reads what other users wrote, oldest first.
+  10. **Make comments**: The User writes a comment on a gem and posts it; it shows their name.
 - Use cases for feature 6: Favorites
-11. **Mark a Gem as favorite**: The User taps "favorite" on a gem to add it to their favorites.
-12. **View favorites**: The User opens the favorites screen and sees their favorite gems, most recently added first.
-13. **Remove a favorite**: The User removes a gem from their favorites.
+  11. **Mark a Gem as favorite**: The User taps "favorite" on a gem to add it to their favorites.
+  12. **View favorites**: The User opens the favorites screen and sees their favorite gems, most recently added first.
+  13. **Remove a favorite**: The User removes a gem from their favorites.
 
 ### **3.5. Formal Use Case Specifications (5 Most Major Use Cases)**
 
 #### Use Case 1: Add a Gem
+
 **Description**: A User adds a place near them as a gem, picking it from a list of nearby places that can be filtered by type. The new gem is scored and shown to nearby users.
 
 **Primary actor(s)**: User
 
 **Main success scenario**:
+
 1. The User taps "Add gem" on the Discovery screen.
 2. The app gets the User's location, asking for location permission if it hasn't been granted.
 3. The User optionally selects type filters (e.g. café, park).
@@ -93,34 +95,37 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 7. Other users with that area open see the new gem appear without refreshing.
 
 **Failure scenario(s)**:
+
 - 2a. The User denies location permission.
-    - 2a1. The app explains that the location is needed to add a gem.
-    - 2a2. The app returns to the Discovery screen.
+  - 2a1. The app explains that the location is needed to add a gem.
+  - 2a2. The app returns to the Discovery screen.
 - 4a. There are no places within 200 m (for the selected filters).
-    - 4a1. The app shows "No places found within 200 m".
-    - 4a2. The User can change the filters or move and try again.
-- 4b. A selected filter is not a type Google Places knows.
-    - 4b1. The app shows "Unknown filter, try another".
+  - 4a1. The app shows "No places found within 200 m".
+  - 4a2. The User can change the filters or move and try again.
+- 4b. Google Places rejects one of the selected filters as a place type.
+  - 4b1. The app shows "Invalid place type." with an "Ok" button that closes the list.
 - 4c. Google Places is unavailable.
-    - 4c1. The app shows "Can't reach Google right now, try again later".
+  - 4c1. The app shows "Can't reach Google right now, try again later".
 - 5a. The place is already a gem (for example, another User added it at almost the same time).
-    - 5a1. The app shows that the place is already a gem.
-    - 5a2. The map is updated, so the place shows up as a gem.
-- 5b. The User is more than 200 m from the place.
-    - 5b1. The app shows "Move closer to the place to add it".
+  - 5a1. The app shows that the place is already a gem.
+  - 5a2. The map is updated, so the place shows up as a gem.
+- 5b. The User is more than 200 m from the place (for example, they moved after the list was loaded).
+  - 5b1. The app shows "Error: Too far from place." and the gem is not added.
 - 5c. The place no longer exists on Google Places.
-    - 5c1. The app shows "This place can't be added".
+  - 5c1. The app shows "Error: Place does not exist." and the gem is not added.
 - 5d. The User's login has expired.
-    - 5d1. The app returns to the sign-in screen; after signing in, the User can try again.
+  - 5d1. The app returns to the sign-in screen; after signing in, the User can try again.
 - 5e. The gem can't be added (no connection, a server error, or Google Places is unavailable).
-    - 5e1. The app shows "Couldn't add the gem, try again". Nothing is added.
+  - 5e1. The app shows "Couldn't add the gem, try again". Nothing is added.
 
 #### Use Case 2: View a Gem
+
 **Description**: A User finds a gem on the map or the dashboard and opens it to see its photo, details and Gem Score.
 
 **Primary actor(s)**: User
 
 **Main success scenario**:
+
 1. The User opens the Discovery screen.
 2. The app shows a marker for each gem in the visible map area.
 3. The User taps a gem's marker (or a gem card on the Dashboard).
@@ -129,17 +134,18 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 6. The app shows the gem's photo, type, description, Gem Score and number of ratings.
 
 **Failure scenario(s)**:
+
 - 2a. The gems can't be loaded (no connection, or a server error).
-    - 2a1. The app shows "Couldn't load gems, try again" and a retry option.
+  - 2a1. The app shows "Couldn't load gems, try again" and a retry option.
 - 2b. The visible map area is too large to search (e.g. it crosses the date line).
-    - 2b1. The app asks the User to zoom in.
+  - 2b1. The app asks the User to zoom in.
 - 4a. The gem no longer exists (it was deleted after the map loaded).
-    - 4a1. The app shows "This gem is no longer available".
-    - 4a2. The app removes the gem's marker from the map.
+  - 4a1. The app shows "This gem is no longer available".
+  - 4a2. The app removes the gem's marker from the map.
 - 4b. The gem can't be loaded (no connection, or a server error) and it is not cached.
-    - 4b1. The panel appears with a message about the error and a retry option.
+  - 4b1. The panel appears with a message about the error and a retry option.
 - 6a. The gem has no photo, or the photo can't be loaded.
-    - 6a1. The app shows a placeholder image instead; the rest of the details still show.
+  - 6a1. The app shows a placeholder image instead; the rest of the details still show.
 
 #### Use Case 3: Contribute to GemScore
 **Description**: A User rates a gem from 1 to 5 stars, in half-star steps; the gem's Gem Score is recomputed and shown to nearby users.
@@ -147,6 +153,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 **Primary actor(s)**: User
 
 **Main success scenario**:
+
 1. The User opens a gem (Use Case 2).
 2. The User taps and drags the star rating bar to their desired rating, from 1 to 5 stars in half-star steps. When they let go, the app shows a Submit button and a Cancel button.
 3. The User taps Submit, and the app sends the rating to the server.
@@ -160,20 +167,23 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 4. The app hides the Submit and Cancel buttons, and the star rating returns to its previous value. Nothing is sent to the server.
 
 **Failure scenario(s)**:
+
 - 3a. The gem no longer exists.
-    - 3a1. The app shows "This gem is no longer available".
+  - 3a1. The app shows "This gem is no longer available".
 - 3b. The User's login has expired.
-    - 3b1. The app returns to the sign-in screen; after signing in, the User can rate again.
+  - 3b1. The app returns to the sign-in screen; after signing in, the User can rate again.
 - 3c. The rating can't be saved (no connection, or a server error).
-    - 3c1. The app shows "Couldn't save your rating, try again".
-    - 3c2. The gem keeps its previous Gem Score and the User's previous rating.
+  - 3c1. The app shows "Couldn't save your rating, try again".
+  - 3c2. The gem keeps its previous Gem Score and the User's previous rating.
 
 #### Use Case 4: View new Gems nearby
+
 **Description**: A User with the Dashboard open sees the newest gems, and gems that are added or re-scored near them appear without refreshing.
 
 **Primary actor(s)**: User
 
 **Main success scenario**:
+
 1. The User opens the Dashboard.
 2. The app shows the most recently added gems.
 3. The app starts receiving live updates for the area around the User, asking for location permission if it hasn't been granted.
@@ -181,44 +191,49 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 5. When a gem near the User is rated, its Gem Score is updated in place.
 
 **Failure scenario(s)**:
+
 - 2a. The gems can't be loaded (no connection, or a server error).
-    - 2a1. The app shows "Couldn't load gems, try again" and a retry option.
+  - 2a1. The app shows "Couldn't load gems, try again" and a retry option.
 - 3a. The User denies location permission.
-    - 3a1. The app explains that the location is needed for live updates.
-    - 3a2. The list still shows the newest gems, without live updates.
+  - 3a1. The app explains that the location is needed for live updates.
+  - 3a2. The list still shows the newest gems, without live updates.
 - 4a. The live-update connection is lost.
-    - 4a1. The app shows "Live updates paused, reconnecting…" above the list.
-    - 4a2. The list keeps the gems it already shows, and the app tries to reconnect.
-    - 4a3. Once reconnected, the message disappears and new gems appear again.
+  - 4a1. The app shows "Live updates paused, reconnecting…" above the list.
+  - 4a2. The list keeps the gems it already shows, and the app tries to reconnect.
+  - 4a3. Once reconnected, the message disappears and new gems appear again.
 
 #### Use Case 5: Make comments
+
 **Description**: A User writes a comment on a gem. The comment appears, with their name, in the gem's comments for every user who opens the gem.
 
 **Primary actor(s)**: User
 
 **Main success scenario**:
+
 1. The User opens a gem (Use Case 2) and opens its comments.
 2. The app shows the gem's comments, oldest first.
 3. The User types a comment and taps "Post".
 4. The app adds the comment at the bottom of the list, with the User's name.
 
 **Failure scenario(s)**:
+
 - 2a. The comments can't be loaded (no connection, or a server error).
-    - 2a1. The app shows "Couldn't load comments" and a retry option.
+  - 2a1. The app shows "Couldn't load comments" and a retry option.
 - 2b. The gem has no comments yet.
     - 2b1. The app shows "No comments yet!".
 - 3a. The comment is empty or only spaces.
-    - 3a1. The "Post" button stays disabled.
+  - 3a1. The "Post" button stays disabled.
 - 3b. The comment is longer than 1000 characters.
-    - 3b1. The app shows "Comments can be at most 1000 characters" and keeps the text so the User can shorten it.
+  - 3b1. The app shows "Comments can be at most 1000 characters" and keeps the text so the User can shorten it.
 - 4a. The gem no longer exists.
-    - 4a1. The app shows "This gem is no longer available". The comment is not posted.
+  - 4a1. The app shows "This gem is no longer available". The comment is not posted.
 - 4b. The User's login has expired.
-    - 4b1. The app returns to the sign-in screen; after signing in, the User can post again.
+  - 4b1. The app returns to the sign-in screen; after signing in, the User can post again.
 - 4c. The comment can't be saved (no connection, or a server error).
-    - 4c1. The app shows "Couldn't post your comment, try again" and keeps the text in the box.
+  - 4c1. The app shows "Couldn't post your comment, try again" and keeps the text in the box.
 
 ### **3.6. Screen Mock-ups**
+
 ![Frontend Screens Diagram](images/frontend_screens_diagram.jpg)
 
 ### **3.7. Non-Functional Requirements**
@@ -234,7 +249,9 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 ---
 
 ## 4. Designs Specification
+
 ### **4.1. Main Components**
+
 1. **Gems**
     - **Purpose**: Adds, validates, scores and lists gems, and holds their comments and ratings. A gem is a Google Places place, identified by its Google name `places/<place ID>`. A place can only be added by a signed-in user, if it exists on Google Places and is within 200 m of them. Each gem has a Gem Score from 0 to 100 that rewards places that are both well rated and little known. The Google ratings and Excavator users' ratings are pulled together toward 3.0 when there are few of them: R_adj = (v·rating + u·r_app + 15·3.0) / (v + u + 15), where v is the Google review count and rating its average, and u is the number of Excavator ratings and r_app their average. Quality is Q = (R_adj − 1) / 4, nicheness is N = 1 / (1 + v / 200), and the score is 100 · Q^0.6 · N^0.4. Excavator ratings change quality only, since nicheness measures how well known a place is in general. A Google rating that is missing counts as no rated reviews, but its review count still sets N. Users rate a gem 1–5 stars, once each (rating again replaces their rating); after every rating the gem's rating totals are recounted from all its ratings, its score is recomputed, and the updated gem is pushed to nearby users through the Live Feed. When users rate the same gem at once, each rating takes a sequence number on the gem after it is stored and before the recount, and only the totals of the latest one are saved, so an older recount can't overwrite a newer one that counted both ratings.
     - **Interfaces**:
@@ -272,6 +289,12 @@ Excavator is an app designed to let you find niche, high quality locations in yo
             - **Purpose**: A gem within the client's area changed, e.g. its Gem Score after someone rated it; `gem` is the gem as it is now.
         4. `int publishGemAdded(Gem gem)` and `int publishGemUpdated(Gem gem)`
             - **Purpose**: Called by Gems after a gem is stored or rescored; sends it to every subscribed client in range and returns how many it was sent to. A failure here never fails adding or rating the gem.
+        5. WebSocket `/feed/comments`, client → server: `{ type: "subscribe", latitude, longitude, radius? }`; server → client: `{ type: "subscribed", latitude, longitude, radius }`
+            - **Purpose**: Starts listening for new comments on every gem within `radius` metres of the user. Same rules, limits and errors as `/feed`; a client subscribes to each feed separately.
+        6. WebSocket `/feed/comments`, server → client: `{ type: "comment.added", gem, comment }`
+            - **Purpose**: Someone just commented on a gem within the client's area; `gem` is the gem JSON (so the app knows which gem and where) and `comment` is the same JSON that `POST /gem/:pk/comments` returns.
+        7. `int publishCommentAdded(Gem gem, Comment comment)`
+            - **Purpose**: Called by Comments after a comment is stored; sends it to every client subscribed near the gem and returns how many it was sent to. A failure here never fails adding the comment.
 3. **Users**
     - **Purpose**: Signs users in with Google and keeps their profile (their name from Google). After verifying the Google ID token, the server issues its own JSON Web Token (JWT), valid for 7 days, which the app sends as `Authorization: Bearer <token>`. A JWT was chosen over server-side sessions because it survives server restarts and needs no session store; the server still checks the user exists on every request.
     - **Interfaces**:
@@ -294,8 +317,8 @@ Excavator is an app designed to let you find niche, high quality locations in yo
             - **Purpose**: Removes a gem from the user's favorites. Returns 400 if `placeId` is not a valid place ID, and 404 if the gem wasn't a favorite.
     - All three return 401 if not signed in. Login is checked first, so another method on these paths without a valid token gets 401; with a valid token it gets 405 with an `Allow` header.
 
-
 ### **4.2. Databases**
+
 Excavator has one database, a MongoDB database, with the five collections below. Each collection belongs to one component of 4.1: `gems`, `comments` and `ratings` to Gems, `users` to Users, and `favorites` to Favorites.
 
 1. **`gems` collection**
@@ -309,15 +332,15 @@ Excavator has one database, a MongoDB database, with the five collections below.
 5. **`favorites` collection**
     - **Purpose**: Stores which gems each user marked as favorites. Users and gems are many-to-many through favorites, so each favorite is its own document identified by the user and the gem together, rather than a list on the user: this keeps them in the order they were added, makes adding the same favorite twice harmless, and keeps user documents small. Favorites are indexed by user and date, so a user's favorites are listed newest first.
 
-
 ### **4.3. External Modules**
+
 1. **Google Places API (New)**
     - **Purpose**: Verifies that a place exists and gets its name, location, type, description, rating and review count when it is added as a gem (Place Details), and lists the places near the user when adding a gem (Nearby Search). Only the backend calls it, so the API key stays on the server.
 2. **Google Sign-In**
     - **Purpose**: Authenticates users. The app gets a Google ID token, and the backend verifies it and reads the user's Google account ID and name from it.
 
-
 ### **4.4. Frameworks and Libraries**
+
 1. **Dagger Hilt**
     - **Purpose**: Manages dependency injection automatically and in a centralized way.
     - **Reason**: Easy management of dependencies and allows for easier implementation of fakes while the frontend waits for backend functionality.
@@ -346,14 +369,16 @@ Excavator has one database, a MongoDB database, with the five collections below.
    - **Purpose**: Backend tests: Jest runs them and measures coverage, Supertest sends HTTP requests to the app, and mongodb-memory-server runs a real MongoDB in memory for the tests without mocks.
    - **Reason**: Jest is the course's required framework; the other two let the no-mock and non-functional tests use the real app and database without any setup.
 
-
 ### **4.5. Dependencies Diagram**
+
 ![Dependencies diagram](images/dependencies.png)
 
 A high-level view: boxes are the components of 4.1 and the external services of 4.3, and an arrow A → B means A uses B (the interfaces are listed in 4.1). The Frontend and the Live Feed use each other (A ↔ B): the Frontend subscribes over a WebSocket, and the Live Feed pushes live gem updates back. The four back-end components run in one server and share one MongoDB database, each using its own collections (4.2). The Frontend never talks to the database, and only the back end calls Google Places, so the API key stays on the server. Source: `documentation/diagrams/dependencies.mmd` (Mermaid).
 
 ### **4.6. Use Case Sequence Diagram (5 Most Major Use Cases)**
+
 The lifelines are the actors of 3.3 and the components of the dependencies diagram (4.5); the user only talks to the Frontend. Messages are the REST interfaces of 4.1; database and internal calls are described in words, at the level of what is read or written. Notation:
+
 - A **solid arrow with a filled head** is a synchronous call. Its one result comes back on the **dashed arrow** after it, labelled with everything it can return (HTTP status and body for REST calls).
 - Branches come after a result: the caller gets the result, then an `alt` box branches on it, with what the user sees in each case. An `opt` box is a step that only happens for one result (e.g. the gem is only stored if the place is close enough).
 - A **solid arrow with an open head** is an asynchronous message with no reply: WebSocket messages between the Frontend and the Live Feed, and updates the Frontend shows without the user asking.
@@ -375,8 +400,8 @@ Sources: `documentation/diagrams/` (Mermaid).
 ![Make comments](images/uc5_make_comments.png)
 
 ### **4.7. Design of Non-Functional Requirements**
+
 1. [**Live updates arrive within 1 second**](#37-non-functional-requirements)
     - **Implementation**: Updates are pushed over an open WebSocket rather than polled, so an update leaves the server as soon as the gem is stored. The feed keeps every connection's location in memory, and publishing is a single pass that checks each connection's distance to the gem and sends to those in range; it never touches the database. Publishing happens right after the write and never makes the request wait for or fail on it. Dead connections are dropped by a heartbeat so they don't slow publishing down. Verified by `backend/tests/nfr/feedLatency.test.ts` with 200 users in range and 50 out of range.
 2. [**The map stays fast with many gems**](#37-non-functional-requirements)
     - **Implementation**: Gem locations are stored as GeoJSON points with a 2dsphere index, so MongoDB answers "gems near this point" (`$nearSphere`) and "gems inside this map area" (`$geoWithin`) from the index instead of scanning every gem; gems are also indexed by Gem Score for the "best first" order. Every map query has a result limit (at most 50), so responses stay small however many gems match. Verified by `backend/tests/nfr/mapQueryTime.test.ts` with 10,000 gems.
-

@@ -3,6 +3,8 @@ package com.example.cpen321application.data.repositories
 import com.example.cpen321application.data.mappers.Mapper
 import com.example.cpen321application.data.remote.error.APIErrorResponse
 import com.google.gson.Gson
+import com.google.gson.JsonParseException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,7 +14,7 @@ import retrofit2.HttpException
 import retrofit2.Response
 import java.io.IOException
 
-abstract class BaseRemoteRepo() {
+abstract class BaseRemoteRepo {
 
     // we'll use this function in all
     // repos to handle api errors.
@@ -32,7 +34,11 @@ abstract class BaseRemoteRepo() {
             errorBody?.charStream()?.use { reader ->
                 Gson().fromJson(reader, APIErrorResponse::class.java)
             }
-        } catch (exception: Exception) {
+        } catch (exception: JsonParseException) {
+            // The error body is not the JSON we expect: there is no server message to show.
+            null
+        } catch (exception: IOException) {
+            // The error body could not be read.
             null
         }
     }
@@ -50,6 +56,8 @@ abstract class BaseRemoteRepo() {
             // wrapped in Resource.Error
             Resource.Error("Please check your network connection")
         } catch (e: Exception) {
+            // The coroutine was cancelled (e.g. the screen closed): let it stop, don't report an error.
+            if (e is CancellationException) throw e
             // Returning 'Something went wrong' in case
             // of unknown error wrapped in Resource.Error
             Resource.Error(errorMessage = "Something went wrong")

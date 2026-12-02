@@ -130,7 +130,7 @@ run_instrumented_tests() {
 
 # ---------------------------------------------------------------------------
 # Frontend E2E runner, used by scripts/run-frontend-e2e-tests.sh.
-# Keep in step with Run-E2ETests in frontend-instrumented-test-common.ps1: both must behave the same.
+# Keep in step with Invoke-E2ESuite in frontend-instrumented-test-common.ps1: both must behave the same.
 #
 # Runs every @Test in app/src/androidTest/e2e/ in its own `am instrument` call, on the app that is
 # installed and signed in on the device. It never uninstalls the app, never runs `pm clear` and

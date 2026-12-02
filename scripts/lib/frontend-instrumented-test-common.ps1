@@ -14,11 +14,15 @@ $ErrorActionPreference = 'Stop'
 if (-not $Root)        { throw 'ROOT must be set' }
 if (-not $FrontendDir) { throw 'FRONTEND_DIR must be set' }
 
-function Info($msg) { Write-Host "==> $msg" -ForegroundColor Blue }
-function Warn($msg) { Write-Host "WARN: $msg" -ForegroundColor Yellow }
-function Die($msg)  { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 1 }
+# Show- verb: these print status lines for the person running the script, in colour, so they go to the host (Write-Host), not the output stream.
+function Show-Message([string]$Text, [string]$Color) {
+    if ($Color) { Write-Host $Text -ForegroundColor $Color } else { Write-Host $Text }
+}
+function Info($msg) { Show-Message -Text "==> $msg" -Color Blue }
+function Warn($msg) { Show-Message -Text "WARN: $msg" -Color Yellow }
+function Die($msg)  { Show-Message -Text "ERROR: $msg" -Color Red; exit 1 }
 
-function Configure-AndroidHome {
+function Initialize-AndroidHome {
     if ($env:ANDROID_HOME -and (Test-Path $env:ANDROID_HOME)) {
         # already set, use it
     }
@@ -43,7 +47,7 @@ function Configure-AndroidHome {
     }
 }
 
-function Pick-GradleBuildFile($dir) {
+function Find-GradleBuildFile($dir) {
     $kts = Join-Path $dir 'build.gradle.kts'
     $groovy = Join-Path $dir 'build.gradle'
     if (Test-Path $kts) { return $kts }
@@ -55,7 +59,7 @@ function Resolve-TestRoot {
     $script:TestRoot = Join-Path $FrontendDir 'app\src\androidTest'
     if (-not (Test-Path $script:TestRoot)) { Die "Cannot find $($script:TestRoot)." }
     $script:GradleTask = ':app:connectedDebugAndroidTest'
-    $script:AppBuild = Pick-GradleBuildFile (Join-Path $FrontendDir 'app')
+    $script:AppBuild = Find-GradleBuildFile (Join-Path $FrontendDir 'app')
 }
 
 function Get-ApplicationId {
@@ -81,7 +85,7 @@ function Get-KotlinTestClass($file) {
     return "$package.$className"
 }
 
-function Discover-TestFiles($subdir) {
+function Find-TestFiles($subdir) {
     $script:TestFiles = @(
         Get-ChildItem -Path $script:TestRoot -Recurse -File -Filter '*.kt' -ErrorAction SilentlyContinue |
             Where-Object { $_.FullName -match "[\\/]$([regex]::Escape($subdir))[\\/]" } |
@@ -90,7 +94,7 @@ function Discover-TestFiles($subdir) {
     )
 }
 
-function Ensure-Backend {
+function Initialize-LocalBackend {
     $startScript = Join-Path $Root 'scripts\run-backend.ps1'
     if (-not (Test-Path $startScript)) {
         Info "No scripts\run-backend.ps1; skipping backend startup."
@@ -108,7 +112,7 @@ function Wait-ForAppSignIn {
     [void](Read-Host)
 }
 
-function Run-InstrumentedTests($suite) {
+function Invoke-InstrumentedTests($suite) {
     $subdir = $null
     $label = $null
     switch ($suite) {
@@ -118,7 +122,7 @@ function Run-InstrumentedTests($suite) {
     }
 
     Resolve-TestRoot
-    Discover-TestFiles $subdir
+    Find-TestFiles $subdir
 
     if ($script:TestFiles.Count -eq 0) {
         Warn "Skipping frontend ${label} tests: no *.kt files in app\src\androidTest\...\${subdir}\."
@@ -128,12 +132,12 @@ function Run-InstrumentedTests($suite) {
     $appId = Get-ApplicationId
     if (-not $appId) { Die "Could not resolve applicationId from $($script:AppBuild)." }
 
-    Ensure-Backend
+    Initialize-LocalBackend
     $frontendScript = Join-Path $Root 'scripts\run-frontend.ps1'
     & $frontendScript
     if ($LASTEXITCODE -ne 0) { Die "Frontend startup failed." }
 
-    Configure-AndroidHome
+    Initialize-AndroidHome
     $adb = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
     if (-not (Test-Path $adb)) {
         $adbCmd = Get-Command adb -ErrorAction SilentlyContinue
@@ -226,8 +230,8 @@ function Get-E2EBackendUrl {
     return $value
 }
 
-# Sets BackendHost, BackendPort and BackendRoot (scheme://host[:port]) from a URL.
-function Set-E2EBackendParts([string]$Url) {
+# Initializes BackendHost, BackendPort and BackendRoot (scheme://host[:port]) from a URL. Only sets script variables.
+function Initialize-E2EBackendParts([string]$Url) {
     $separator = $Url.IndexOf('://')
     if ($separator -ge 0) {
         $scheme = $Url.Substring(0, $separator)
@@ -306,7 +310,7 @@ function Initialize-E2EBackend {
     }
     Info "The app is built to use the backend at $($script:BackendUrl) (API_BASE_URL in frontend/local.properties)."
     if ($start) {
-        Ensure-Backend
+        Initialize-LocalBackend
     }
     else {
         Info "Not starting a local backend. Checking $($script:BackendRoot)/health ..."
@@ -465,14 +469,14 @@ function Write-E2ESummary {
         $lines += "$($script:E2ENoResult): the test gave no final result (its output stopped early or was empty), usually because adb lost the device. Any adb error is in the log."
         $lines += "$($script:E2ENotRun): the device was not connected when the test was due to start."
     }
-    foreach ($line in $lines) { Write-Host $line }
+    foreach ($line in $lines) { Show-Message -Text $line }
     Add-E2ELog (($lines -join "`n") + "`n")
     return ($pass -eq $script:E2ETests.Count)
 }
 
-function Run-E2ETests {
+function Invoke-E2ESuite {
     Resolve-TestRoot
-    Discover-TestFiles 'e2e'
+    Find-TestFiles 'e2e'
     $script:E2ETests = @(Get-E2ETests)
     $total = $script:E2ETests.Count
     if ($total -eq 0) {
@@ -482,7 +486,7 @@ function Run-E2ETests {
 
     $script:AppId = Get-ApplicationId
     if (-not $script:AppId) { Die "Could not resolve applicationId from $($script:AppBuild)." }
-    Configure-AndroidHome
+    Initialize-AndroidHome
     $script:Adb = $null
     if ($env:ANDROID_HOME) {
         $candidate = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
@@ -495,7 +499,7 @@ function Run-E2ETests {
     if (-not (Get-Command curl.exe -ErrorAction SilentlyContinue)) { Die 'curl not found.' }
 
     $script:BackendUrl = Get-E2EBackendUrl
-    Set-E2EBackendParts $script:BackendUrl
+    Initialize-E2EBackendParts $script:BackendUrl
     Select-E2EDevice
     Test-E2EDeviceCanReachBackend
     Initialize-E2EBackend

@@ -156,10 +156,8 @@ class LocationSettingsState internal constructor(
     internal companion object {
         private const val TAG = "LocationSettingsState"
 
-        /**
-         * Balanced priority only requires the device's location switch to be on. Using
-         * high accuracy here would also nag about GPS / "improve accuracy" modes.
-         */
+        // Balanced priority only requires the device's location switch to be on. Using
+        // high accuracy here would also nag about GPS / "improve accuracy" modes.
         private val SETTINGS_REQUEST: LocationSettingsRequest =
             LocationSettingsRequest.Builder()
                 .addLocationRequest(

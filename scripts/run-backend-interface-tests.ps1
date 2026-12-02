@@ -30,9 +30,13 @@ $BackendDir = Join-Path $Root 'backend'
 $MockDir = Join-Path $BackendDir 'tests\mock'
 $NoMockDir = Join-Path $BackendDir 'tests\no-mock'
 
-function Info($msg) { Write-Host "==> $msg" -ForegroundColor Blue }
-function Warn($msg) { Write-Host "WARN: $msg" -ForegroundColor Yellow }
-function Die($msg)  { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 1 }
+# Show- verb: these print status lines for the person running the script, in colour, so they go to the host (Write-Host), not the output stream.
+function Show-Message([string]$Text, [string]$Color) {
+    if ($Color) { Write-Host $Text -ForegroundColor $Color } else { Write-Host $Text }
+}
+function Info($msg) { Show-Message -Text "==> $msg" -Color Blue }
+function Warn($msg) { Show-Message -Text "WARN: $msg" -Color Yellow }
+function Die($msg)  { Show-Message -Text "ERROR: $msg" -Color Red; exit 1 }
 
 function RequireDir($path) {
     if (-not (Test-Path $path -PathType Container)) { Die "Missing directory: $path" }
@@ -45,11 +49,11 @@ function HasTestFiles($dir, $pattern) {
     return [bool]$match
 }
 
-function Run-InterfaceTests($label, $coverageDir, [string[]]$testPaths) {
+function Invoke-InterfaceTests($label, $coverageDir, [string[]]$testPaths) {
     Info "Running $label interface tests with coverage ($($testPaths -join ' '))..."
     npm test -- @testPaths --coverage "--coverageDirectory=$coverageDir"
     if ($LASTEXITCODE -ne 0) { Die "$label interface tests failed." }
-    Write-Host ""
+    Show-Message -Text ''
 }
 
 # ---------------------------------------------------------------------------
@@ -120,15 +124,15 @@ if (-not (Test-Path (Join-Path $BackendDir 'node_modules'))) {
 Push-Location $BackendDir
 try {
     if ($hasMockTests) {
-        Run-InterfaceTests 'mocked' 'coverage/mock' @('tests/mock/')
+        Invoke-InterfaceTests -label 'mocked' -coverageDir 'coverage/mock' -testPaths @('tests/mock/')
     }
 
     if ($hasNoMockTests) {
-        Run-InterfaceTests 'no-mock' 'coverage/no-mock' @('tests/no-mock/')
+        Invoke-InterfaceTests -label 'no-mock' -coverageDir 'coverage/no-mock' -testPaths @('tests/no-mock/')
     }
 
     if ($hasMockTests -and $hasNoMockTests) {
-        Run-InterfaceTests 'all interface' 'coverage/interface' @('tests/mock/', 'tests/no-mock/')
+        Invoke-InterfaceTests -label 'all interface' -coverageDir 'coverage/interface' -testPaths @('tests/mock/', 'tests/no-mock/')
     }
 }
 finally {

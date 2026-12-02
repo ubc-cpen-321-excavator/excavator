@@ -29,8 +29,9 @@ if (localPropertiesFile.exists()) {
     localPropertiesFile.reader().use { localProperties.load(it) }
 }
 
-fun localProperty(name: String, default: String = ""): String =
-    localProperties.getProperty(name)?.trim()?.removeSurrounding("\"") ?: default
+fun localProperty(name: String, default: String = ""): String {
+    return localProperties.getProperty(name)?.trim()?.removeSurrounding("\"") ?: default
+}
 
 android {
     namespace = "com.example.cpen321application"
