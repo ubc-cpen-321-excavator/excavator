@@ -3,6 +3,8 @@ package e2e
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.location.Location
+import android.location.LocationManager
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
@@ -35,16 +37,17 @@ import com.example.cpen321application.R
 import com.example.cpen321application.presentation.TestTags
 import com.example.cpen321application.presentation.activities.dashboard.DashboardActivity
 import com.example.cpen321application.utils.location.Coordinates
-import com.example.cpen321application.utils.location.LocationUtil
+import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+import com.google.android.gms.tasks.Tasks
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /**
@@ -124,16 +127,52 @@ abstract class E2ETestBase {
     }
 
     /**
-     * The phone's location, read with the app's own LocationUtil, so a test can ask the backend for
-     * the same gems the Dashboard lists (the newest gems near the user, see GemViewModel.getNewestGems).
+     * The phone's location, so a test can ask the backend for the same gems the Dashboard lists (the
+     * newest gems near the user, see GemViewModel.getNewestGems). The Dashboard uses the first fix of
+     * the fused location client (LocationUtil.locationUpdates), which is the client's cached fix when
+     * that is recent. So the fused client's last location comes first: it is the fix the Dashboard
+     * most likely uses. Next comes the newest last known fix of any enabled provider. Only if the phone
+     * has no fix at all is a new one requested, which indoors can take a while.
      */
     protected fun deviceLocation(): Coordinates {
-        val util = LocationUtil(appContext, LocationServices.getFusedLocationProviderClient(appContext))
-        val fix = runBlocking { withTimeoutOrNull(LOCATION_TIMEOUT_MS) { util.locationUpdates().first() } }
-        return checkNotNull(fix) {
-            "Setup: no location fix within ${LOCATION_TIMEOUT_MS / MS_PER_SECOND} s. Check that location is on."
+        val location = fusedLastLocation() ?: newestLastKnownLocation() ?: currentLocation()
+        checkNotNull(location) {
+            "Setup: no last known location, and no location fix within ${LOCATION_TIMEOUT_MS / MS_PER_SECOND} s. " +
+                "Check that location is on."
         }
+        return Coordinates(location.latitude, location.longitude)
     }
+
+    /** The fused location client's cached fix, or null if it has none. */
+    private fun fusedLastLocation(): Location? = runCatching {
+        Tasks.await(fusedClient().lastLocation, LAST_LOCATION_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+    }.getOrNull()
+
+    /** The newest last known fix of the enabled location providers (GPS, network, ...), or null if none. */
+    private fun newestLastKnownLocation(): Location? {
+        val manager = appContext.getSystemService(LocationManager::class.java) ?: return null
+        return manager.getProviders(true)
+            .mapNotNull { runCatching { manager.getLastKnownLocation(it) }.getOrNull() }
+            .maxByOrNull { it.elapsedRealtimeNanos }
+    }
+
+    /**
+     * A new fix from the fused client, with the priority the app uses when precise location is granted
+     * (as it is in [setUpDevice]). Null if none arrives within [LOCATION_TIMEOUT_MS].
+     */
+    private fun currentLocation(): Location? {
+        val request = CurrentLocationRequest.Builder()
+            .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+            .setDurationMillis(LOCATION_TIMEOUT_MS)
+            .build()
+        val cancellation = CancellationTokenSource()
+        val task = fusedClient().getCurrentLocation(request, cancellation.token)
+        return runCatching { Tasks.await(task, LOCATION_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
+            .onFailure { cancellation.cancel() }
+            .getOrNull()
+    }
+
+    private fun fusedClient() = LocationServices.getFusedLocationProviderClient(appContext)
 
     /** Opens the app on the Dashboard. */
     protected fun launchDashboard() {
@@ -302,8 +341,9 @@ abstract class E2ETestBase {
         private const val POLL_MS = 500L
         private const val SWIPE_MS = 300L
 
-        /** A real phone indoors can take a while for its first fix. */
-        private const val LOCATION_TIMEOUT_MS = 30_000L
+        /** A real phone indoors can take a while for a new fix. Reading a cached fix is quick. */
+        private const val LOCATION_TIMEOUT_MS = 60_000L
+        private const val LAST_LOCATION_TIMEOUT_MS = 10_000L
         private const val MS_PER_SECOND = 1_000L
 
         /** The star's two tints in FavoriteButton. */
