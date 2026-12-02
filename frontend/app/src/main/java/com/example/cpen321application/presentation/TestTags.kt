@@ -15,6 +15,8 @@ object TestTags {
     // Discovery: gem sheet
     const val GEM_INFO_SHEET = "gem_info_sheet"
     const val GEM_TITLE = "gem_title"
+    const val GEM_PHOTO = "gem_photo"
+    const val NO_PHOTO = "no_photo"
     const val FAVORITE_BUTTON = "favorite_button"
     const val COMMENT_LIST = "comment_list"
     const val COMMENT_CARD = "comment_card"

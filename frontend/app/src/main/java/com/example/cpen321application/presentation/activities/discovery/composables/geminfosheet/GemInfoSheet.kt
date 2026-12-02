@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -23,12 +24,14 @@ import com.example.cpen321application.presentation.activities.discovery.composab
 import com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.favorite.FavoriteButton
 import com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.gemscore.GemScoreBar
 import com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.localrating.LocalRating
+import com.example.cpen321application.presentation.viewmodels.GemPhotoState
+import com.example.cpen321application.utils.images.GemPhoto
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GemInfoSheetContent(gem: Gem, onShowChange: (Boolean)->Unit, showBottomSheet: Boolean, isFavorite:Boolean = false,
                         onFavoritesAdded: (String)->Unit, onFavoritesRemoved: (String)->Unit,
-                        onRatingSubmitted: (Float)->Unit) {
+                        onRatingSubmitted: (Float)->Unit, photo: GemPhotoState = GemPhotoState()) {
 
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = false,
@@ -57,6 +60,18 @@ fun GemInfoSheetContent(gem: Gem, onShowChange: (Boolean)->Unit, showBottomSheet
                         )
                     }
                 }
+
+                // The photo loaded for this gem; until it is, an empty grey box.
+                val photoForGem = photo.placesName == gem.placesName
+                GemPhoto(
+                    imageUrl = if (photoForGem) photo.imageUrl else null,
+                    contentDescription = gem.title,
+                    isLoading = !photoForGem || photo.isLoading,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(PHOTO_HEIGHT)
+                        .padding(horizontal = 16.dp)
+                )
 
                 GemScoreBar(
                     score = gem.score,
@@ -91,3 +106,4 @@ fun GemInfoSheetContent(gem: Gem, onShowChange: (Boolean)->Unit, showBottomSheet
 
 }
 
+private val PHOTO_HEIGHT = 180.dp

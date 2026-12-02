@@ -19,6 +19,7 @@
 | 2026-12-01 | 4.1, 4.2 | `showsNoCommentsMessage`, `addGemAsFavorite`, `removeGemFromFavorites` and `ratingStaysAfterReopening` now use the newest gem, which `addNewGem` has just added, instead of asking the backend for the gems near the phone's location (some phones gave the tests no location fix). Documented the run order, that the suite must run in that order, and that `addNewGem` must run first when rerunning these tests on their own; updated their setup steps. `showsNoCommentsMessage` now runs before `addCommentToExistingGem`, which comments on the same gem. |
 | 2026-12-02 | 2.1.1 | API table: added `PATCH /user/me`, `DELETE /gem/:pk/comments/:commentId`, `GET /comments/newest` and `WebSocket /feed/comments` (with a new mocked group, `tests/mock/commentFeed.test.ts`), and pointed every link at its current `describe` line. |
 | 2026-12-02 | 4.1, 4.2 | Added the Sign out tests (`SignOutE2ETest`: signing out, and cancelling it). |
+| 2026-12-02 | 4.1, 4.2, 4.3 | Added the View a Gem photo tests (`GemPhotoE2ETest`: the photo or "No photo" on the Dashboard card and on the info sheet). |
 
 ---
 
@@ -172,9 +173,10 @@ Run them with `./scripts/run-backend-nfr-tests.sh`, or `npm test -- tests/nfr/` 
 | [`RateGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/RateGemE2ETest.kt) | Use Case 3: Contribute to GemScore: Submit and Cancel appear, the submitted rating is shown, the rating stays after reopening the gem, and Cancel restores the rating (success scenario 2). |
 | [`CommentOnGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/CommentOnGemE2ETest.kt) | Use Case 5: Make comments: posting a comment, Send disabled on an empty field (3a), the empty-list message (2b) and the field's 256-character limit. |
 | [`FavoriteGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/FavoriteGemE2ETest.kt) | Mark a Gem as favorite, and Remove a favorite. |
+| [`GemPhotoE2ETest.kt`](../frontend/app/src/androidTest/e2e/GemPhotoE2ETest.kt) | Use Case 2: View a Gem, step 6 and failure 6a: the gem's photo, or the grey "No photo" box, on its Dashboard card and on its info sheet. |
 | [`SignOutE2ETest.kt`](../frontend/app/src/androidTest/e2e/SignOutE2ETest.kt) | Sign out: signing out from the Dashboard, and cancelling it. |
 | [`E2ETestBase.kt`](../frontend/app/src/androidTest/e2e/E2ETestBase.kt) | Setup shared by every test (location on, location permission granted, app opened on the Dashboard) and the UI helpers (waiting for elements, opening and expanding a gem's info sheet, reading the star's colour). |
-| [`BackendClient.kt`](../frontend/app/src/androidTest/e2e/BackendClient.kt) | Calls the backend as the signed-in user. Only used to check that the newest gem fits the test (no comments for `showsNoCommentsMessage`, rated only by the test account for `ratingStaysAfterReopening`), to set up and clean up the favorites tests, and to wait until the server has saved that test's rating, never to check a result. |
+| [`BackendClient.kt`](../frontend/app/src/androidTest/e2e/BackendClient.kt) | Calls the backend as the signed-in user. Only used to check that the newest gem fits the test (no comments for `showsNoCommentsMessage`, rated only by the test account for `ratingStaysAfterReopening`), to know whether a gem has a photo (`GemPhotoE2ETest`), to set up and clean up the favorites tests, and to wait until the server has saved that test's rating, never to check a result. |
 
 **Commit hash on main where the tests run:** `<to be filled in after the merge into main>`
 
@@ -222,8 +224,9 @@ Rerun them one test at a time like this, not as a whole class from Android Studi
 
 - *Add a Gem*: the device needs a location fix with at least one place within 200 m that is not a gem yet. Gems can't be deleted, so each run leaves one new gem behind.
 - *The newest gem*: `showsNoCommentsMessage`, `addGemAsFavorite`, `removeGemFromFavorites` and `ratingStaysAfterReopening` use the newest gem, the first card under "Latest Gems:" on the Dashboard, which `addNewGem` has just added: it has no comments, no ratings and isn't a favorite. They find it on the backend by its title among the newest gems (`GET /gem/newest`, asked without a location, so the tests need no location fix). So the suite must run in the script's order, and when rerunning one of these tests on its own, `AddGemE2ETest#addNewGem` must run first (see "Rerunning a test that uses the newest gem" above). If the newest gem doesn't fit, the test fails with "Setup: the newest Dashboard gem isn't fresh. Run AddGemE2ETest.addNewGem first (the run script does this)." No one else may add a gem near the phone during the run, since that gem would become the first card.
-- *Run order*: the script runs the test files in alphabetical order, and the tests in each file from top to bottom: `addNewGem`; `showsNoCommentsMessage`, `addCommentToExistingGem`, `sendDisabledWhenFieldEmpty`, `commentStopsAt256Characters`; `addGemAsFavorite`, `removeGemFromFavorites`; `ratingShowsSubmitAndCancel`, `submittedRatingIsShown`, `ratingStaysAfterReopening`, `cancelRestoresPreviousRating`; `signOut`, `cancelSignOut`. `showsNoCommentsMessage` comes first in its file because `addCommentToExistingGem` comments on the same gem. The favorites tests leave no favorite behind, and the rating `submittedRatingIsShown` leaves is the test account's, which `ratingStaysAfterReopening` accepts.
+- *Run order*: the script runs the test files in alphabetical order, and the tests in each file from top to bottom: `addNewGem`; `showsNoCommentsMessage`, `addCommentToExistingGem`, `sendDisabledWhenFieldEmpty`, `commentStopsAt256Characters`; `addGemAsFavorite`, `removeGemFromFavorites`; `dashboardCardShowsPhoto`, `infoSheetShowsPhoto`; `ratingShowsSubmitAndCancel`, `submittedRatingIsShown`, `ratingStaysAfterReopening`, `cancelRestoresPreviousRating`; `signOut`, `cancelSignOut`. `showsNoCommentsMessage` comes first in its file because `addCommentToExistingGem` comments on the same gem. The favorites tests leave no favorite behind, and the rating `submittedRatingIsShown` leaves is the test account's, which `ratingStaysAfterReopening` accepts.
 - *Make comments*: the Dashboard must list at least one gem. The tests don't delete comments (the app has no delete button yet), so each run leaves one comment starting with "UI test comment" (from `addCommentToExistingGem`, on the first gem on the Dashboard; the other comment tests post nothing). `showsNoCommentsMessage` uses the newest gem (see above), and never creates a gem.
+- *View a Gem (photos)*: the Dashboard must list at least one gem. Whether its place has a photo depends on Google Places, so before each test the backend is asked (`GET /gem/:pk/photo`) which of the photo and "No photo" the app should show; the server needs `GOOGLE_API_KEY` for any photo to show. The tests change nothing.
 - *Sign out*: each test saves the test account's login token first and stores it again afterwards, so the account is still signed in for the tests after it.
 - *Favorites*: the tests use the newest gem (see above). It is removed from the user's favorites through the backend before and after each test, so its star starts grey and no favorite is left behind.
 - *Contribute to GemScore*: the Dashboard must list at least one gem. `submittedRatingIsShown` submits a rating for the first gem on the Dashboard, the newest gem. `ratingStaysAfterReopening` uses the newest gem (see above), and also accepts one rating on it by the test account, such as the one `submittedRatingIsShown` just submitted. It never creates a gem. A new rating replaces the user's old one, so the runs leave at most one rating by the test account on each gem they rate. `ratingShowsSubmitAndCancel` and `cancelRestoresPreviousRating` submit nothing.
@@ -271,6 +274,38 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | 5d. The User's login has expired. | Expiring the login would sign out the account the tests run as, so the remaining tests couldn't run. |
     | 5e. The gem can't be added (no connection, a server error, or Google Places is unavailable). | Needs a forced network or server failure. |
 
+
+- **Use Case: View a Gem (Use Case 2)**
+
+  - **Test:** `GemPhotoE2ETest.dashboardCardShowsPhoto`
+  - **Expected Behaviors:** Covers the photo of step 6 and failure 6a as the Dashboard's gem cards show it.
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | 3. The User sees a gem card on the Dashboard. | Open the app on the Dashboard.<br>Check that "Latest Gems:" is displayed.<br>Read the title of the first gem card (`GEM_CARD`) and find the gem on the backend among the newest gems.<br>Ask the backend whether the gem has a photo (`GET /gem/:pk/photo`). |
+    | 6. The app shows the gem's photo. | If it has one: check that the card shows a photo described by the gem's title, and not "No photo". |
+    | 6a. The gem has no photo, or it can't be loaded.<br>6a1. The app shows a grey "No photo" box instead. | If it has none: check that the card shows "No photo". |
+
+  - **Test Logs:**
+  - *Placeholder: log of the next run on the test phone.*
+
+  - **Test:** `GemPhotoE2ETest.infoSheetShowsPhoto`
+  - **Expected Behaviors:** The same for the gem's info sheet, which loads a larger photo through `GET /gem/:pk/photo` each time it opens.
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | 3. The User taps a gem card on the Dashboard. | As above, pick the first Dashboard gem and ask the backend whether it has a photo.<br>Tap the gem's card.<br>Check that the gem's info sheet opens, showing its title and the favorite star. |
+    | 6. The app shows the gem's photo. | If it has one: check that the sheet shows the photo (`GEM_PHOTO`) described by the gem's title, and not "No photo" (`NO_PHOTO`). |
+    | 6a. The gem has no photo, or it can't be loaded.<br>6a1. The app shows a grey "No photo" box instead; the rest of the details still show. | If it has none: check that the sheet shows "No photo" (`NO_PHOTO`) and no photo. |
+
+  - **Test Logs:**
+  - *Placeholder: log of the next run on the test phone.*
+
+  - **Scenarios left out:**
+
+    | **Scenario** | **Reason** |
+    | ------------ | ---------- |
+    | 6a. The photo can't be loaded (rather than the place having none). | Needs a forced network or Google failure; the app shows the same "No photo" box either way. |
 
 - **Use Case: Contribute to GemScore (Use Case 3)**
 
@@ -471,4 +506,4 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 | ------- | ------------ | ---------- |
 | Cancel shows the unrounded average instead of rounding to the nearest half star. The star bar shows the gem's average rating rounded to the nearest half star, but Cancel resets it to the unrounded average, e.g. "Rating: 3.5" before and "Rating: 3.25" after Cancel (Use Case 3, success scenario 2, step 4). | `RateGemE2ETest.cancelRestoresPreviousRating`, which fails on a gem whose average isn't a whole or half star, and passes otherwise. | Open. |
 | "Send Comment" was enabled, and could be tapped, while the comment field was empty (Use Case 5, 3a1). | `CommentOnGemE2ETest.sendDisabledWhenFieldEmpty`. | Fixed: the button is now disabled while the field is empty or only spaces, and the test is expected to pass. |
-| After a fresh app start, tapping a Dashboard gem card before opening the map doesn't open the gem info sheet; fix in progress. The map pans to the gem, but the sheet stays closed. | Every test that opens a gem from the Dashboard fails at `openGemFromDashboard` until it's fixed: all of `CommentOnGemE2ETest`, `RateGemE2ETest` and `FavoriteGemE2ETest`. Each test starts the app fresh, so it always hits this. Confirmed by hand. | Open; fix in progress. |
+| After a fresh app start, tapping a Dashboard gem card before opening the map doesn't open the gem info sheet; fix in progress. The map pans to the gem, but the sheet stays closed. | Every test that opens a gem from the Dashboard fails at `openGemFromDashboard` until it's fixed: all of `CommentOnGemE2ETest`, `RateGemE2ETest` and `FavoriteGemE2ETest`, and `GemPhotoE2ETest.infoSheetShowsPhoto`. Each test starts the app fresh, so it always hits this. Confirmed by hand. | Open; fix in progress. |
