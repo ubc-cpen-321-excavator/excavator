@@ -102,13 +102,12 @@ The no-mock tests that call the real Google Places API (marked "with Google Plac
 | `src/utils/http.ts` | 31 | Passes a rejected `async` handler to Express. No handler rejects: each catches its own errors. |
 | `src/utils/log.ts` | 31 | `logInfo`, only used by `index.ts` at start-up. |
 | `src/controllers/feedController.ts` | 68, 71, 85, 121–122, 133–134, 138–139 | Lines 68 and 71 decode WebSocket messages delivered as an array of Buffers or an ArrayBuffer; `ws` delivers a single Buffer with our settings. Lines 85–139 reject binary messages, unknown message types, invalid radii and too-frequent subscriptions; the interface tests cover invalid JSON and locations, and these four cases are covered by the unit tests of `handleFeedMessage` in `tests/unit/feedMessage.test.ts`. |
-| `src/services/gemService.ts` | 116, 141, 155, 176, 284 | The service's own input checks, which the controllers already make: the routes answer 400 before calling the service, so these can't be reached through the API. They are kept so the service is safe when called from other code. Covered by `tests/unit/gemService.test.ts`, except 116 and 155, which are not covered by any test: their only callers (`addGem` for 116; comments, ratings and favorites for 155) always check the name first. |
-| `src/services/gemService.ts` | 197–205 | `scoreGem`, which no route calls: gems are scored when added and when rated. Covered by the unit tests. |
-| `src/services/gemService.ts` | 219, 240, 251 | A gem deleted while it is being rated, which the API can't produce on demand. 219 and 240 are covered by the unit tests; 251 (the gem deleted between saving its new totals and reading it back) is not covered by any test. |
+| `src/services/gemService.ts` | 143, 168, 182, 203, 312 | The service's own input checks, which the controllers already make: the routes answer 400 before calling the service, so these can't be reached through the API. They are kept so the service is safe when called from other code. Covered by `tests/unit/gemService.test.ts`, except 116 and 155, which are not covered by any test: their only callers (`addGem` for 116; comments, ratings and favorites for 155) always check the name first. |
+| `src/services/gemService.ts` | 228, 249, 260 | A gem deleted while it is being rated, which the API can't produce on demand. 228 and 249 are covered by the unit tests; 260 (the gem deleted between saving its new totals and reading it back) is not covered by any test. |
 | `src/services/gem.ts` | 72 | `parsePlaceTypes` rejecting a `type` that is not a string. Express only gives the route strings or lists of strings, so this can't come from a request. Covered by the unit tests. |
 | `src/services/gemRepo.ts` | 57, 107–110 | A stored gem without coordinates (57; the schema requires them, so not covered by any test), and two users adding the same gem at the same instant (107–110; covered by the unit tests). |
 | `src/services/googlePlaces.ts` | 75, 109, 138 | Google returning a place without a name or location, which the API can't produce on demand. Covered by the unit tests with mocked Google responses. |
-| `src/services/authService.ts` | 81, 97–98, 147, 185, 246–247, 261–271, 285, 290 | Guards the API can't reach: `currentUser` before `reqJwt` (81, a programming error), `JWT_SECRET` missing (147; the tests set it), a Google token without an account ID (185), a valid token without a user ID (246–247; the server never issues one), a database failure during the login check (261–262), `getUser`, which no route calls (266–271), and an invalid profile update or a user deleted mid-request in the service (97–98, 285, 290; the route checks first). All are covered by `tests/unit/authService.test.ts`. |
+| `src/services/authService.ts` | 81, 97–98, 147, 185, 246–247, 261–262, 277, 282 | Guards the API can't reach: `currentUser` before `reqJwt` (81, a programming error), `JWT_SECRET` missing (147; the tests set it), a Google token without an account ID (185), a valid token without a user ID (246–247; the server never issues one), a database failure during the login check (261–262), and an invalid profile update or a user deleted mid-request in the service (97–98, 277, 282; the route checks first). All are covered by `tests/unit/authService.test.ts`. |
 | `src/services/commentService.ts`, `ratingService.ts` | 30–31, 149; 17–18, 60 | The services' own body and star checks and their error classes; the routes reject invalid input with 400 first. Covered by the unit tests. |
 | `src/services/favoriteService.ts` | 125–128 | Two requests adding the same favorite at the same instant (duplicate-key error). Covered by the unit tests. |
 | `src/services/feedService.ts` | 108 | Drops a client whose socket throws while sending, which a real socket in the tests doesn't do. Covered by the unit tests. |
@@ -379,27 +378,27 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 
 
   - **Test:** `CommentOnGemE2ETest.commentStopsAt256Characters`
-  - **Expected Behaviors:** This test checks the app's own limit on the comment field (256 characters), which the use case doesn't state; it maps to step 3.
+  - **Expected Behaviors:** Checks failure scenario 3b: the comment field stops at 256 characters, the same limit the backend enforces.
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
     | 1. The User opens a gem (Use Case 2) and opens its comments. | Open the app on the Dashboard.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and fully expand it. |
-    | 3. The User types a comment and taps "Send". | Type "E2E test comment " followed by "a" up to 256 characters in the comment field (`COMMENT_INPUT`).<br>Check that the field holds all 256 characters.<br>Type one more character, "b".<br>Check that the field still holds the same 256 characters.<br>Don't tap "Send Comment", so nothing is posted. |
+    | 3b. The User types more than 256 characters.<br>3b1. The comment field stops at 256 characters. | Type "E2E test comment " followed by "a" up to 256 characters in the comment field (`COMMENT_INPUT`).<br>Check that the field holds all 256 characters.<br>Type one more character, "b".<br>Check that the field still holds the same 256 characters.<br>Don't tap "Send Comment", so nothing is posted. |
 
   - **Test Logs:**
   - *Placeholder: log of the next run on the test phone.*
+
+  - **Notes:**
+    - The backend also rejects comments over 256 characters with 400: [`backend/tests/mock/comment.test.ts`](../backend/tests/mock/comment.test.ts) ("too long", a 257-character comment).
 
   - **Scenarios left out:**
 
     | **Scenario** | **Reason** |
     | ------------ | ---------- |
     | 2a. The comments can't be loaded. | Needs a forced network or server failure. |
-    | 3b. The comment is longer than 1000 characters. | Covered by the backend tests.¹ |
     | 4a. The gem no longer exists. | Gems can't be deleted, from the app or through the backend's interface. |
     | 4b. The User's login has expired. | Expiring the login would sign out the account the tests run as, so the remaining tests couldn't run. |
     | 4c. The comment can't be saved. | Needs a forced network or server failure. |
-
-    ¹ The backend enforces the 1000-character limit: [`backend/tests/mock/comment.test.ts`](../backend/tests/mock/comment.test.ts) ("too long", a 1001-character comment) checks it is rejected with 400.
 
 
 - **Use Case: Mark a Gem as favorite**

@@ -29,7 +29,7 @@ sequenceDiagram
   alt C is empty or only spaces
     F-->>U: the "Post" button stays disabled
   else C is longer than 256 characters
-    F-->>U: "Comments can be at most 256 characters", text kept
+    F-->>U: the comment field stops at 256 characters
   else C is valid
     U->>F: tap "Post"
     F->>+G: POST /gem/{pk}/comments { body: C } + login token

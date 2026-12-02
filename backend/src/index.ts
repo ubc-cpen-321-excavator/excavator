@@ -6,21 +6,6 @@ import { attachCommentFeed, attachFeed, closeFeed } from './controllers/feedCont
 
 const app = createApp();
 
-
-// Readd the code below later once we implement HTTPS (with `import https from 'https'` and `import fs from 'node:fs'`)
-
-// const server = https
-//     .createServer(
-//         {
-//             key: fs.readFileSync("secrets/m1_ec2_key.pem"),
-//             cert: fs.readFileSync("secrets/m1_ec2_cert.pem")
-//         }
-//         ,app
-//     )
-//     .listen(env.port, () => {
-//       console.log(`Server listening on ${env.port}\nLink: https://localhost:${env.port}`);
-//     })
-
 const server = app.listen(env.port, () => {
   logInfo(`Server listening on port ${env.port}: http://localhost:${env.port}`);
 });

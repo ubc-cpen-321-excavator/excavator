@@ -258,7 +258,7 @@ describe('Mocked: POST /gem/:pk/comments', () => {
     ['empty body', {}],
     ['non-string body', { body: 37 }],
     ['blank body', { body: '   ' }],
-    ['too long', { body: 'a'.repeat(1001) }],
+    ['too long', { body: 'a'.repeat(257) }],
     ['control character', { body: 'bell\u0007' }],
   ])('Invalid body: %s', async (_label, payload) => {
     const req = request(createApp()).post('/gem/abc/comments').set('Authorization', bearer());

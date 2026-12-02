@@ -25,6 +25,7 @@
 | 2026-11-18 | 4.1, 4.2 | Ratings: two users rating a gem at once could leave the older totals and Gem Score stored (found in peer review). Each rating now takes a sequence number, and only the latest rating's totals are saved. |
 | 2026-11-29 | 3.5 | Add a Gem 4b, 5b and 5c and Make comments 2b now give the messages the app actually shows. |
 | 2026-12-01 | 3.2, 3.5, 4.1, 4.2 | Comments are listed newest first and carry their date and whether the signed-in user wrote them; users can delete their own comments, and deletions reach every nearby user through the live comment feed; the dashboard can load the newest comments near the user. |
+| 2026-12-02 | 3.5, 4.1 | Comments are now limited to 256 characters (was 1000), matching the app's comment field. Make comments 3b now describes what the app does: the field stops at 256 characters. |
 
 ---
 
@@ -224,8 +225,8 @@ Excavator is an app designed to let you find niche, high quality locations in yo
     - 2b1. The app shows "No comments yet!".
 - 3a. The comment is empty or only spaces.
   - 3a1. The "Post" button stays disabled.
-- 3b. The comment is longer than 256 characters.
-  - 3b1. The app shows "Comments can be at most 256 characters" and keeps the text so the User can shorten it.
+- 3b. The User types more than 256 characters.
+  - 3b1. The comment field stops at 256 characters; the extra characters are not added.
 - 4a. The gem no longer exists.
   - 4a1. The app shows "This gem is no longer available". The comment is not posted.
 - 4b. The User's login has expired.

@@ -5,7 +5,6 @@ import { feedService } from '../../src/controllers/feedController';
 import { GemModel } from '../../src/models/gemModel';
 import { RatingModel } from '../../src/models/ratingModel';
 import { UserModel } from '../../src/models/userModel';
-import { computeGemScore } from '../../src/utils/gemScore';
 import { TEST_USER_DOC, TEST_USER_ID, bearer } from '../helpers/auth';
 
 jest.mock('../../src/models/ratingModel', () => ({
@@ -63,7 +62,10 @@ describe('Mocked: PUT /gem/:pk/rating', () => {
   test('Rate a Gem', async () => {
     mockRatingFlow(2, 4.5);
     const publish = jest.spyOn(feedService, 'publishGemUpdated');
-    const expected = computeGemScore({ rating: 4.0, reviewCount: 20, appRating: 4.5, appRatingCount: 2 });
+    // Google 4.0 from 20 reviews, Excavator 4.5 from 2 ratings, computed by hand:
+    // R_adj = (20·4 + 2·4.5 + 15·3) / (20 + 2 + 15) = 134/37 = 3.6216, Q = 0.6554, N = 1 / (1 + 20/200) = 0.9091,
+    // score = 100 · 0.6554^0.6 · 0.9091^0.4 = 74.71 → 74.7
+    const expected = { score: 74.7 };
 
     const response = await request(createApp()).put('/gem/abc/rating').set('Authorization', bearer()).send({ stars: 5 });
 
