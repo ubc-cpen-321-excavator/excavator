@@ -17,9 +17,10 @@ import org.junit.runner.RunWith
  * Dashboard, then fully expanding the sheet. A favorite shows a yellow star on the sheet and a card on
  * the Favorites screen; a gem that is not a favorite shows a grey star and no card there.
  *
- * The tests use the newest gem, which is the first card on the Dashboard. So that the star starts
- * grey, the gem is removed from the user's favorites through the backend before each test, and again
- * afterwards so no test leaves a favorite behind.
+ * The tests use the newest gem, which is the first card on the Dashboard: the gem AddGemE2ETest.addNewGem
+ * has just added (the run script runs it first). So that the star starts grey, the gem is removed from
+ * the user's favorites through the backend before each test, and again afterwards so no test leaves a
+ * favorite behind.
  */
 @RunWith(AndroidJUnit4::class)
 class FavoriteGemE2ETest : E2ETestBase() {
@@ -30,8 +31,10 @@ class FavoriteGemE2ETest : E2ETestBase() {
     @Before
     fun setUpGem() {
         api = BackendClient(signedInToken())
-        gem = checkNotNull(api.newestGems().firstOrNull()) { "The Dashboard has no gems to open" }
+        gem = newestDashboardGem(api)
         api.removeFavorite(gem.name)
+        // The Dashboard loads the favorites when it opens, so each test opens it again after the removal.
+        closeApp()
     }
 
     @After

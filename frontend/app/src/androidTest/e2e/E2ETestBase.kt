@@ -94,7 +94,7 @@ abstract class E2ETestBase {
         scenario = null
     }
 
-    // The names of the app's activities that are not destroyed yet.
+    /** The names of the app's activities that are not destroyed yet. */
     private fun activitiesStillAlive(): List<String> {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.waitForIdleSync()
@@ -103,7 +103,7 @@ abstract class E2ETestBase {
         return names
     }
 
-    // The app's activities in any stage before destroyed. Must be called on the main thread.
+    /** The app's activities in any stage before destroyed. Must be called on the main thread. */
     private fun liveActivities(): List<Activity> {
         val monitor = ActivityLifecycleMonitorRegistry.getInstance()
         return LIVE_STAGES.flatMap { monitor.getActivitiesInStage(it) }
@@ -121,6 +121,26 @@ abstract class E2ETestBase {
     protected fun launchDashboard() {
         scenario = ActivityScenario.launch(DashboardActivity::class.java)
         displayed(hasText("Dashboard"))
+    }
+
+    /**
+     * Opens the app on the Dashboard and returns its first gem card, the newest gem, as the server
+     * lists it. This is the gem AddGemE2ETest.addNewGem has just added (the run script runs it first),
+     * so no one has commented on it, rated it or made it a favorite. The server is asked for the newest
+     * gems anywhere, which needs no location, and the card is found among them by its title.
+     */
+    protected fun newestDashboardGem(api: BackendClient): ApiGem {
+        launchDashboard()
+        displayed(hasText("Latest Gems:"))
+        val title = textOf(hasTestTag(TestTags.GEM_CARD))
+        val gem = api.newestGems().firstOrNull { it.title == title }
+        requireFreshGem(gem != null) { "'$title', the first Dashboard card, isn't among the server's newest gems." }
+        return checkNotNull(gem)
+    }
+
+    /** Fails with a setup message if the newest Dashboard gem doesn't fit the test, saying why. */
+    protected fun requireFreshGem(fresh: Boolean, reason: () -> String) {
+        check(fresh) { "$NOT_FRESH_GEM ${reason()}" }
     }
 
     /** Taps a destination in the navigation bar ("Dashboard", "Discovery" or "Favorites"). */
@@ -142,8 +162,8 @@ abstract class E2ETestBase {
     }
 
     /** Waits until no node matching [matcher] is on screen. */
-    protected fun waitUntilGone(matcher: SemanticsMatcher) {
-        compose.waitUntil("${matcher.description} is gone", UI_TIMEOUT_MS) { firstDisplayed(matcher) == null }
+    protected fun waitUntilGone(matcher: SemanticsMatcher, timeoutMs: Long = UI_TIMEOUT_MS) {
+        compose.waitUntil("${matcher.description} is gone", timeoutMs) { firstDisplayed(matcher) == null }
     }
 
     /**
@@ -210,10 +230,10 @@ abstract class E2ETestBase {
         waitUntilGone(star())
     }
 
-    // The handle of a partially expanded sheet, which offers to expand it.
+    /** The handle of a partially expanded sheet, which offers to expand it. */
     private fun handleOfHalfOpenSheet(): SemanticsMatcher = SemanticsMatcher.keyIsDefined(SemanticsActions.Expand)
 
-    // The handle of a fully expanded sheet, which offers to collapse it to partially expanded.
+    /** The handle of a fully expanded sheet, which offers to collapse it to partially expanded. */
     private fun handleOfFullyOpenSheet(): SemanticsMatcher = SemanticsMatcher.keyIsDefined(SemanticsActions.Collapse)
 
     /** The favorite star on the gem info sheet. */
@@ -284,7 +304,10 @@ abstract class E2ETestBase {
         private const val POLL_MS = 500L
         private const val SWIPE_MS = 300L
 
-        // The star's two tints in FavoriteButton.
+        private const val NOT_FRESH_GEM = "Setup: the newest Dashboard gem isn't fresh. " +
+            "Run AddGemE2ETest.addNewGem first (the run script does this)."
+
+        /** The star's two tints in FavoriteButton. */
         private val STAR_YELLOW = Color(red = 200, green = 200, blue = 0)
         private val STAR_GREY = Color.Gray
         private const val COLOR_TOLERANCE = 0.06f
