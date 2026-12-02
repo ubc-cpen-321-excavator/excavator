@@ -31,6 +31,28 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CommentOnGemE2ETest : E2ETestBase() {
 
+    /**
+     * UC5 2b: a gem without comments shows "No comments yet!". It uses the newest gem, the first card
+     * on the Dashboard, which AddGemE2ETest.addNewGem has just added, and never creates a gem. It comes
+     * first in this file because the run script runs the tests in file order, and addCommentToExistingGem
+     * comments on that same gem.
+     */
+    @Test
+    fun showsNoCommentsMessage() {
+        val api = BackendClient(signedInToken())
+        val gem = newestDashboardGem(api)
+        requireFreshGem(api.commentCount(gem.name) == 0) { "'${gem.title}' already has comments." }
+        openGemFromDashboard(gem.title)
+        expandGemInfoSheet()
+        runCatching { displayed(hasText(NO_COMMENTS_MESSAGE)) }.onFailure {
+            throw AssertionError(
+                "UC5 2b: expected \"$NO_COMMENTS_MESSAGE\" for '${gem.title}', which has no comments, " +
+                    "but the comment list shows: ${commentListOnScreen()}",
+                it,
+            )
+        }
+    }
+
     /** UC5 main success scenario, steps 1-4: the posted comment appears in the gem's comment list. */
     @Test
     fun addCommentToExistingGem() {
@@ -68,30 +90,6 @@ class CommentOnGemE2ETest : E2ETestBase() {
         runCatching { send.assertIsNotEnabled() }.onFailure {
             throw AssertionError(
                 "UC5 3a: Send Comment should be disabled when the comment field is empty, but it is enabled.",
-                it,
-            )
-        }
-    }
-
-    /**
-     * UC5 2b: a gem without comments shows "No comments yet!". It needs one of the Dashboard's newest
-     * gems to have no comments, and never creates a gem.
-     */
-    @Test
-    fun showsNoCommentsMessage() {
-        val api = BackendClient(signedInToken())
-        val gems = api.newestGems(deviceLocation())
-        val gem = checkNotNull(gems.firstOrNull { api.commentCount(it.name) == 0 }) {
-            "Setup: none of the ${gems.size} newest gems on the Dashboard has zero comments, " +
-                "and this test needs one. It never creates a gem."
-        }
-        launchDashboard()
-        openGemFromDashboard(gem.title)
-        expandGemInfoSheet()
-        runCatching { displayed(hasText(NO_COMMENTS_MESSAGE)) }.onFailure {
-            throw AssertionError(
-                "UC5 2b: expected \"$NO_COMMENTS_MESSAGE\" for '${gem.title}', which has no comments, " +
-                    "but the comment list shows: ${commentListOnScreen()}",
                 it,
             )
         }

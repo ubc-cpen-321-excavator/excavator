@@ -14,10 +14,11 @@ import org.junit.runner.RunWith
 /**
  * Scenario 3 (UC3): contributing to a gem's Gem Score by rating it.
  *
- * Each test opens a gem card on the Dashboard (the first one, except in [ratingStaysAfterReopening]),
- * fully expands its info sheet and taps the star bar at 3 or 4 stars (never 0.5, which the server
- * rejects). The star bar describes itself as "Rating: X out of 5 stars"; letting go shows "Submit" and
- * "Cancel". The stars show the gem's average rating from all users, rounded to the nearest half star.
+ * Each test opens the first gem card on the Dashboard (the newest gem, which [ratingStaysAfterReopening]
+ * needs to be the one AddGemE2ETest.addNewGem has just added), fully expands its info sheet and taps the
+ * star bar at 3 or 4 stars (never 0.5, which the server rejects). The star bar describes itself as
+ * "Rating: X out of 5 stars"; letting go shows "Submit" and "Cancel". The stars show the gem's
+ * average rating from all users, rounded to the nearest half star.
  *
  * Submitting replaces the signed-in user's earlier rating of the gem, so the tests that submit leave
  * one rating by that user behind. Cancelling sends nothing.
@@ -51,14 +52,13 @@ class RateGemE2ETest : E2ETestBase() {
 
     /**
      * UC3 main success scenario, step 4: the submitted rating is still shown after the gem is closed and
-     * reopened. The stars show the gem's average rating, so the test uses a Dashboard gem that no one but
-     * the signed-in user has rated: its average is then that user's rating.
+     * reopened. The stars show the gem's average rating, so the test uses the newest Dashboard gem, which no
+     * one but the signed-in user has rated: its average is then that user's rating.
      */
     @Test
     fun ratingStaysAfterReopening() {
         val api = BackendClient(signedInToken())
         val gem = gemRatedOnlyByUser(api)
-        launchDashboard()
         openGemFromDashboard(gem.title)
         expandGemInfoSheet()
         val newRating = differentRating(currentRating())
@@ -89,14 +89,16 @@ class RateGemE2ETest : E2ETestBase() {
         assertStarBarSays(before, "UC3 success scenario 2, step 4: after Cancel")
     }
 
-    /** A gem on the Dashboard with no ratings, or only the signed-in user's, so its average is that rating. */
+    /**
+     * Opens the Dashboard and returns its newest gem, the first card, after checking that it has no
+     * ratings or only the signed-in user's, so its average is that rating. Earlier tests in this file
+     * may have rated it as that user, which still fits. It never creates a gem.
+     */
     private fun gemRatedOnlyByUser(api: BackendClient): ApiGem {
-        val gems = api.newestGems(deviceLocation())
-        val gem = gems.firstOrNull { it.ratingCount == 0 || (it.ratingCount == 1 && api.ownRating(it.name) != null) }
-        return checkNotNull(gem) {
-            "Setup: none of the ${gems.size} newest gems on the Dashboard is unrated or rated only by the " +
-                "signed-in user, and this test needs one. It never creates a gem."
-        }
+        val gem = newestDashboardGem(api)
+        val ratedOnlyByUser = gem.ratingCount == 0 || (gem.ratingCount == 1 && api.ownRating(gem.name) != null)
+        requireFreshGem(ratedOnlyByUser) { "'${gem.title}' is rated by ${gem.ratingCount} user(s), not only by you." }
+        return gem
     }
 
     /** Opens the first gem on the Dashboard and fully expands its sheet, so the buttons fit below the stars. */

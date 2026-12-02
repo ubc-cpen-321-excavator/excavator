@@ -2,7 +2,6 @@ package e2e
 
 import com.example.cpen321application.BuildConfig
 import com.example.cpen321application.domain.usecases.gem.GetNewestGemsUseCase
-import com.example.cpen321application.utils.location.Coordinates
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -24,13 +23,13 @@ class BackendClient(private val token: String) {
     private val base = URL(BuildConfig.API_BASE_URL)
 
     /**
-     * The gems the Dashboard lists under "Latest Gems:", newest first. Same request as the app:
-     * GET /gem/newest near [near] (the server's default radius), with the app's default limit.
+     * The newest gems anywhere, newest first: GET /gem/newest without a location, with the app's
+     * default limit. The Dashboard lists the newest gems near the user, so its first card is among them.
      */
-    fun newestGems(near: Coordinates): List<ApiGem> {
+    fun newestGems(): List<ApiGem> {
         val limit = GetNewestGemsUseCase.Params(coordinates = null).limit
-        val query = "lat=${near.latitude}&lng=${near.longitude}" + limit?.let { "&limit=$it" }.orEmpty()
-        val gems = JSONArray(request("GET", "/gem/newest?$query", setOf(HttpURLConnection.HTTP_OK)))
+        val query = limit?.let { "?limit=$it" }.orEmpty()
+        val gems = JSONArray(request("GET", "/gem/newest$query", setOf(HttpURLConnection.HTTP_OK)))
         return (0 until gems.length()).map { toApiGem(gems.getJSONObject(it)) }
     }
 
