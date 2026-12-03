@@ -35,6 +35,7 @@
 | 2026-12-03 | 4.1, 4.2 | Dashboard and Favorites UI changes: the Favorites screen no longer shows "Your favorites:", so the tests find each screen by its title ("Dashboard", "Favorites") and print the Compose semantics tree if it doesn't appear; updated the affected test steps and the launch failure message. Removed `signOutIconOnEveryScreen` (team decision); the run has 23 tests. |
 | 2026-12-03 | 4.1, 4.2 | Documented `postedCommentShowsAuthorOnTop`, `sendDisabledForSpacesOnly` and `cancelSendsNothing`, which were in the run but not described. `addCommentToExistingGem` follows Use Case 5 (newest first, the comment added at the top, "Send Comment"). Corrected the rating notes (Cancel sending nothing is now checked; the star bar allows half stars from 1 to 5 and can't go below 1), the spelling of "No gem candidates found! Check back later", and the reason Add a Gem 5b is left out (the app sends the User's own location). The Favorites steps follow the updated Use Case 6 ("Favorites" screen). |
 | 2026-12-03 | 4.1, 4.2, 4.3 | Final front-end run on a physical Android phone against the deployed backend: all 23 tests passed. Added the run's summary and results table (4.1), replaced each test's log placeholder, screenshot or note with its result and its block from the run's log (4.2), and marked the two open known bugs as fixed: Cancel restoring the unrounded average, and the Dashboard gem card not opening the info sheet after a fresh start (4.2, 4.3). |
+| 2026-12-03 | 2.1, 2.3, 2.4, 2.5, 3.2 | Re-ran every backend test on commit `9ff979f` (all pass; the 7 tests that call the real Google Places API are skipped without a key): new commit hash, coverage numbers and screenshots for the mocked (192 tests), unmocked (102) and combined (294) runs, and a screenshot for the combined run in 2.5. Corrected the two `tests/no-mock/auth.test.ts` links, which pointed one line below their `describe`, the uncovered lines of `userService.ts` (shifted by the refactor) and the branch-only gaps. New non-functional requirement logs. |
 
 ---
 
@@ -63,8 +64,8 @@ The no-mock tests that call the real Google Places API (marked "with Google Plac
 | **PUT /gem/:pk/rating** | [`tests/no-mock/rating.test.ts#L29`](../backend/tests/no-mock/rating.test.ts#L29) | [`tests/mock/rating.test.ts#L62`](../backend/tests/mock/rating.test.ts#L62) | ratings collection, gems collection, users collection (login check, raters' credibility), Live Feed |
 | **GET /gem/:pk/rating** | [`tests/no-mock/rating.test.ts#L163`](../backend/tests/no-mock/rating.test.ts#L163) | [`tests/mock/rating.test.ts#L196`](../backend/tests/mock/rating.test.ts#L196) | ratings collection, gems collection, users collection (login check) |
 | **GET /place/nearby** | [`tests/no-mock/place.test.ts#L11`](../backend/tests/no-mock/place.test.ts#L11), [`tests/no-mock/place.test.ts#L34`](../backend/tests/no-mock/place.test.ts#L34) | [`tests/mock/place.test.ts#L40`](../backend/tests/mock/place.test.ts#L40) | Google Places API, gems collection |
-| **POST /user/auth/google** | [`tests/no-mock/auth.test.ts#L16`](../backend/tests/no-mock/auth.test.ts#L16) | [`tests/mock/auth.test.ts#L35`](../backend/tests/mock/auth.test.ts#L35) | Google Sign-In, users collection |
-| **Login check (`reqJwt`, all routes requiring login)** | [`tests/no-mock/auth.test.ts#L48`](../backend/tests/no-mock/auth.test.ts#L48) | [`tests/mock/auth.test.ts#L119`](../backend/tests/mock/auth.test.ts#L119) | users collection |
+| **POST /user/auth/google** | [`tests/no-mock/auth.test.ts#L15`](../backend/tests/no-mock/auth.test.ts#L15) | [`tests/mock/auth.test.ts#L35`](../backend/tests/mock/auth.test.ts#L35) | Google Sign-In, users collection |
+| **Login check (`reqJwt`, all routes requiring login)** | [`tests/no-mock/auth.test.ts#L47`](../backend/tests/no-mock/auth.test.ts#L47) | [`tests/mock/auth.test.ts#L119`](../backend/tests/mock/auth.test.ts#L119) | users collection |
 | **GET /user/me** | [`tests/no-mock/profile.test.ts#L16`](../backend/tests/no-mock/profile.test.ts#L16) | [`tests/mock/auth.test.ts#L119`](../backend/tests/mock/auth.test.ts#L119) | users collection |
 | **PATCH /user/me** | [`tests/no-mock/profile.test.ts#L39`](../backend/tests/no-mock/profile.test.ts#L39) | [`tests/mock/auth.test.ts#L146`](../backend/tests/mock/auth.test.ts#L146) | users collection |
 | **GET /user/favorites** | [`tests/no-mock/favorite.test.ts#L85`](../backend/tests/no-mock/favorite.test.ts#L85) | [`tests/mock/favorite.test.ts#L69`](../backend/tests/mock/favorite.test.ts#L69) | favorites collection, gems collection, users collection (login check) |
@@ -75,7 +76,7 @@ The no-mock tests that call the real Google Places API (marked "with Google Plac
 
 #### 2.1.2. Commit Hash Where Tests Run
 
-`002dd6988dac2bbe078f414887bfcff78dccbf61`
+`9ff979f562a8209130f7f473428095a8adde08ef`
 
 #### 2.1.3. Explanation on How to Run the Tests
 
@@ -99,19 +100,21 @@ The no-mock tests that call the real Google Places API (marked "with Google Plac
 
 ### 2.3. Jest Coverage Report Screenshots With Mocks
 
-`tests/mock/` only: 89.2% of lines, 81.8% of branches (160 tests).
+`tests/mock/` only: 86.0% of lines, 73.6% of branches (192 tests, all passed).
 
 ![Coverage with mocks](images/coverage_mock.png)
 
 ### 2.4. Jest Coverage Report Screenshots Without Mocks
 
-`tests/no-mock/` only: 71.9% of lines, 57.2% of branches (73 tests; the 6 that call the real Google Places API are skipped without a key). Lower than with mocks because database and Google failures can only be produced with mocks.
+`tests/no-mock/` only: 81.3% of lines, 60.6% of branches (102 tests: 95 passed, and the 7 that call the real Google Places API are skipped without a key). Lower than with mocks because database and Google failures can only be produced with mocks.
 
 ![Coverage without mocks](images/coverage_no_mock.png)
 
 ### 2.5. Jest Coverage Report Screenshots With and Without Mocks Combined
 
-`tests/mock/` and `tests/no-mock/` together: 91.9% of lines, 84.5% of branches (233 tests). All five models are at 100%, and all seven controllers except the Live Feed are at 100% of lines. The backend's unit tests (`tests/unit/`, not part of these interface runs) cover most of the remaining lines: with them, the whole suite (478 tests) reaches 96.1% of lines and 93.8% of branches, and only the lines marked "not covered by any test" below remain.
+`tests/mock/` and `tests/no-mock/` together: 92.8% of lines, 81.3% of branches (294 tests: 287 passed, 7 skipped without a Google key). All five models are at 100%, and all seven controllers except the Live Feed are at 100% of lines. The backend's unit tests (`tests/unit/`, not part of these interface runs) cover most of the remaining lines: with them, the whole suite (`npx jest --coverage`, 566 tests: 559 passed, 7 skipped) reaches 95.6% of lines and 90.7% of branches, and only the lines marked "not covered by any test" below remain, besides `index.ts`, `db.ts`, `env.ts` 17 and `log.ts` 31.
+
+![Coverage with and without mocks combined](images/coverage_combined.png)
 
 **Why the remaining lines are not covered by the interface tests** (line numbers from the combined run above):
 
@@ -130,12 +133,12 @@ The no-mock tests that call the real Google Places API (marked "with Google Plac
 | `src/services/gemService.ts` | 199, 224, 236 | A gem deleted while it is being rated, which the API can't produce on demand. 199 and 224 are covered by the unit tests; 236 (the gem deleted between saving its new totals and reading it back) is not covered by any test. |
 | `src/services/gemService.ts` | 498 | Google giving a photo without a URL, which can't be produced on demand. Not covered by any test. |
 | `src/services/googlePlaces.ts` | 89, 123, 152 | Google returning a place without a name or location, which the API can't produce on demand. Covered by the unit tests with mocked Google responses. |
-| `src/services/userService.ts` | 35, 67, 106, 164–165, 179, 194, 199 | Guards the API can't reach: `currentUser` before `reqJwt` (35, a programming error), `JWT_SECRET` missing (67; the tests set it), a Google token without an account ID (106), a valid token without a user ID (164–165; the server never issues one), a database failure during the login check (179), and an invalid profile update or a user deleted mid-request in the service (194, 199; the route checks first). All are covered by `tests/unit/userService.test.ts`. |
+| `src/services/userService.ts` | 35, 67, 110, 165–166, 180, 195, 200 | Guards the API can't reach: `currentUser` before `reqJwt` (35, a programming error), `JWT_SECRET` missing (67; the tests set it), a Google token without an account ID (110), a valid token without a user ID (165–166; the server never issues one), a database failure during the login check (180), and an invalid profile update or a user deleted mid-request in the service (195, 200; the route checks first). All are covered by `tests/unit/userService.test.ts`. |
 | `src/services/commentService.ts`, `ratingService.ts` | 67; 55 | The services' own body and star checks; the routes reject invalid input with 400 first. Covered by the unit tests. |
 | `src/services/ratingService.ts` | 110–111 | The hourly credibility update (`updateCredibility`) skipping a gem deleted since its ratings were read, or stopping on a database error. It runs on a timer, not through a route; its database writes are tested without mocks in `tests/no-mock/rating.test.ts` ("Credibility weighs down an outlier"), and these cases by the unit tests. |
 | `src/services/feedService.ts` | 88–89 | Drops a client whose socket throws while sending, which a real socket in the tests doesn't do. Covered by the unit tests. |
 
-Branch-only gaps (lines that run, with one side of a condition never taken) are of the same kinds: a Gem Score input without an Excavator average (`gemScore.ts` 70) or a non-finite number (`geo.ts` 37), which the routes reject first; a rater with no stored credibility, or a gem whose other raters have no weight (`credibility.ts` 123, 132–136); a rating stored without a timestamp (`ratingRepository.ts` 67); and optional fields Google or MongoDB always return in the tests.
+Branch-only gaps (lines that run, with one side of a condition never taken) are of the same kinds: a Gem Score input without an Excavator average (`gemScore.ts` 70) or a non-finite number (`geo.ts` 37), which the routes reject first; a rater with no stored credibility, or a gem whose other raters have no weight (`credibility.ts` 123, 132–136; 144–145 and 177 are covered by the unit tests); a credibility lookup or save with no users, or a rating stored without a timestamp (`ratingRepository.ts` 48, 58, 67); a comment whose gem is gone by the time the live comment feed publishes it (`commentController.ts` 45); a user shown by their Google name because they have not chosen a display name (`user.ts` 30); and optional fields Google or MongoDB always return in the tests.
 
 ---
 
@@ -157,21 +160,21 @@ Run them with `./scripts/run-backend-nfr-tests.sh`, or `npm test -- tests/nfr/` 
   - **Verification:** The test starts the real server with its real WebSocket feed and a real in-memory MongoDB, then connects 250 WebSocket clients: 200 subscribed 5 km around UBC and 50 around Toronto. It adds a gem at UBC through `POST /gem` (signed in, as the app does) and records when each client receives it, measured from the moment the request is sent; it then rates the gem through `PUT /gem/:pk/rating` and measures the `gem.updated` messages the same way. The requirement is met when all 200 UBC clients receive each update, the slowest within 1000 ms, the update carries the new data (the rescored gem), and none of the Toronto clients receive anything. Only Google Places is mocked, since its response time is Google's rather than ours. The test logs the median and maximum latency of each run.
   - **Log Output**
     ```
-    $ npx jest tests/nfr   (2026-11-18, Linux, 2 vCPUs, Node 22)
+    $ npx jest tests/nfr --verbose   (2026-12-03, Windows 11, 8 threads, Node 22)
      PASS  tests/nfr/feedLatency.test.ts
-      [NFR1] gem.added: 200 clients, median 36 ms, max 38 ms (limit 1000 ms)
-      [NFR1] gem.updated: 200 clients, median 26 ms, max 28 ms (limit 1000 ms)
+      [NFR1] gem.added: 200 clients, median 55 ms, max 58 ms (limit 1000 ms)
+      [NFR1] gem.updated: 200 clients, median 69 ms, max 75 ms (limit 1000 ms)
     ```
-    Every one of the 200 nearby clients received both updates, the slowest within 38 ms, and none of the 50 far-away clients received anything, so the requirement is met with a wide margin.
+    Every one of the 200 nearby clients received both updates, the slowest within 75 ms, and none of the 50 far-away clients received anything, so the requirement is met with a wide margin.
 
 - **The map stays fast with many gems**
   - **Verification:** The test stores 10,000 gems spread over Metro Vancouver (generated from a fixed seed, so every run uses the same data) in a real in-memory MongoDB with the app's indexes, then times 50 requests to `GET /gem/within`, over map areas from neighbourhood size (about 1 km) to city size (about 20 km), and 50 requests to `GET /gem/nearby` with a 5 km radius at random points. The area queries ask for the maximum of 50 gems; the 5 km queries have no limit, as in the app. Each request goes through the full app (routing, validation, query, JSON). The requirement is met when the 95th-percentile response time of each query type is under 500 ms; nothing is mocked. The test logs the median, 95th-percentile and maximum response times.
   - **Log Output**
     ```
-    $ npx jest tests/nfr   (2026-12-02, macOS, 8 cores, Node 22)
+    $ npx jest tests/nfr --verbose   (2026-12-03, Windows 11, 8 threads, Node 22)
      PASS  tests/nfr/mapQueryTime.test.ts
-      [NFR2] GET /gem/within: 50 requests on 10000 Gems, median 3.8 ms, p95 7.2 ms, max 13.9 ms (limit p95 500 ms)
-      [NFR2] GET /gem/nearby: 50 requests on 10000 Gems, median 6.8 ms, p95 9.1 ms, max 11.0 ms (limit p95 500 ms)
+      [NFR2] GET /gem/within: 50 requests on 10000 Gems, median 10.6 ms, p95 21.6 ms, max 50.9 ms (limit p95 500 ms)
+      [NFR2] GET /gem/nearby: 50 requests on 10000 Gems, median 14.8 ms, p95 17.5 ms, max 20.0 ms (limit p95 500 ms)
     ```
     Both query types answer far under the 500 ms limit at the 95th percentile, so the requirement is met with a wide margin.
 
