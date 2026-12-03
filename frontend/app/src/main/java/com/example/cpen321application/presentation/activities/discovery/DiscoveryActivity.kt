@@ -13,8 +13,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.cpen321application.domain.models.Gem
-import com.example.cpen321application.presentation.activities.GemExtras
 import com.example.cpen321application.presentation.activities.AppNavBar
+import com.example.cpen321application.presentation.activities.GemExtras
 import com.example.cpen321application.presentation.activities.NavDestination
 import com.example.cpen321application.presentation.activities.discovery.composables.DiscoveryMap
 import com.example.cpen321application.ui.theme.CPEN321ApplicationTheme
