@@ -87,9 +87,9 @@ describe('Mocked: GET /gem/:pk/comments', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([
-      { id: 'c3', body: 'mine', author: TEST_USER_DOC.googleId, authorName: 'mermaid', dateAdded: T2.toISOString(), isCreator: true },
-      { id: 'c2', body: 'second', author: 'google-sub-9', authorName: 'kyoko', dateAdded: T1.toISOString(), isCreator: false },
-      { id: 'c1', body: 'first', dateAdded: T1.toISOString(), isCreator: false },
+      { id: 'c3', body: 'mine', author: TEST_USER_DOC.googleId, authorName: 'mermaid', dateAdded: T2.toISOString().slice(0, 10), isCreator: true },
+      { id: 'c2', body: 'second', author: 'google-sub-9', authorName: 'kyoko', dateAdded: T1.toISOString().slice(0, 10), isCreator: false },
+      { id: 'c1', body: 'first', dateAdded: T1.toISOString().slice(0, 10), isCreator: false },
     ]);
     expect(mockedGemModel.exists).toHaveBeenCalledWith({ name: 'places/abc' });
     expect(mockedCommentModel.find).toHaveBeenCalledWith({ gem: 'places/abc' });
@@ -202,7 +202,7 @@ describe('Mocked: POST /gem/:pk/comments', () => {
       body: 'Great view!',
       author: TEST_USER_DOC.googleId,
       authorName: 'mermaid',
-      dateAdded: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
+      dateAdded: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       isCreator: true,
     });
     expect(mockedCommentModel.create).toHaveBeenCalledWith({
@@ -211,8 +211,11 @@ describe('Mocked: POST /gem/:pk/comments', () => {
       body: 'Great view!',
       author: TEST_USER_DOC.googleId,
       authorName: 'mermaid',
-      createdAt: new Date((response.body as { dateAdded: string }).dateAdded),
+      createdAt: expect.any(Date),
     });
+    // The full time is stored; the response gives only its UTC date.
+    const [{ createdAt }] = mockedCommentModel.create.mock.calls[0] as unknown as [{ createdAt: Date }];
+    expect(createdAt.toISOString().slice(0, 10)).toBe((response.body as { dateAdded: string }).dateAdded);
   });
 
   // Mocked behavior: the Gem exists; CommentModel.create succeeds; looking the Gem up for the live feed fails
@@ -529,11 +532,11 @@ describe('Mocked: GET /comments/newest', () => {
     expect(response.body).toEqual([
       {
         gem: expect.objectContaining({ name: 'places/abc' }),
-        comment: { id: 'c2', body: 'new', author: TEST_USER_DOC.googleId, authorName: 'mermaid', dateAdded: T2.toISOString(), isCreator: true },
+        comment: { id: 'c2', body: 'new', author: TEST_USER_DOC.googleId, authorName: 'mermaid', dateAdded: T2.toISOString().slice(0, 10), isCreator: true },
       },
       {
         gem: expect.objectContaining({ name: 'places/abc' }),
-        comment: { id: 'c1', body: 'old', author: 'google-sub-9', authorName: 'kyoko', dateAdded: T1.toISOString(), isCreator: false },
+        comment: { id: 'c1', body: 'old', author: 'google-sub-9', authorName: 'kyoko', dateAdded: T1.toISOString().slice(0, 10), isCreator: false },
       },
     ]);
     expect(mockedCommentModel.find).toHaveBeenCalledWith({ gem: { $in: ['places/abc'] } });

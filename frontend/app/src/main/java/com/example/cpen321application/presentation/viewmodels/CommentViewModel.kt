@@ -17,6 +17,8 @@ import com.example.cpen321application.domain.usecases.comment.AddCommentUseCase
 import com.example.cpen321application.domain.usecases.comment.DeleteCommentUseCase
 import com.example.cpen321application.domain.usecases.comment.GetCommentsUseCase
 import com.example.cpen321application.domain.usecases.comment.GetNewestCommentsUseCase
+import com.example.cpen321application.presentation.viewmodels.CommentViewModel.Companion.LIVE_RADIUS_M
+import com.example.cpen321application.presentation.viewmodels.CommentViewModel.Companion.MAX_LATEST_COMMENTS
 import com.example.cpen321application.utils.location.Coordinates
 import com.example.cpen321application.utils.location.LocationUtil
 import com.google.android.gms.maps.model.LatLng
@@ -75,8 +77,14 @@ class CommentViewModel @Inject constructor(
 
     private val _deleteError = MutableStateFlow<String?>(null)
 
+    // Why the last comment couldn't be posted, until the screen has shown it.
+    private val _postError = MutableStateFlow<String?>(null)
+
     /** Why the last [deleteComment] failed (e.g. "Not your comment."), or null. See [clearDeleteError]. */
     val deleteError: StateFlow<String?> = _deleteError.asStateFlow()
+
+    /** Why posting a comment failed; shown once, then [postErrorShown]. The list keeps its comments. */
+    val postError: StateFlow<String?> = _postError.asStateFlow()
 
     // Place ID (without `places/`) of the Gem [commentState] holds, so feed events can be matched to it.
     @Volatile
@@ -117,10 +125,7 @@ class CommentViewModel @Inject constructor(
         launch {
             when (val result = addCommentUseCase(AddCommentUseCase.Params(gemID, commentBody))) {
                 is Resource.Error -> {
-                    _commentState.value = getErrorState(
-                        result.message,
-                        _commentState.value
-                        )
+                    _postError.value = result.message ?: "Something went wrong"
                 }
                 else -> {
                     result.data?.collect { newComment ->
@@ -153,6 +158,10 @@ class CommentViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun postErrorShown() {
+        _postError.value = null
     }
 
     /** Call once [deleteError] has been shown. */
@@ -285,7 +294,7 @@ class CommentViewModel @Inject constructor(
         const val PLACES_PREFIX = "places/"
         const val STOP_TIMEOUT_MS = 5_000L
         const val LIVE_RADIUS_M = 5_000      // matches the server default
-        const val MAX_LATEST_COMMENTS = 50   // server's COMMENT_LIST_MAX
+        const val MAX_LATEST_COMMENTS = 10   // server's COMMENT_LIST_MAX
         const val FEED_DOWN_MESSAGE = "Live comments are unavailable."
     }
 }

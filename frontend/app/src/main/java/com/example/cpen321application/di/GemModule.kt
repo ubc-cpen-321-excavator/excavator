@@ -2,6 +2,7 @@ package com.example.cpen321application.di
 
 import com.example.cpen321application.data.dto.GemCandidate
 import com.example.cpen321application.data.dto.GemDTO
+import com.example.cpen321application.data.dto.GemPhotoDTO
 import com.example.cpen321application.data.dto.NewGemRatingDTO
 import com.example.cpen321application.data.mappers.Mapper
 import com.example.cpen321application.data.remote.GemAPIService
@@ -27,7 +28,8 @@ object GemModule {
         @InjectGemMapper gemMapper: Mapper<Gem,GemDTO>,
         @InjectGemListMapper gemListMapper: Mapper<List<Gem>,List<GemDTO>>,
         @InjectGemCandidatesMapper gemCandidatesMapper: Mapper<List<GemCandidate>, List<GemCandidate>>,
-        @InjectNewGemRatingMapper gemRatingMapper: Mapper<NewGemRating, NewGemRatingDTO>
+        @InjectNewGemRatingMapper gemRatingMapper: Mapper<NewGemRating, NewGemRatingDTO>,
+        @InjectGemPhotoMapper gemPhotoMapper: Mapper<String?, GemPhotoDTO>
 
     ): GemRepository {
         return GemRepositoryImpl(
@@ -35,7 +37,8 @@ object GemModule {
             mapper = gemMapper,
             listMapper = gemListMapper,
             candidatesMapper = gemCandidatesMapper,
-            gemRatingMapper = gemRatingMapper
+            gemRatingMapper = gemRatingMapper,
+            photoMapper = gemPhotoMapper
         )
     }
 

@@ -81,6 +81,15 @@ class BackendClient(private val token: String) {
         return if (body.has("stars")) body.getDouble("stars").toFloat() else null
     }
 
+    /**
+     * Whether the server has a photo of the gem: GET /gem/:pk/photo gives a link (imageUrl) rather than null.
+     * Used to know which of "photo" and "No photo" the app should show for it.
+     */
+    fun hasPhoto(gemName: String): Boolean {
+        val placeId = gemName.removePrefix("places/")
+        return !JSONObject(request("GET", "/gem/$placeId/photo", setOf(HttpURLConnection.HTTP_OK))).isNull("imageUrl")
+    }
+
     /** Removes a gem from the user's favorites; does nothing if it is not one. */
     fun removeFavorite(gemName: String) {
         val placeId = gemName.removePrefix("places/")

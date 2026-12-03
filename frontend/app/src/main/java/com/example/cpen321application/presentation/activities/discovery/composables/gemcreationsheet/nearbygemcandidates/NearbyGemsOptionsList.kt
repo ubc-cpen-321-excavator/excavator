@@ -29,6 +29,8 @@ fun NearbyGemsOptionsList (
 ) {
 
     val gemCandidateState by viewModel.gemCandidate.collectAsStateWithLifecycle()
+    val coords by viewModel.coordinates.collectAsStateWithLifecycle()
+
     var showAddGemConfirmation by remember { mutableStateOf(false) }
 
     var selectedGemCandidate by remember {mutableStateOf<GemCandidate?>(null)}
@@ -58,7 +60,7 @@ fun NearbyGemsOptionsList (
     } else {
         Column {
             NoGemCandidateDisplay(
-                message = "No gem candididates found! Check back later"
+                message = "No gem candidates found! Check back later"
             ) { onOptionsClosed(it) }
         }
     }
@@ -75,7 +77,7 @@ fun NearbyGemsOptionsList (
                 )
 
                 viewModel.addGem(
-                    gemToAdd.name, LatLng(gemToAdd.latitude,gemToAdd.longitude)
+                    gemToAdd.name, LatLng(coords!!.latitude,coords!!.longitude)
                 )
 
                 onOptionsClosed(false)

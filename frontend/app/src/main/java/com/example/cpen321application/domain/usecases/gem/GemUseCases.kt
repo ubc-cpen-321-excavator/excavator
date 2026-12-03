@@ -8,4 +8,5 @@ class GemUseCases @Inject constructor(
     val getNewestGems: GetNewestGemsUseCase,
     val addGem: AddGemUseCase,
     val getGemCandidates: GetGemCandidatesUseCase,
+    val getGemPhoto: GetGemPhotoUseCase,
 )

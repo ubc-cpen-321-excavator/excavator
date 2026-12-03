@@ -1,3 +1,4 @@
+import type { WeightedRating } from "../utils/credibility";
 import { computeGemScore } from "../utils/gemScore";
 
 /**
@@ -133,6 +134,7 @@ export class Gem {
   protected reviewCount?: number | undefined;
   protected ratingCount?: number | undefined;
   protected ratingAverage?: number | undefined;
+  protected credibleRating?: WeightedRating | undefined;
   protected scoreTime?: number | undefined;
 
   /**
@@ -216,15 +218,33 @@ export class Gem {
   }
 
   /**
+   * @returns the Excavator ratings weighted by their raters' credibility and their age, if set.
+   */
+  getCredibleRating(): WeightedRating | undefined {
+    return this.credibleRating;
+  }
+
+  /**
+   * @param weighted the Excavator ratings weighted by credibility and age (see `utils/credibility.ts`);
+   *   `undefined`, or a weight of 0, clears it.
+   */
+  setCredibleRating(weighted: WeightedRating | undefined): void {
+    const hasRatings = weighted !== undefined && weighted.weight > 0 && weighted.average !== undefined;
+    this.credibleRating = hasRatings ? weighted : undefined;
+  }
+
+  /**
    * Computes the GemScore from the Google rating (`quality`) and review count and the Excavator
-   * ratings, and sets it with its nicheness. See `utils/gemScore.ts` for the formula.
+   * ratings, and sets it with its nicheness. The Excavator ratings count by their raters' credibility
+   * and their age when that weighting is set, and plainly otherwise. See `utils/gemScore.ts`.
    */
   rescore(): void {
+    const credible = this.credibleRating;
     const { score, nicheness } = computeGemScore({
       rating: this.quality,
       reviewCount: this.reviewCount,
-      appRating: this.ratingAverage,
-      appRatingCount: this.ratingCount,
+      appRating: credible ? credible.average : this.ratingAverage,
+      appRatingCount: credible ? credible.weight : this.ratingCount,
     });
     this.setNicheness(nicheness);
     this.setScore(score);

@@ -37,6 +37,8 @@ function toDoc(gem: Gem, photoName?: string): GemInput {
       reviewCount: gem.getReviewCount(),
       ratingCount: gem.getRatingCount(),
       ratingAverage: gem.getRatingAverage(),
+      credibleRatingAverage: gem.getCredibleRating()?.average,
+      credibleRatingWeight: gem.getCredibleRating()?.weight,
       addedBy: gem.addedBy,
     }),
   };
@@ -80,6 +82,9 @@ function fromDoc(doc: GemDoc): Gem {
   gem.setQuality(orUndefined(doc.quality));
   gem.setReviewCount(orUndefined(doc.reviewCount));
   gem.setAppRatings(orUndefined(doc.ratingCount), orUndefined(doc.ratingAverage));
+  if (typeof doc.credibleRatingWeight === 'number') {
+    gem.setCredibleRating({ average: orUndefined(doc.credibleRatingAverage), weight: doc.credibleRatingWeight });
+  }
   if (doc.score !== undefined && doc.score !== null) {
     gem.setScore(doc.score, doc.scoreTime ?? Date.now());
   }
@@ -300,6 +305,8 @@ export class GemRepo {
       nicheness: gem.getNicheness(),
       ratingCount: gem.getRatingCount(),
       ratingAverage: gem.getRatingAverage(),
+      credibleRatingAverage: gem.getCredibleRating()?.average,
+      credibleRatingWeight: gem.getCredibleRating()?.weight,
     };
     const unset = Object.fromEntries(Object.entries(fields).filter(entry => entry[1] === undefined).map(entry => [entry[0], 1]));
 

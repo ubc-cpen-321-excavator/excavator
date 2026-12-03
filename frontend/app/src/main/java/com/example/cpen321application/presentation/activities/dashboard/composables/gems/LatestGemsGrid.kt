@@ -1,4 +1,4 @@
-package com.example.cpen321application.presentation.activities.dashboard.composables
+package com.example.cpen321application.presentation.activities.dashboard.composables.gems
 
 import android.content.Context
 import androidx.compose.runtime.Composable
