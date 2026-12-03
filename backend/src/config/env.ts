@@ -10,6 +10,12 @@ if (Number.isNaN(port) || port < 1 || port > 65535) {
   throw new Error(`Invalid PORT: ${rawPort}`);
 }
 
+/** @returns the value as a whole number above 0, or `undefined` if it is missing or isn't one. */
+function positiveInt(raw: string | undefined): number | undefined {
+  const value = Number(raw);
+  return raw !== undefined && raw !== '' && Number.isInteger(value) && value > 0 ? value : undefined;
+}
+
 export const env = {
   port,
   mongodb_uri: process.env.MONGODB_URI ?? 'mongodb://localhost:27017/cpen321',
@@ -20,4 +26,6 @@ export const env = {
   google_client_secret: process.env.GOOGLE_CLIENT_SECRET ?? '',
   // Google API key with Places API (New) enabled. Without it, the Places client falls back to Application Default Credentials.
   google_api_key: process.env.GOOGLE_API_KEY,
+  // How often raters' credibility is recomputed and every rated Gem rescored (utils/credibility.ts); 1 hour by default.
+  credibility_interval_ms: positiveInt(process.env.CREDIBILITY_INTERVAL_MS) ?? 60 * 60 * 1000,
 } as const;

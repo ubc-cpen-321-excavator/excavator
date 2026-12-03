@@ -1,4 +1,6 @@
 import { MAX_STARS, MIN_STARS, RatingModel } from "../models/ratingModel";
+import { UserModel } from "../models/userModel";
+import { computeCredibility, weightedRating, type RatingInput } from "../utils/credibility";
 import GemService, { NoSuchGemError, type Gem } from "./gemService";
 
 /**
@@ -19,11 +21,16 @@ export class InvalidStarsError extends Error {
   }
 }
 
-/** A Gem's Excavator ratings, summed up. */
-export interface RatingTotals {
-  count: number;
-  /** 1–5; `undefined` when `count` is 0. */
-  average: number | undefined;
+/** What `RatingService.updateCredibility` did. */
+export interface CredibilityUpdate {
+  /** Raters whose credibility was computed. */
+  users: number;
+  /** Gems rescored. */
+  gems: number;
+  /** Iterations the credibility computation took. */
+  iterations: number;
+  /** `false` if it stopped at the iteration limit before settling. */
+  converged: boolean;
 }
 
 /**
@@ -64,11 +71,59 @@ class RatingService {
     }
 
     await this.repo.set(gem, userId, stars);
-    // Must come after the rating is stored and before the recount; see GemService.applyAppRatings.
-    const ratingSeq = await this.gemService.nextRatingSeq(gem);
-    const { count, average } = await this.repo.totals(gem);
+    return this.rescore(gem, new Date());
+  }
 
-    return this.gemService.applyAppRatings(gem, count, average, ratingSeq);
+  /**
+   * Recounts a Gem's ratings and stores its new totals and GemScore. The GemScore counts each rating by
+   * its rater's stored credibility and its age (see `utils/credibility.ts`); the totals it stores for
+   * display (`ratingCount`, `ratingAverage`) are plain.
+   *
+   * @param gem Gem name, `places/<place ID>`.
+   * @param now the current time, for the ratings' time decay.
+   * @returns the Gem as stored.
+   * @throws `NoSuchGemError` if there is no such Gem.
+   * @throws the database error.
+   */
+  async rescore(gem: string, now: Date): Promise<Gem> {
+    // Must come before the recount; see GemService.applyAppRatings.
+    const ratingSeq = await this.gemService.nextRatingSeq(gem);
+    const ratings = await this.repo.ratingsOf(gem);
+    const credibility = await this.repo.credibilityOf(ratings.map(r => r.user));
+
+    const count = ratings.length;
+    const average = count > 0 ? ratings.reduce((sum, r) => sum + r.stars, 0) / count : undefined;
+    const credible = weightedRating(ratings, credibility, now);
+
+    return this.gemService.applyAppRatings(gem, count, average, ratingSeq, credible);
+  }
+
+  /**
+   * Recomputes every rater's credibility from all ratings (see `utils/credibility.ts`), stores it, then
+   * rescores every rated Gem with the new credibilities. Run periodically: a rating changes the credibility
+   * of everyone who rated the same Gems, so it isn't recomputed on each rating.
+   *
+   * @param now the current time, for the ratings' time decay.
+   * @returns how many users and Gems were updated, and how the iteration went.
+   * @throws the database error.
+   */
+  async updateCredibility(now: Date): Promise<CredibilityUpdate> {
+    const ratings = await this.repo.allRatings();
+    const { credibility, iterations, converged } = computeCredibility(ratings, now);
+    await this.repo.saveCredibility(credibility);
+
+    let gems = 0;
+    for (const gem of new Set(ratings.map(r => r.gem))) {
+      try {
+        await this.rescore(gem, now);
+        gems++;
+      } catch (err) {
+        // A Gem deleted since its ratings were read has nothing to rescore.
+        if (!(err instanceof NoSuchGemError)) throw err;
+      }
+    }
+
+    return { users: credibility.size, gems, iterations, converged };
   }
 
   /**
@@ -110,16 +165,48 @@ class RatingRepo {
   }
 
   /**
-   * @returns how many ratings the Gem has and their average, computed by MongoDB from all of them.
+   * @returns every rating of the Gem, with when it was last given or changed.
    */
-  async totals(gem: string): Promise<RatingTotals> {
-    const [row] = await RatingModel.aggregate<{ count: number; average: number }>([
-      { $match: { gem } },
-      { $group: { _id: null, count: { $sum: 1 }, average: { $avg: '$stars' } } },
-    ]);
-
-    return row ? { count: row.count, average: row.average } : { count: 0, average: undefined };
+  async ratingsOf(gem: string): Promise<RatingInput[]> {
+    const docs = await RatingModel.find({ gem }, { gem: 1, user: 1, stars: 1, updatedAt: 1 })
+      .lean<{ gem: string; user: string; stars: number; updatedAt?: Date | null }[]>();
+    return docs.map(toRatingInput);
   }
+
+  /**
+   * @returns every stored rating, of every Gem.
+   */
+  async allRatings(): Promise<RatingInput[]> {
+    const docs = await RatingModel.find({}, { gem: 1, user: 1, stars: 1, updatedAt: 1 })
+      .lean<{ gem: string; user: string; stars: number; updatedAt?: Date | null }[]>();
+    return docs.map(toRatingInput);
+  }
+
+  /**
+   * @param users user IDs (Google `sub`).
+   * @returns the stored credibility of each of them that has one; the others count as 1.
+   */
+  async credibilityOf(users: string[]): Promise<Map<string, number>> {
+    if (users.length === 0) return new Map();
+    const docs = await UserModel.find({ googleId: { $in: users }, credibility: { $exists: true } }, { googleId: 1, credibility: 1 })
+      .lean<{ googleId: string; credibility: number }[]>();
+    return new Map(docs.map(doc => [doc.googleId, doc.credibility]));
+  }
+
+  /**
+   * Stores each user's credibility on their user document; users without one (e.g. deleted) are skipped.
+   */
+  async saveCredibility(credibility: ReadonlyMap<string, number>): Promise<void> {
+    if (credibility.size === 0) return;
+    await UserModel.bulkWrite([...credibility].map(([googleId, value]) => ({
+      updateOne: { filter: { googleId }, update: { $set: { credibility: value } } },
+    })));
+  }
+}
+
+/** A stored rating as the credibility computation takes it; a rating with no timestamp counts as new. */
+function toRatingInput(doc: { gem: string; user: string; stars: number; updatedAt?: Date | null }): RatingInput {
+  return { gem: doc.gem, user: doc.user, stars: doc.stars, ratedAt: doc.updatedAt ?? new Date() };
 }
 
 export default RatingService

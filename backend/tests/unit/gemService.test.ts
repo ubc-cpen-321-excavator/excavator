@@ -442,7 +442,8 @@ describe('Mocked: GemService.applyAppRatings', () => {
   // Mocked behavior: GemModel.findOne returns the stored gem; updateOne matches it
   // Input: 3 Excavator ratings averaging 5, from the rating with sequence number 4
   // Expected behavior: the totals, the score computed with them and the sequence number are stored with $set,
-  //                    only if no later rating's totals are stored; nothing $unset
+  //                    only if no later rating's totals are stored; no credibility weighting was given, so the
+  //                    stored one is $unset
   // Expected output: the Gem, with ratingCount 3, ratingAverage 5 and a higher score than without them
   test('New totals', async () => {
     mockedGemModel.findOne.mockReturnValue({ lean: () => Promise.resolve(STORED_FOR_SCORING) });
@@ -465,8 +466,46 @@ describe('Mocked: GemService.applyAppRatings', () => {
           score: expected.score, scoreTime: expect.any(Number), nicheness: expected.nicheness,
           ratingCount: 3, ratingAverage: 5, ratingSeqApplied: 4,
         },
+        // No credibility weighting was given, so any stored one is removed: the score used the plain totals.
+        $unset: { credibleRatingAverage: 1, credibleRatingWeight: 1 },
       },
     );
+  });
+
+  // Mocked behavior: GemModel.findOne returns the stored gem; updateOne matches it
+  // Input: the same 3 ratings averaging 5, but their raters have low credibility: weighted, they count as 0.3
+  // Expected behavior: the score uses the weighted ratings; the plain totals are stored for display, and the
+  //                    weighted ones with them
+  // Expected output: ratingCount 3 and ratingAverage 5, but a score of 82.3 instead of 82.6
+  test('Credibility-weighted totals', async () => {
+    mockedGemModel.findOne.mockReturnValue({ lean: () => Promise.resolve(STORED_FOR_SCORING) });
+    mockedGemModel.updateOne.mockResolvedValue({ acknowledged: true, matchedCount: 1 });
+    // Computed by hand: R_adj = (60·4.8 + 0.3·5 + 15·3) / (60 + 0.3 + 15) = 334.5/75.3 = 4.4422, Q = 0.8606,
+    // N = 0.7692, score = 100 · 0.8606^0.6 · 0.7692^0.4 = 82.28 → 82.3 (82.6 with the plain 3 ratings).
+    const expected = { score: 82.3 };
+
+    const gem = await new GemService().applyAppRatings('places/abc', 3, 5, 4, { average: 5, weight: 0.3 });
+
+    expect(gem.getRatingCount()).toBe(3);
+    expect(gem.getRatingAverage()).toBe(5);
+    expect(gem.getCredibleRating()).toEqual({ average: 5, weight: 0.3 });
+    expect(gem.getScore()).toBe(expected.score);
+    expect(mockedGemModel.updateOne.mock.calls[0][1]).toEqual({
+      $set: expect.objectContaining({
+        score: expected.score, ratingCount: 3, ratingAverage: 5, credibleRatingAverage: 5, credibleRatingWeight: 0.3,
+      }) as unknown,
+    });
+  });
+
+  // Mocked behavior: a stored Gem has credibility-weighted totals
+  // Input: GemService.getGem
+  // Expected output: the Gem carries them
+  test('Weighted totals read back', async () => {
+    mockedGemModel.findOne.mockReturnValue({ lean: () => Promise.resolve({ ...STORED_FOR_SCORING, credibleRatingAverage: 4, credibleRatingWeight: 2.5 }) });
+
+    const gem = await new GemService().getGem('places/abc');
+
+    expect(gem?.getCredibleRating()).toEqual({ average: 4, weight: 2.5 });
   });
 
   // Mocked behavior: a later rating's totals (2 ratings averaging 3) are already stored, so updateOne matches nothing

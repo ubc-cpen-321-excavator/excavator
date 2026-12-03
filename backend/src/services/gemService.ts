@@ -2,6 +2,7 @@ import { PlacesClient } from "@googlemaps/places";
 import { env } from "../config/env";
 import { nonEmpty } from "../utils/defined";
 import { logError } from "../utils/log";
+import type { WeightedRating } from "../utils/credibility";
 import { distanceMeters, type Bounds, type LatLng } from "../utils/geo";
 import { Gem, MAX_PLACE_TYPES, isValidGemName, isValidPlaceType, type PlaceCandidate } from "./gem";
 import {
@@ -240,16 +241,21 @@ class GemService {
    * @param count number of Excavator users' ratings.
    * @param average their average, 1–5.
    * @param ratingSeq the rating's sequence number, from `nextRatingSeq`.
+   * @param credible the same ratings weighted by credibility and age, which the GemScore uses; without
+   *   it, the GemScore uses `count` and `average`.
    * @returns the Gem as stored: rescored with these totals, or with a later rating's.
    * @throws `NoSuchGemError` if there is no such Gem; nothing is stored.
    */
-  async applyAppRatings(name: string, count: number, average: number | undefined, ratingSeq: number): Promise<Gem> {
+  async applyAppRatings(
+    name: string, count: number, average: number | undefined, ratingSeq: number, credible?: WeightedRating,
+  ): Promise<Gem> {
     const gem = await this.getGem(name);
     if (!gem) {
       throw new NoSuchGemError('No such Gem.');
     }
 
     gem.setAppRatings(count, average);
+    gem.setCredibleRating(credible);
     gem.rescore();
     if (await this.repo.saveScore(gem, ratingSeq)) {
       return gem;
