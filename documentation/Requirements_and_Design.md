@@ -37,6 +37,7 @@
 | 2026-12-02 | 3.2 | Re-exported the use case diagram from `use_case_diagram.drawio`: no parentheses in the use case names, and the new *Delete a comment* and *View latest comments nearby* use cases, so it shows all 15 use cases of 3.4. |
 | 2026-12-02 | 3.4 | Sign out moved from a dashboard button to a sign-out icon in the navigation bar, on every screen. |
 | 2026-12-02 | 3.4, 3.5 | View new Gems nearby and View latest comments nearby: the dashboard's lists follow the User when they move, and only show gems, and comments on gems, within 2 km of them. |
+| 2026-12-02 | 3.5 | View a Gem: a gem opened from the Dashboard always has a marker on the map, even if it isn't one of the 20 nearest. |
 
 ---
 
@@ -140,7 +141,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 **Main success scenario**:
 
 1. The User opens the Discovery screen.
-2. The app shows a marker for each of the 20 gems nearest the User (within 5 km), and for each of the User's favorites.
+2. The app shows a marker for each of the 20 gems nearest the User (within 5 km), and for each of the User's favorites. If the User came from a gem or comment on the Dashboard, that gem has a marker too.
 3. The User taps a gem's marker (or a gem card on the Dashboard, which opens the Discovery screen on that gem).
 4. A half-height panel appears with the gem's name and Gem Score.
 5. The User pulls up the panel to full screen.

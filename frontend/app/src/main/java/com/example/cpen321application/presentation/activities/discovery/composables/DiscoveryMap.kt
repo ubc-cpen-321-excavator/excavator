@@ -127,6 +127,8 @@ fun DiscoveryMap(
             DiscoveryGoogleMap(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 gemRequest = gemRequest,
+                // With its new Gem Score, if the user has just rated it.
+                requestedGem = gemRequest.gem?.let { gem -> ratedGem?.takeIf { it.placesName == gem.placesName } ?: gem },
                 userLatLng = userLatLng,
                 cameraPositionState = cameraPositionState,
                 nearestGems = nearestGemsState.copy(
@@ -156,6 +158,7 @@ fun DiscoveryMap(
 private fun DiscoveryGoogleMap(
     modifier: Modifier,
     gemRequest: GemRequest,
+    requestedGem: Gem?,
     userLatLng: LatLng?,
     cameraPositionState: CameraPositionState,
     nearestGems: UiState<List<Gem>>,
@@ -219,6 +222,7 @@ private fun DiscoveryGoogleMap(
         }
 
         GemMarkers(
+            requestedGem = requestedGem,
             nearestGemsState = nearestGems,
             favoriteGemState = favoriteGemState,
             cameraPositionState = cameraPositionState,
@@ -280,10 +284,11 @@ private fun DiscoveryGemInfoSheet(
     )
 }
 
-// A marker for every nearby and favorite gem; tapping one selects it, opens its sheet and pans the camera to it.
+// A marker for every nearby and favorite gem, and the gem the screen was opened for; tapping one selects it, opens its sheet and pans the camera to it.
 @Composable
 @GoogleMapComposable
 private fun GemMarkers(
+    requestedGem: Gem?,
     nearestGemsState: UiState<List<Gem>>,
     favoriteGemState: UiState<List<Gem>>,
     cameraPositionState: CameraPositionState,
@@ -299,7 +304,8 @@ private fun GemMarkers(
 
     // One marker per gem: a favorite that is also nearby is the same gem (compare by placesName,
     // since the favorites list carries thumbnails and the map's gems don't).
-    (nearestGemsState.data + favoriteGemState.data).distinctBy { it.placesName }.forEach { gem ->
+    // The requested gem may be neither: the map only loads the nearest gems.
+    (nearestGemsState.data + favoriteGemState.data + listOfNotNull(requestedGem)).distinctBy { it.placesName }.forEach { gem ->
         GemMarker(
             gem,
             onSelectedGemChange = { onSelectedGemChange(gem) },
