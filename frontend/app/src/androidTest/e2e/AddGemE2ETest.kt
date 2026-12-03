@@ -72,23 +72,19 @@ class AddGemE2ETest : E2ETestBase() {
         }
     }
 
-    /**
-     * Taps the "Add gem" button once the Discovery map has loaded: until then the loading screen covers
-     * the map and its buttons, and takes every tap.
-     */
     private fun tapAddGemButton() {
         val addGem = displayed(hasTestTag(TestTags.ADD_GEM_BUTTON))
+        // Until the map has loaded, the loading screen covers the map and its buttons, and takes every tap.
         waitUntilGone(hasText(LOADING_MESSAGE), timeoutMs = MAP_LOAD_TIMEOUT_MS)
         addGem.performClick()
     }
 
-    /** The question NewGemConfirmationDialog asks before adding [name]. */
-    private fun addGemPrompt(name: String) = "Add gem: $name?"
+    private fun addGemPrompt(name: String) = "Add gem: $name?" // As NewGemConfirmationDialog asks it.
 
-    /** Whether the list of places holds a card named [name], scrolling through the whole list to find it. */
     private fun placeListHolds(name: String): Boolean {
         val card = hasTestTag(TestTags.CANDIDATE_CARD) and hasText(name)
         val list = compose.onAllNodes(hasScrollAction() and hasAnyDescendant(hasTestTag(TestTags.CANDIDATE_CARD)))
+        // Scrolls through the whole list to find the card.
         return runCatching { list.onLast().performScrollToNode(card) }.isSuccess
     }
 

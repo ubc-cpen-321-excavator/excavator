@@ -113,45 +113,36 @@ class RateGemE2ETest : E2ETestBase() {
         }
     }
 
-    /**
-     * Opens the Dashboard and returns its newest gem, the first card, after checking that it has no
-     * ratings or only the signed-in user's, so its average is that rating. Earlier tests in this file
-     * may have rated it as that user, which still fits. It never creates a gem.
-     */
     private fun gemRatedOnlyByUser(api: BackendClient): ApiGem {
         val gem = newestDashboardGem(api)
+        // Its average is then the user's rating. Earlier tests in this file may have rated it as the user.
         val ratedOnlyByUser = gem.ratingCount == 0 || (gem.ratingCount == 1 && api.ownRating(gem.name) != null)
         requireFreshGem(ratedOnlyByUser) { "'${gem.title}' is rated by ${gem.ratingCount} user(s), not only by you." }
         return gem
     }
 
-    /** Opens the first gem on the Dashboard and fully expands its sheet, so the buttons fit below the stars. */
     private fun openStarBar() {
         launchDashboard()
         openGemFromDashboard()
+        // Fully expanded, the sheet has room for Submit and Cancel below the stars.
         expandGemInfoSheet()
         displayed(starBar())
     }
 
-    /**
-     * Taps the star bar where [stars] is selected, and waits until it shows [stars]. The bar picks the
-     * half star under the finger (rounding up), so a quarter star left of [stars]'s right edge is used.
-     */
     private fun setRating(stars: Float) {
+        // The bar picks the half star under the finger (rounding up), so tap a quarter star left of [stars].
         displayed(starBar()).performTouchInput {
             click(Offset(width * (stars - QUARTER_STAR) / STAR_COUNT, centerY))
         }
         assertStarBarSays(ratingDescription(stars), "Tapping the star bar at $stars stars")
     }
 
-    /** Sets the rating to [stars], taps "Submit" and waits until the buttons hide. */
     private fun submitRating(stars: Float) {
         setRating(stars)
         displayed(hasText(SUBMIT)).performClick()
         waitUntilGone(hasText(SUBMIT))
     }
 
-    /** 4 stars, or 3 if the bar already shows 4: always between 1 and 5 and different from [current]. */
     private fun differentRating(current: Float): Float = if (current == HIGH_RATING) LOW_RATING else HIGH_RATING
 
     private fun currentRating(): Float {
@@ -160,7 +151,6 @@ class RateGemE2ETest : E2ETestBase() {
         return checkNotNull(stars) { "The star bar's description \"$description\" holds no rating" }
     }
 
-    /** Waits until the star bar's description is [expected]; on failure, says what it is instead. */
     private fun assertStarBarSays(expected: String, step: String) {
         var actual = ""
         runCatching {
@@ -178,8 +168,10 @@ class RateGemE2ETest : E2ETestBase() {
 
     private fun starBar() = hasContentDescription(RATING_PREFIX, substring = true)
 
-    /** The star bar's description for [stars], as GemRatingBar writes it (a Float, so 4 is "4.0"). */
-    private fun ratingDescription(stars: Float) = "$RATING_PREFIX$stars out of $STAR_COUNT stars"
+    private fun ratingDescription(stars: Float): String {
+        // As GemRatingBar writes it: stars is a Float, so 4 stars reads "4.0".
+        return "$RATING_PREFIX$stars out of $STAR_COUNT stars"
+    }
 
     private companion object {
         const val SUBMIT = "Submit"

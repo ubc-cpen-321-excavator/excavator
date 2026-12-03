@@ -96,7 +96,6 @@ abstract class E2ETestBase {
         scenario = null
     }
 
-    /** The names of the app's activities that are not destroyed yet. */
     private fun activitiesStillAlive(): List<String> {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.waitForIdleSync()
@@ -105,8 +104,8 @@ abstract class E2ETestBase {
         return names
     }
 
-    /** The app's activities in any stage before destroyed. Must be called on the main thread. */
     private fun liveActivities(): List<Activity> {
+        // Must be called on the main thread.
         val monitor = ActivityLifecycleMonitorRegistry.getInstance()
         return LIVE_STAGES.flatMap { monitor.getActivitiesInStage(it) }
     }
@@ -127,15 +126,15 @@ abstract class E2ETestBase {
         appContext.getSharedPreferences(appContext.getString(R.string.prefs_auth), Context.MODE_PRIVATE)
 
     /**
-     * Opens the app on the Dashboard, waiting up to [LAUNCH_TIMEOUT_MS] since the app can start slowly on a
-     * phone. If the Dashboard doesn't appear, fails with what is on screen instead, e.g. the sign-in screen
-     * when the test account is signed out.
+     * Opens the app on the Dashboard, waiting up to [DASHBOARD_LAUNCH_TIMEOUT_MS] since the app can start
+     * slowly on a phone. If the Dashboard doesn't appear, fails with what is on screen instead, e.g. the
+     * sign-in screen when the test account is signed out.
      */
     protected fun launchDashboard() {
         scenario = ActivityScenario.launch(DashboardActivity::class.java)
-        runCatching { displayed(hasText(DASHBOARD), LAUNCH_TIMEOUT_MS) }.onFailure {
+        runCatching { displayed(hasText(DASHBOARD), DASHBOARD_LAUNCH_TIMEOUT_MS) }.onFailure {
             throw AssertionError(
-                "\"$DASHBOARD\" was not displayed after ${LAUNCH_TIMEOUT_MS / MS_PER_S} s. " +
+                "\"$DASHBOARD\" was not displayed after ${DASHBOARD_LAUNCH_TIMEOUT_MS / MS_PER_S} s. " +
                     "On screen: ${screenSummary()}",
                 it,
             )
@@ -275,10 +274,8 @@ abstract class E2ETestBase {
         waitUntilGone(star())
     }
 
-    /** The handle of a partially expanded sheet, which offers to expand it. */
     private fun handleOfHalfOpenSheet(): SemanticsMatcher = SemanticsMatcher.keyIsDefined(SemanticsActions.Expand)
 
-    /** The handle of a fully expanded sheet, which offers to collapse it to partially expanded. */
     private fun handleOfFullyOpenSheet(): SemanticsMatcher = SemanticsMatcher.keyIsDefined(SemanticsActions.Collapse)
 
     /** The favorite star on the gem info sheet. */
@@ -362,8 +359,7 @@ abstract class E2ETestBase {
 
         const val UI_TIMEOUT_MS = 15_000L
 
-        /** How long [launchDashboard] waits for the Dashboard: a cold start on a phone can be slow. */
-        private const val LAUNCH_TIMEOUT_MS = 30_000L
+        private const val DASHBOARD_LAUNCH_TIMEOUT_MS = 30_000L
         private const val MS_PER_S = 1_000L
         private const val MAX_SUMMARY_TEXTS = 8
 
@@ -374,7 +370,6 @@ abstract class E2ETestBase {
         private const val NOT_FRESH_GEM = "Setup: the newest Dashboard gem isn't fresh. " +
             "Run AddGemE2ETest.addNewGem first (the run script does this)."
 
-        /** The star's two tints in FavoriteButton. */
         private val STAR_YELLOW = Color(red = 200, green = 200, blue = 0)
         private val STAR_GREY = Color.Gray
         private const val COLOR_TOLERANCE = 0.06f

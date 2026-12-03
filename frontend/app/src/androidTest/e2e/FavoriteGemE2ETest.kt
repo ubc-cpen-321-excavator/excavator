@@ -119,8 +119,8 @@ class FavoriteGemE2ETest : E2ETestBase() {
         }
     }
 
-    // Makes the gem a favorite through the backend, opens Favorites, long-presses its card, waits for the prompt.
     private fun longPressFavoriteCard() {
+        // The gem is made a favorite through the backend, not the UI.
         api.addFavorite(gem.name)
         launchDashboard()
         tapNav(FAVORITES)
@@ -129,7 +129,6 @@ class FavoriteGemE2ETest : E2ETestBase() {
         displayed(hasText(REMOVE_PROMPT))
     }
 
-    // Opens the gem from the Dashboard, taps its grey star, and checks it is now a favorite.
     private fun addAsFavoriteFromInfoSheet() {
         // The user taps the gem's card on the Dashboard and fully expands its info sheet.
         openFullyExpandedInfoSheet()
@@ -150,10 +149,9 @@ class FavoriteGemE2ETest : E2ETestBase() {
         expandGemInfoSheet()
     }
 
-    // The gem's card on the Favorites screen. Only favorite cards carry the ★ badge.
     private fun favoriteCard() = anyFavoriteCard() and hasText(gem.title)
 
-    private fun anyFavoriteCard() = hasTestTag(TestTags.GEM_CARD) and hasText(FAVORITE_BADGE)
+    private fun anyFavoriteCard() = hasTestTag(TestTags.GEM_CARD) and hasText(FAVORITE_BADGE) // Only favorites have it.
 
     private companion object {
         const val YOUR_FAVORITES = "Your favorites:"

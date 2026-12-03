@@ -221,7 +221,6 @@ class CommentOnGemE2ETest : E2ETestBase() {
         waitUntilGone(hasText(DELETE_DIALOG_MESSAGE))
     }
 
-    /** Waits until the comment field holds [expected]; on failure, says what it holds instead. */
     private fun assertCommentFieldHolds(expected: String, step: String) {
         var actual = ""
         runCatching {
@@ -238,8 +237,8 @@ class CommentOnGemE2ETest : E2ETestBase() {
         }
     }
 
-    /** What the comment list shows instead of the empty message: an error, or how many comments. */
     private fun commentListOnScreen(): String {
+        // What the list shows instead of the empty message: an error, or how many comments.
         val error = compose.onAllNodes(hasText(COMMENTS_ERROR_PREFIX, substring = true))
             .fetchSemanticsNodes(atLeastOneRootRequired = false)
             .firstOrNull()?.config?.getOrNull(SemanticsProperties.Text)?.joinToString()
