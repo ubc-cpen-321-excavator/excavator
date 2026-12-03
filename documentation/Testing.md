@@ -21,6 +21,7 @@
 | 2026-12-02 | 4.1, 4.2 | Added the Sign out tests (`SignOutE2ETest`: signing out, and cancelling it). |
 | 2026-12-02 | 4.1, 4.2, 4.3 | Added the View a Gem photo tests (`GemPhotoE2ETest`: the photo or "No photo" on the Dashboard card and on the info sheet). |
 | 2026-12-02 | 4.1, 4.2 | Sign out moved to the navigation bar: new `signOutIconOnEveryScreen`, the sign-out steps tap the navigation bar icon, and signing in again is a manual check. |
+| 2026-12-02 | 4.2 | Mark a Gem as favorite and Remove a favorite: the star now changes only once the server has saved the change, so a failed add or removal leaves it as it was. |
 
 ---
 
@@ -453,7 +454,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
     | The User opens a gem that is not a favorite. | Before the test, open the app on the Dashboard and read the first card under "Latest Gems:": the newest gem, which `addNewGem` has just added. Find it on the backend by its title among the newest gems (`GET /gem/newest`, without a location; if it isn't there, fail with a setup message saying to run `AddGemE2ETest.addNewGem` first), remove it from the user's favorites (`DELETE /user/favorites/:placeId`), and close the app, since the Dashboard loads the favorites when it opens.<br>Open the app on the Dashboard again.<br>Scroll the "Latest Gems:" grid to the gem's card and tap it.<br>Check that the gem's info sheet opens, and fully expand it.<br>Check that the star is grey. |
-    | The User taps "favorite" on the gem. | Tap the star.<br>Check that the star turns yellow. |
+    | The User taps "favorite" on the gem. | Tap the star.<br>Check that the star turns yellow (it changes once the server has saved the favorite, so the check waits for it). |
     | The gem is in the User's favorites. | Close the info sheet with the Back button.<br>Tap "Favorites" in the navigation bar.<br>Check that "Your favorites:" is displayed.<br>Check that the gem's card, with the ★ badge, is displayed.<br>After the test, remove the gem from the user's favorites through the backend. |
 
   - **Test Logs:**
@@ -469,7 +470,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | ------------------ | ------------------- |
     | The User has a gem in their favorites. | Make the newest gem a favorite through the UI, with the same steps as `addGemAsFavorite`. |
     | The User opens the gem. | Tap "Dashboard" in the navigation bar.<br>Tap the gem's card and fully expand its info sheet.<br>Check that the star is yellow. |
-    | The User removes the gem from their favorites. | Tap the star.<br>Check that the star turns grey. |
+    | The User removes the gem from their favorites. | Tap the star.<br>Check that the star turns grey (once the server has removed the favorite). |
     | The gem is no longer in the User's favorites. | Close the info sheet with the Back button.<br>Tap "Favorites" in the navigation bar.<br>Check that "Your favorites:" is displayed.<br>Check that the gem's card is no longer displayed.<br>After the test, remove the gem from the user's favorites through the backend (does nothing if it is not one). |
 
   - **Test Logs:**

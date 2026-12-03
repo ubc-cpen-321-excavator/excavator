@@ -87,6 +87,10 @@ class GemViewModel @Inject constructor(
 
     private val _gemPhoto = MutableStateFlow(GemPhotoState())
 
+    // Why the last add or removal of a favorite failed, until the screen has shown it.
+    // Kept apart from favoriteGems, whose error means the list itself couldn't load.
+    private val _favoriteActionError = MutableStateFlow<String?>(null)
+
     val uiStateCollection = _uiState.asStateFlow()
     val gemCandidate = _gemCandidates.asStateFlow()
     val favoriteGems = _favoriteGems.asStateFlow()
@@ -98,6 +102,9 @@ class GemViewModel @Inject constructor(
 
     /** The photo for the open gem info sheet; see [loadGemPhoto]. */
     val gemPhoto = _gemPhoto.asStateFlow()
+
+    /** Why adding or removing a favorite failed; the screen shows it once, then calls [favoriteActionErrorShown]. */
+    val favoriteActionError = _favoriteActionError.asStateFlow()
 
     private val _access = MutableStateFlow(locationUtil.currentAccess())
 
@@ -265,10 +272,7 @@ class GemViewModel @Inject constructor(
                 AddFavoriteGemUseCase.Params(gemID)
             )) {
                 is Resource.Error -> {
-                    _favoriteGems.value = getErrorState(
-                        result.message,
-                        _favoriteGems.value
-                    )
+                    _favoriteActionError.value = result.message ?: DEFAULT_ERROR_MESSAGE
                 }
 
                 else -> {
@@ -288,9 +292,9 @@ class GemViewModel @Inject constructor(
 
     fun deleteFavoriteGem(placesID: String) {
         launch {
-            when (deleteFavoriteGemUseCase(DeleteFavoriteGemUseCase.Params(placesID))) {
+            when (val result = deleteFavoriteGemUseCase(DeleteFavoriteGemUseCase.Params(placesID))) {
                 is Resource.Error -> {
-
+                    _favoriteActionError.value = result.message ?: DEFAULT_ERROR_MESSAGE
                 }
                 else -> {
                     _favoriteGems.value = _favoriteGems.value.copy(
@@ -302,6 +306,10 @@ class GemViewModel @Inject constructor(
             }
 
         }
+    }
+
+    fun favoriteActionErrorShown() {
+        _favoriteActionError.value = null
     }
 
     /**
@@ -471,6 +479,7 @@ class GemViewModel @Inject constructor(
         const val MAX_NEWEST_GEMS = 50
         const val THUMBNAIL_WIDTH_PX = 400     // the server's width for list thumbnails
         const val SHEET_PHOTO_WIDTH_PX = 800   // the server's default photo width
+        const val DEFAULT_ERROR_MESSAGE = "Something went wrong"
     }
 }
 
