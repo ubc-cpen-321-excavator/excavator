@@ -2,8 +2,12 @@ import { type Gem } from "../domain/gem";
 import { isValidStars } from "../domain/rating";
 import { RatingRepository } from "../repositories/ratingRepository";
 import { computeCredibility, weightedRating } from "../domain/credibility";
+import { mapInBatches } from "../utils/async";
 import { InvalidStarsError, NoSuchGemError } from "../errors";
 import GemService from "./gemService";
+
+/** Most Gems `updateCredibility` rescores at once. */
+const RESCORE_CONCURRENCY = 10;
 
 /** What `RatingService.updateCredibility` did. */
 export interface CredibilityUpdate {
@@ -96,18 +100,19 @@ class RatingService {
     const { credibility, iterations, converged } = computeCredibility(ratings, now);
     await this.repo.saveCredibility(credibility);
 
-    let gems = 0;
-    for (const gem of new Set(ratings.map(r => r.gem))) {
+    // Rescored a batch at a time, in parallel, without flooding the database.
+    const rescored = await mapInBatches([...new Set(ratings.map(r => r.gem))], RESCORE_CONCURRENCY, async gem => {
       try {
         await this.rescore(gem, now);
-        gems++;
+        return true;
       } catch (err) {
         // A Gem deleted since its ratings were read has nothing to rescore.
         if (!(err instanceof NoSuchGemError)) throw err;
+        return false;
       }
-    }
+    });
 
-    return { users: credibility.size, gems, iterations, converged };
+    return { users: credibility.size, gems: rescored.filter(Boolean).length, iterations, converged };
   }
 
   /**
@@ -123,7 +128,6 @@ class RatingService {
     if (!(await this.gemService.hasGem(gem))) {
       throw new NoSuchGemError();
     }
-
     return this.repo.get(gem, userId);
   }
 }

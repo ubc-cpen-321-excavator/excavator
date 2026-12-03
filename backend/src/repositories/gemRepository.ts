@@ -239,12 +239,11 @@ export class GemRepository {
 
   /**
    * @param name Gem name.
-   * @returns the stored Google Places photo name of the Gem, or `undefined` if none is stored (or there is no such Gem).
+   * @returns the stored Gem with its stored photo name, or `undefined` if there is no such Gem.
    */
-  async getPhotoName(name: string): Promise<string | undefined> {
-    const doc = await GemModel.findOne({ name }, { 'place.photoName': 1 })
-      .lean<{ place?: { photoName?: string | null } }>();
-    return nonEmpty(doc?.place?.photoName);
+  async getStored(name: string): Promise<StoredGem | undefined> {
+    const doc = await GemModel.findOne({ name }).lean<GemDoc>();
+    return doc ? storedFromDoc(doc) : undefined;
   }
 
   /**

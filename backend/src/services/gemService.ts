@@ -3,6 +3,7 @@ import { env } from "../config/env";
 import { nonEmpty } from "../utils/defined";
 import { logError } from "../utils/log";
 import type { WeightedRating } from "../domain/credibility";
+import { mapInBatches } from "../utils/async";
 import { distanceMeters, type Bounds, type LatLng } from "../utils/geo";
 import { Gem, MAX_PLACE_TYPES, isValidGemName, isValidPlaceType, type PlaceCandidate } from "../domain/gem";
 import {
@@ -47,19 +48,6 @@ export const PHOTO_FETCH_CONCURRENCY = 10;
  * `imageUrl` is `null` if the Gem has no photo or getting it failed; it is never stored or cached.
  */
 export type GemWithImage = Gem & { imageUrl: string | null };
-
-/**
- * Runs `fn` on every item, `batchSize` at a time: each batch starts once the one before it has finished.
- *
- * @returns the results, in the order of `items`.
- */
-async function mapInBatches<T, R>(items: T[], batchSize: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = [];
-  for (let start = 0; start < items.length; start += batchSize) {
-    results.push(...await Promise.all(items.slice(start, start + batchSize).map(fn)));
-  }
-  return results;
-}
 
 /**
  * How close a user must be to a place to add it as a Gem, in metres.
@@ -415,14 +403,20 @@ class GemService {
    * Uses the photo name stored with the Gem; if there is none, or Google no longer knows it,
    * finds the Gem's first photo on Google Places and stores its name for next time.
    *
-   * @param gem a stored Gem.
+   * @param name Gem name, `places/<place ID>`.
    * @param maxWidthPx largest width of the image, 1–`GEM_PHOTO_WIDTH_MAX_PX`.
    * @returns the image URL (always `https` on a Google photo host), or `undefined` if Google has no photo of the place.
+   * @throws `NoSuchGemError` if there is no such Gem.
    * @throws `PlacesUnavailableError` if Google Places fails, or gives a URL that is not on a Google photo host.
    * @throws the database error if reading or storing the photo name fails.
    */
-  async getPhotoUri(gem: Gem, maxWidthPx: number): Promise<string | undefined> {
-    return this.photoUriFrom(gem, await this.repo.getPhotoName(gem.name), maxWidthPx);
+  async getPhotoUri(name: string, maxWidthPx: number): Promise<string | undefined> {
+    // One read gives both the Gem and its stored photo name.
+    const stored = await this.repo.getStored(name);
+    if (!stored) {
+      throw new NoSuchGemError();
+    }
+    return this.photoUriFrom(stored.gem, stored.photoName, maxWidthPx);
   }
 
   /**

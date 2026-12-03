@@ -45,8 +45,8 @@ class CommentService {
    * @throws the database error for anything else.
    */
   async getComments(gem: string): Promise<Comment[]> {
+    // The Gem is checked first, so a missing Gem is always a 404 and costs no comment query.
     await this.requireGem(gem);
-
     return this.repo.listByGem(gem);
   }
 
@@ -89,7 +89,6 @@ class CommentService {
    */
   async deleteComment(gem: string, commentId: string, userId: string): Promise<Comment> {
     await this.requireGem(gem);
-
     const comment = await this.repo.get(gem, commentId);
     if (!comment) {
       throw new NoSuchCommentError();

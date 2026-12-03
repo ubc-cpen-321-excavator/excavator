@@ -43,17 +43,22 @@ class FavoriteService {
    * @throws the database error.
    */
   async addFavorite(userId: string, gem: string): Promise<{ added: boolean; gem: Gem }> {
-    const stored = await this.gemService.getGem(gem);
+    // Independent reads, so they run together.
+    const [stored, alreadyFavorite, count] = await Promise.all([
+      this.gemService.getGem(gem),
+      this.repo.has(userId, gem),
+      this.repo.countByUser(userId),
+    ]);
     if (!stored) {
       throw new NoSuchGemError();
     }
 
-    if (await this.repo.has(userId, gem)) {
+    if (alreadyFavorite) {
       return { added: false, gem: stored };
     }
 
     // Checked before inserting; two adds racing at the limit could go one over, which is harmless.
-    if (await this.repo.countByUser(userId) >= MAX_FAVORITES) {
+    if (count >= MAX_FAVORITES) {
       throw new TooManyFavoritesError();
     }
 

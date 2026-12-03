@@ -153,9 +153,7 @@ gemRouter.get('/:pk/photo', asyncHandler(async (req: Request<{ pk: string }>, re
   const name = gemNameParam(req.params.pk);
   const maxWidth = requireInt(req.query.maxWidth, PHOTO_WIDTH_PX, 'Invalid width.');
 
-  const gem = await gemService.getGem(name);
-  if (!gem) throw new NoSuchGemError();
-  const imageUrl = await gemService.getPhotoUri(gem, maxWidth);
+  const imageUrl = await gemService.getPhotoUri(name, maxWidth);
   res.set('Cache-Control', 'no-store').json({ imageUrl: imageUrl ?? null });
 }, 'Get photo failed.'));
 

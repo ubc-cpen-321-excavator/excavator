@@ -50,11 +50,10 @@ beforeEach(() => {
 
 // Interface GET /gem/:pk/photo
 describe('Mocked: GET /gem/:pk/photo', () => {
-  /** GemModel.findOne: first the Gem, then its stored photo name. */
+  /** GemModel.findOne: the Gem, read once, with its stored photo name (if any). */
   function mockGemAndPhoto(photoName?: string): void {
-    mockedGemModel.findOne
-      .mockReturnValueOnce({ lean: () => Promise.resolve(STORED_DOC) })
-      .mockReturnValueOnce({ lean: () => Promise.resolve({ place: photoName ? { photoName } : {} }) });
+    const place = photoName ? { ...STORED_DOC.place, photoName } : STORED_DOC.place;
+    mockedGemModel.findOne.mockReturnValueOnce({ lean: () => Promise.resolve({ ...STORED_DOC, place }) });
   }
 
   // Mocked behavior: the Gem has a stored photo name; Google returns its image URL
