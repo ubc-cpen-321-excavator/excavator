@@ -215,7 +215,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 
 1. The User opens a gem (Use Case 2) and opens its comments.
 2. The app shows the gem's comments, newest first.
-3. The User types a comment and taps "Send Comment" (the arrow button).
+3. The User types a comment and taps "Send Comment" (the arrow button). While the keyboard is open, the gem's photo is hidden, so the comment field stays in view.
 4. The app adds the comment at the top of the list, with the User's name.
 
 **Failure scenario(s)**:
