@@ -1,7 +1,7 @@
 import type { protos } from "@googlemaps/places";
 import { nonEmpty } from "../utils/defined";
 import { distanceMeters, type LatLng } from "../utils/geo";
-import { Place, isValidGemName, type PlaceCandidate } from "./gem";
+import { Place, isValidGemName, type PlaceCandidate } from "../domain/gem";
 import { NoSuchPlaceError } from "../errors";
 
 /**

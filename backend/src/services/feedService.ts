@@ -1,4 +1,4 @@
-import type { Gem } from "./gemService";
+import type { Gem } from "../domain/gem";
 import { distanceMeters, type LatLng } from "../utils/geo";
 import { logError } from "../utils/log";
 

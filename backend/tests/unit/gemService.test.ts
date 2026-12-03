@@ -1,5 +1,6 @@
+import { MAX_PLACE_TYPES, gemNameFromPlaceId, isValidGemName, parsePlaceTypes } from '../../src/domain/gem';
 import { BadRequestError, GemExistsError, InvalidPlaceTypeError, NoSuchPlaceError, NoSuchGemError, PlacesUnavailableError, TooFarError } from '../../src/errors';
-import GemService, { MAX_ADD_DISTANCE_M, MAX_PLACE_TYPES, gemNameFromPlaceId, isValidGemName, parsePlaceTypes } from '../../src/services/gemService';
+import GemService, { MAX_ADD_DISTANCE_M } from '../../src/services/gemService';
 import { GemModel } from '../../src/models/gemModel';
 
 jest.mock('../../src/models/gemModel', () => ({

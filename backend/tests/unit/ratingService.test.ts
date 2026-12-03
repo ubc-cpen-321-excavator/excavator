@@ -1,8 +1,10 @@
+import { Gem, Place } from '../../src/domain/gem';
+import { isValidStars } from '../../src/domain/rating';
 import { InvalidStarsError, NoSuchGemError } from '../../src/errors';
-import RatingService, { isValidStars } from '../../src/services/ratingService';
+import RatingService from '../../src/services/ratingService';
 import { RatingModel } from '../../src/models/ratingModel';
 import { UserModel } from '../../src/models/userModel';
-import GemService, { Gem, Place } from '../../src/services/gemService';
+import GemService from '../../src/services/gemService';
 
 jest.mock('../../src/models/ratingModel', () => ({
   ...jest.requireActual<Record<string, unknown>>('../../src/models/ratingModel'),

@@ -2,9 +2,9 @@ import { PlacesClient } from "@googlemaps/places";
 import { env } from "../config/env";
 import { nonEmpty } from "../utils/defined";
 import { logError } from "../utils/log";
-import type { WeightedRating } from "../utils/credibility";
+import type { WeightedRating } from "../domain/credibility";
 import { distanceMeters, type Bounds, type LatLng } from "../utils/geo";
-import { Gem, MAX_PLACE_TYPES, isValidGemName, isValidPlaceType, type PlaceCandidate } from "./gem";
+import { Gem, MAX_PLACE_TYPES, isValidGemName, isValidPlaceType, type PlaceCandidate } from "../domain/gem";
 import {
   BadRequestError,
   GemExistsError,
@@ -14,7 +14,7 @@ import {
   PlacesUnavailableError,
   TooFarError,
 } from "../errors";
-import { GemRepo, type StoredGem } from "./gemRepo";
+import { GemRepository, type StoredGem } from "../repositories/gemRepository";
 import {
   GRPC_INVALID_ARGUMENT,
   NEARBY_FIELD_MASK,
@@ -31,17 +31,6 @@ import {
   type PlaceLookup,
 } from "./googlePlaces";
 
-// Gems are split over a few files; everything other components use is re-exported from here.
-export {
-  Gem,
-  MAX_PLACE_TYPES,
-  Place,
-  gemNameFromPlaceId,
-  isValidGemName,
-  isValidPlaceType,
-  parsePlaceTypes,
-  type PlaceCandidate,
-} from "./gem";
 
 /** Default and largest width of a Gem photo, in pixels (Google allows up to 4800). */
 export const GEM_PHOTO_WIDTH_DEFAULT_PX = 800;
@@ -90,7 +79,7 @@ export const GEM_NEARBY_RADIUS_MAX_M = 50_000;
  * Gets, validates and adds Gems.
  */
 class GemService {
-  private repo: GemRepo = new GemRepo();
+  private repo: GemRepository = new GemRepository();
   private gpClient: PlacesClient = new PlacesClient(
     env.google_api_key ? { apiKey: env.google_api_key } : {},
   );

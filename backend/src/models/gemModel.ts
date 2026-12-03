@@ -26,7 +26,7 @@ const gemSchema = new Schema({
   description: { type: String },
   type: { type: String }, // Google Places primary type, e.g. "cafe"
 
-  // GemScore, 0–100, computed from quality and reviewCount (see utils/gemScore.ts)
+  // GemScore, 0–100, computed from quality and reviewCount (see domain/gemScore.ts)
   score: { type: Number },
   scoreTime: { type: Number }, // ms since epoch, same as Date.now()
   nicheness: { type: Number }, // 0–1, from reviewCount; fewer reviews = more niche
@@ -35,7 +35,7 @@ const gemSchema = new Schema({
   ratingCount: { type: Number }, // Number of Excavator users' ratings (see ratingModel.ts)
   ratingAverage: { type: Number }, // Average of the Excavator users' ratings, 1–5
   // What the GemScore uses instead: the same ratings weighted by their raters' credibility and their age
-  // (see utils/credibility.ts). ratingCount and ratingAverage stay as plain values, for display.
+  // (see domain/credibility.ts). ratingCount and ratingAverage stay as plain values, for display.
   credibleRatingAverage: { type: Number }, // Weighted average, 1–5
   credibleRatingWeight: { type: Number }, // Total weight: the ratings counted by credibility and age
   // Concurrent ratings: each rating takes the next ratingSeq after it is stored, and its totals are only

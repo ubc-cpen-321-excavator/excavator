@@ -1,19 +1,15 @@
+import { type Gem } from "../domain/gem";
+import { isValidCommentBody, isValidCommentId, type Comment } from "../domain/comment";
 import express, { type Request, type Response } from "express";
-import CommentService, {
-  COMMENT_LIST_DEFAULT,
-  COMMENT_LIST_MAX,
-  isValidCommentBody,
-  isValidCommentId,
-  type Comment,
-} from "../services/commentService";
-import { currentUser } from "../services/authService";
-import GemService, { GEM_NEARBY_RADIUS_DEFAULT_M, GEM_NEARBY_RADIUS_MAX_M, type Gem } from "../services/gemService";
+import CommentService, { COMMENT_LIST_DEFAULT, COMMENT_LIST_MAX } from "../services/commentService";
+import { currentUser } from "../services/userService";
+import GemService, { GEM_NEARBY_RADIUS_DEFAULT_M, GEM_NEARBY_RADIUS_MAX_M } from "../services/gemService";
 import type CommentFeedService from "../services/commentFeedService";
 import type { ParamsDictionary } from "express-serve-static-core";
 import { BadRequestError, InvalidCommentError } from "../errors";
 import { asyncHandler, methodNotAllowed } from "../utils/http";
 import { logError } from "../utils/log";
-import { authService } from "./authController";
+import { userService } from "./userController";
 import { commentFeedService, publishSafely } from "./feedController";
 import { bodyOf, gemNameParam, optionalNear, requireInt, type IntRange } from "./requestParams";
 
@@ -74,11 +70,11 @@ export function createCommentRouter(gemService: GemService, feed: CommentFeedSer
    *   `dateAdded` is the date it was posted, `YYYY-MM-DD` in UTC; `isCreator` is whether the signed-in user wrote it (so may delete it).
    *   `author` / `authorName` are absent on comments written before authors were recorded.
    * - 400 `{ message: 'Invalid Gem ID.' }`: `pk` is not a place ID; the DB is not queried.
-   * - 401 `{ message }`: not signed in (see `AuthService.reqJwt`).
+   * - 401 `{ message }`: not signed in (see `UserService.reqJwt`).
    * - 404 `{ message: 'No such Gem.' }`: no Gem has that place ID.
    * - 500 `{ message: 'Get comments failed.' }`: database error.
    */
-  commentRouter.get('/', authService.reqJwt, asyncHandler(async (req: Request<GemParams>, res: Response) => {
+  commentRouter.get('/', userService.reqJwt, asyncHandler(async (req: Request<GemParams>, res: Response) => {
     const gem = gemNameParam(req.params.pk);
     const userId = currentUser(req).id;
     const comments = await commentService.getComments(gem);
@@ -95,11 +91,11 @@ export function createCommentRouter(gemService: GemService, feed: CommentFeedSer
    *   (without `isCreator`, since the feed doesn't know who is listening).
    * - 400 `{ message: 'Invalid Gem ID.' }`: `pk` is not a place ID.
    * - 400 `{ message: 'Invalid comment body.' }`: `body` is missing, not a string, blank, over 256 characters, or has control characters.
-   * - 401 `{ message }`: not signed in (see `AuthService.reqJwt`).
+   * - 401 `{ message }`: not signed in (see `UserService.reqJwt`).
    * - 404 `{ message: 'No such Gem.' }`: no Gem has that place ID; nothing is stored.
    * - 500 `{ message: 'Add comment failed.' }`: database error.
    */
-  commentRouter.post('/', authService.reqJwt, asyncHandler(async (req: Request<GemParams>, res: Response) => {
+  commentRouter.post('/', userService.reqJwt, asyncHandler(async (req: Request<GemParams>, res: Response) => {
     const gem = gemNameParam(req.params.pk);
     const { body } = bodyOf(req);
     if (!isValidCommentBody(body)) throw new InvalidCommentError();
@@ -118,12 +114,12 @@ export function createCommentRouter(gemService: GemService, feed: CommentFeedSer
    * `/feed/comments` WebSocket near the Gem, as `{ type: 'comment.deleted', gem, commentId }`.
    * - 204: deleted.
    * - 400 `{ message: 'Invalid Gem ID.' }` / `{ message: 'Invalid comment ID.' }`: malformed `pk` / `commentId`.
-   * - 401 `{ message }`: not signed in (see `AuthService.reqJwt`).
+   * - 401 `{ message }`: not signed in (see `UserService.reqJwt`).
    * - 403 `{ message: 'Not your comment.' }`: someone else wrote it; nothing is deleted.
    * - 404 `{ message: 'No such Gem.' }` / `{ message: 'No such comment.' }`: no Gem has that place ID, or it has no such comment.
    * - 500 `{ message: 'Delete comment failed.' }`: database error.
    */
-  commentRouter.delete('/:commentId', authService.reqJwt, asyncHandler(async (req: Request<CommentParams>, res: Response) => {
+  commentRouter.delete('/:commentId', userService.reqJwt, asyncHandler(async (req: Request<CommentParams>, res: Response) => {
     const gem = gemNameParam(req.params.pk);
     const { commentId } = req.params;
     if (!isValidCommentId(commentId)) throw new BadRequestError('Invalid comment ID.');
@@ -160,10 +156,10 @@ export function createCommentsRouter(gemService: GemService): express.Router {
    * - 200 `[{ gem, comment }, ...]`: `gem` is the Gem JSON, `comment` is as `GET /gem/:pk/comments` returns it.
    * - 400 `{ message: 'Invalid location.' }`: only one of `lat` / `lng` given, or either out of range.
    * - 400 `{ message: 'Invalid radius.' }` / `{ message: 'Invalid limit.' }`: not a whole number in range.
-   * - 401 `{ message }`: not signed in (see `AuthService.reqJwt`).
+   * - 401 `{ message }`: not signed in (see `UserService.reqJwt`).
    * - 500 `{ message: 'Get comments failed.' }`: database error.
    */
-  commentsRouter.get('/newest', authService.reqJwt, asyncHandler(async (req, res) => {
+  commentsRouter.get('/newest', userService.reqJwt, asyncHandler(async (req, res) => {
     const near = optionalNear(req.query, NEAR_RADIUS_M);
     const limit = requireInt(req.query.limit, NEWEST_LIMIT, 'Invalid limit.');
 

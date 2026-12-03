@@ -1,8 +1,5 @@
+import { MAX_STARS, MIN_STARS } from "../domain/rating";
 import { Schema, model, type InferSchemaType } from "mongoose";
-
-/** Lowest and highest number of stars in a rating. */
-export const MIN_STARS = 1;
-export const MAX_STARS = 5;
 
 /**
  * A rating in the `ratings` collection: one user's 1–5 star rating of one Gem.

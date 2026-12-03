@@ -1,6 +1,6 @@
 import express from "express";
 import { InvalidPlaceTypeError } from "../errors";
-import { parsePlaceTypes } from "../services/gem";
+import { parsePlaceTypes } from "../domain/gem";
 import { asyncHandler, methodNotAllowed } from "../utils/http";
 import { gemService } from "./gemController";
 import { requireLocation } from "./requestParams";

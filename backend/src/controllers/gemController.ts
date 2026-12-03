@@ -9,8 +9,8 @@ import GemService, {
 } from "../services/gemService";
 import { NoSuchGemError } from "../errors";
 import { asyncHandler, methodNotAllowed } from "../utils/http";
-import { currentUser } from "../services/authService";
-import { authService } from "./authController";
+import { currentUser } from "../services/userService";
+import { userService } from "./userController";
 import { createCommentRouter } from "./commentController";
 import { createRatingRouter } from "./ratingController";
 import { feedService, publishSafely } from "./feedController";
@@ -67,14 +67,14 @@ gemRouter.get('/', asyncHandler(async (req, res) => {
  * - 201 the new Gem, with a `Location` header pointing at `GET /gem?name=…`.
  * - 400 `{ message: 'Invalid place name.' }`: `name` is missing or not `places/<place ID>`.
  * - 400 `{ message: 'Invalid location.' }`: `latitude` / `longitude` missing or out of range.
- * - 401 `{ message }`: not signed in (see `AuthService.reqJwt`).
+ * - 401 `{ message }`: not signed in (see `UserService.reqJwt`).
  * - 409 `{ message: 'Gem already exists.' }`: a Gem with that name exists; nothing changed.
  * - 422 `{ message: 'Place does not exist.' }`: Google Places has no such place.
  * - 422 `{ message: 'Too far from place.' }`: the place is more than 200 m from the user.
  * - 500 `{ message: 'Add Gem failed.' }`: database error.
  * - 502 `{ message: 'Google Places unavailable.' }`: Google Places failed; nothing is stored.
  */
-gemRouter.post('/', authService.reqJwt, asyncHandler(async (req, res) => {
+gemRouter.post('/', userService.reqJwt, asyncHandler(async (req, res) => {
   const { name, latitude, longitude } = bodyOf(req);
   const gemName = requireGemName(name, 'Invalid place name.');
   const userLocation = requireLocation(latitude, longitude);

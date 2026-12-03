@@ -1,6 +1,6 @@
 import type { Request } from "express";
 import { BadRequestError } from "../errors";
-import { gemNameFromPlaceId, isValidGemName } from "../services/gem";
+import { gemNameFromPlaceId, isValidGemName } from "../domain/gem";
 import { toBounds, toIntInRange, toLatLng, type Bounds, type LatLng } from "../utils/geo";
 
 /*

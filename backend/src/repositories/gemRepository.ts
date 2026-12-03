@@ -1,14 +1,12 @@
 import { GemModel, type GemDoc, type GemInput } from "../models/gemModel";
 import { definedOnly, nonEmpty, orUndefined } from "../utils/defined";
 import { type Bounds, type LatLng } from "../utils/geo";
-import { Gem, Place } from "./gem";
+import { Gem, Place } from "../domain/gem";
+import { isDuplicateKeyError } from "./mongoErrors";
 import { GemExistsError } from "../errors";
 
 /** Earth's radius in metres, as MongoDB uses to turn a `$centerSphere` radius into radians. */
 const EARTH_RADIUS_M = 6_378_100;
-
-/** MongoDB's error code for a unique index violation. */
-const MONGO_DUPLICATE_KEY = 11000;
 
 /**
  * Maps a Gem to the document stored in Mongo.
@@ -127,7 +125,7 @@ function withinFilter(near: { center: LatLng; radius: number }): Record<string, 
 /**
  * Stores Gems in the `gems` collection. Does no validation; `GemService` does that.
  */
-export class GemRepo {
+export class GemRepository {
 
   /**
    * Stores a new Gem, never overwriting one.
@@ -141,7 +139,7 @@ export class GemRepo {
     try {
       await GemModel.create(toDoc(gem, photoName));
     } catch (err) {
-      if ((err as { code?: unknown } | null)?.code === MONGO_DUPLICATE_KEY) {
+      if (isDuplicateKeyError(err)) {
         throw new GemExistsError();
       }
       throw err;

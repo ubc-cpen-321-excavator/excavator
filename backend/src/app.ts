@@ -3,7 +3,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import { gemRouter, gemService } from './controllers/gemController';
 import { createCommentsRouter } from './controllers/commentController';
 import { placeRouter } from './controllers/placeController';
-import { authRouter } from './controllers/authController';
+import { userRouter } from './controllers/userController';
 import { favoriteRouter } from './controllers/favoriteController';
 import { HttpError } from "./errors";
 import { logError } from "./utils/log";
@@ -25,7 +25,7 @@ export function createApp(): Express {
 
   app.use('/user/favorites', favoriteRouter);
 
-  app.use('/user', authRouter);
+  app.use('/user', userRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ message: 'Not Found' });

@@ -26,6 +26,6 @@ export const env = {
   google_client_secret: process.env.GOOGLE_CLIENT_SECRET ?? '',
   // Google API key with Places API (New) enabled. Without it, the Places client falls back to Application Default Credentials.
   google_api_key: process.env.GOOGLE_API_KEY,
-  // How often raters' credibility is recomputed and every rated Gem rescored (utils/credibility.ts); 1 hour by default.
+  // How often raters' credibility is recomputed and every rated Gem rescored (domain/credibility.ts); 1 hour by default.
   credibility_interval_ms: positiveInt(process.env.CREDIBILITY_INTERVAL_MS) ?? 60 * 60 * 1000,
 } as const;

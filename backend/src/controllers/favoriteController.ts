@@ -1,9 +1,9 @@
 import express, { type Request, type Response } from "express";
-import { currentUser } from "../services/authService";
+import { currentUser } from "../services/userService";
 import FavoriteService from "../services/favoriteService";
 import { NotFoundError } from "../errors";
 import { asyncHandler, methodNotAllowed } from "../utils/http";
-import { authService } from "./authController";
+import { userService } from "./userController";
 import { gemService } from "./gemController";
 import { bodyOf, gemNameParam, requireGemName } from "./requestParams";
 
@@ -12,7 +12,7 @@ export const favoriteRouter = express.Router();
 
 const favoriteService = new FavoriteService(gemService);
 
-favoriteRouter.use(authService.reqJwt);
+favoriteRouter.use(userService.reqJwt);
 
 /**
  * GET /user/favorites
@@ -20,7 +20,7 @@ favoriteRouter.use(authService.reqJwt);
  * Gets the signed-in user's favorite Gems, most recently added first. Each Gem has `imageUrl`: a
  * short-lived 400 px thumbnail URL from Google, fetched in parallel, or `null` if it has none or getting it failed.
  * - 200 `[Gem & { imageUrl }, ...]`: `[]` if there are none. `Cache-Control: no-store` (the image URLs expire).
- * - 401 `{ message }`: not signed in (see `AuthService.reqJwt`).
+ * - 401 `{ message }`: not signed in (see `UserService.reqJwt`).
  * - 500 `{ message: 'Get favorites failed.' }`: database error.
  */
 favoriteRouter.get('/', asyncHandler(async (req, res) => {

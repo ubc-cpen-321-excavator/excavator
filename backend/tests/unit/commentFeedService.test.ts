@@ -1,7 +1,8 @@
+import { Gem, Place } from '../../src/domain/gem';
+import { Comment } from '../../src/domain/comment';
 import CommentFeedService from '../../src/services/commentFeedService';
-import { Comment } from '../../src/services/commentService';
+
 import type { FeedClient } from '../../src/services/feedService';
-import { Gem, Place } from '../../src/services/gemService';
 
 /** A client that records what it receives. */
 function recordingClient(): FeedClient & { received: unknown[] } {

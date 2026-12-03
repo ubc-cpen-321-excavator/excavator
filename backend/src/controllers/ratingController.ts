@@ -1,11 +1,12 @@
+import { isValidStars } from "../domain/rating";
 import express, { type Request, type Response } from "express";
-import { currentUser } from "../services/authService";
+import { currentUser } from "../services/userService";
 import type GemService from "../services/gemService";
-import RatingService, { isValidStars } from "../services/ratingService";
+import RatingService from "../services/ratingService";
 import type { ParamsDictionary } from "express-serve-static-core";
 import { InvalidStarsError, NotFoundError } from "../errors";
 import { asyncHandler, methodNotAllowed } from "../utils/http";
-import { authService } from "./authController";
+import { userService } from "./userController";
 import { feedService, publishSafely } from "./feedController";
 import { bodyOf, gemNameParam } from "./requestParams";
 
@@ -25,7 +26,7 @@ export function createRatingRouter(gemService: GemService): express.Router {
   const ratingRouter = express.Router({ mergeParams: true });
   const ratingService = new RatingService(gemService);
 
-  ratingRouter.use(authService.reqJwt);
+  ratingRouter.use(userService.reqJwt);
 
   /**
    * GET /gem/:pk/rating
