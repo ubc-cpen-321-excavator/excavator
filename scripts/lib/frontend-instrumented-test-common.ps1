@@ -179,6 +179,8 @@ $script:E2ERunner = 'androidx.test.runner.AndroidJUnitRunner'
 $script:E2EDefaultBackendUrl = 'http://10.0.2.2:3000'   # same default as app\build.gradle.kts
 $script:E2EPollSeconds = 5
 $script:E2ESeedBlocked = 'blocked: waiting for the seed script'
+# Runs after every other test class: its last test signs the test account out.
+$script:E2ELastClass = 'SignOutE2ETest'
 $script:E2ELocationPermissions = @('android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION')
 # Result labels. A crash or a missing result is never reported as a plain FAIL.
 $script:E2ECrashed = 'CRASH (process died)'
@@ -393,13 +395,16 @@ function Test-E2EDeviceConnected {
     return ((Invoke-E2EAdb @('get-state')) -join '').Trim() -ceq 'device'
 }
 
-# Returns "package.Class#method" for every @Test, in file order.
+# Returns "package.Class#method" for every @Test, in file order, except that the tests of
+# E2ELastClass come after all the others.
 function Get-E2ETests {
     $tests = @()
+    $last = @()
     foreach ($file in $script:TestFiles) {
         $lines = @(Get-Content $file)
         if (-not ($lines | Where-Object { $_ -match '^\s*@Test' })) { continue }
         $class = Get-KotlinTestClass $file
+        $runsLast = $class.EndsWith(".$($script:E2ELastClass)", [System.StringComparison]::Ordinal)
         $pending = $false
         foreach ($line in $lines) {
             if ($line -match '^\s*@Test') {
@@ -407,12 +412,12 @@ function Get-E2ETests {
                 continue
             }
             if ($pending -and $line -match 'fun\s+([A-Za-z0-9_]+)') {
-                $tests += "$class#$($Matches[1])"
+                if ($runsLast) { $last += "$class#$($Matches[1])" } else { $tests += "$class#$($Matches[1])" }
                 $pending = $false
             }
         }
     }
-    return $tests
+    return $tests + $last
 }
 
 # Reads one test's `am instrument` output. The "blocked" message is checked first, so a blocked test is
