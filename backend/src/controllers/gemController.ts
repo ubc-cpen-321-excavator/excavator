@@ -6,21 +6,29 @@ import GemService, {
   GEM_NEARBY_RADIUS_MAX_M,
   GEM_PHOTO_WIDTH_DEFAULT_PX,
   GEM_PHOTO_WIDTH_MAX_PX,
-  GemExistsError,
-  InvalidPlaceError,
-  PlacesUnavailableError,
-  TooFarError,
-  gemNameFromPlaceId,
-  isValidGemName,
 } from "../services/gemService";
-import { toBounds, toIntInRange, toLatLng, type LatLng } from "../utils/geo";
+import { NoSuchGemError } from "../errors";
 import { asyncHandler, methodNotAllowed } from "../utils/http";
 import { currentUser } from "../services/authService";
-import { logError } from "../utils/log";
 import { authService } from "./authController";
 import { createCommentRouter } from "./commentController";
 import { createRatingRouter } from "./ratingController";
-import { feedService } from "./feedController";
+import { feedService, publishSafely } from "./feedController";
+import {
+  bodyOf,
+  gemNameParam,
+  optionalNear,
+  requireBounds,
+  requireGemName,
+  requireInt,
+  requireLocation,
+  type IntRange,
+} from "./requestParams";
+
+/** `limit` of the Gem lists, `radius` of the nearby and newest Gems in metres, and a photo's `maxWidth` in pixels. */
+const LIST_LIMIT: IntRange = { fallback: GEM_LIST_DEFAULT, min: 1, max: GEM_LIST_MAX };
+const NEARBY_RADIUS_M: IntRange = { fallback: GEM_NEARBY_RADIUS_DEFAULT_M, min: 1, max: GEM_NEARBY_RADIUS_MAX_M };
+const PHOTO_WIDTH_PX: IntRange = { fallback: GEM_PHOTO_WIDTH_DEFAULT_PX, min: 1, max: GEM_PHOTO_WIDTH_MAX_PX };
 
 /** Routes mounted at `/gem`. */
 export const gemRouter = express.Router();
@@ -42,27 +50,12 @@ gemRouter.use('/:pk/rating', createRatingRouter(gemService));
  * - 404 `{ message: 'No such Gem.' }`: no Gem has that name.
  * - 500 `{ message: 'Get Gem failed.' }`: database error.
  */
-gemRouter.get('/', (req, res) => {
-  const { name } = req.query;
-  if (!isValidGemName(name)) {
-    res.status(400).json({ message: 'Invalid Gem name.' });
-    return;
-  }
-
-  gemService.getGem(name)
-    .then(gem => {
-      if (!gem) {
-        res.status(404).json({ message: 'No such Gem.' });
-        return;
-      }
-
-      res.json(gem);
-    })
-    .catch((err: unknown) => {
-      logError('Get Gem failed', err);
-      res.status(500).json({ message: 'Get Gem failed.' });
-    });
-});
+gemRouter.get('/', asyncHandler(async (req, res) => {
+  const name = requireGemName(req.query.name, 'Invalid Gem name.');
+  const gem = await gemService.getGem(name);
+  if (!gem) throw new NoSuchGemError();
+  res.json(gem);
+}, 'Get Gem failed.'));
 
 /**
  * POST /gem with JSON body `{ name: 'places/<place ID>', latitude, longitude }`
@@ -82,58 +75,19 @@ gemRouter.get('/', (req, res) => {
  * - 502 `{ message: 'Google Places unavailable.' }`: Google Places failed; nothing is stored.
  */
 gemRouter.post('/', authService.reqJwt, asyncHandler(async (req, res) => {
-  const { name, latitude, longitude } = (req.body ?? {}) as { name?: unknown; latitude?: unknown; longitude?: unknown };
-  if (!isValidGemName(name)) {
-    res.status(400).json({ message: 'Invalid place name.' });
-    return;
-  }
+  const { name, latitude, longitude } = bodyOf(req);
+  const gemName = requireGemName(name, 'Invalid place name.');
+  const userLocation = requireLocation(latitude, longitude);
 
-  const userLocation = toLatLng(latitude, longitude);
-  if (!userLocation) {
-    res.status(400).json({ message: 'Invalid location.' });
-    return;
-  }
-
-  try {
-    const gem = await gemService.addGem(name, currentUser(req).id, userLocation);
-
-    // The Gem is stored either way, so a feed failure must not fail the request.
-    try {
-      feedService.publishGemAdded(gem);
-    } catch (err) {
-      logError('Live feed publish failed', err);
-    }
-
-    res.status(201).location(`/gem?name=${encodeURIComponent(gem.name)}`).json(gem);
-  } catch (err) {
-    if (err instanceof GemExistsError) {
-      res.status(409).json({ message: 'Gem already exists.' });
-      return;
-    }
-    // Well-formed request whose content can't be accepted, so 422 rather than 400 or 404
-    if (err instanceof InvalidPlaceError) {
-      res.status(422).json({ message: 'Place does not exist.' });
-      return;
-    }
-    if (err instanceof TooFarError) {
-      res.status(422).json({ message: 'Too far from place.' });
-      return;
-    }
-    if (err instanceof PlacesUnavailableError) {
-      logError('Add Gem failed, Google Places', err.cause);
-      res.status(502).json({ message: 'Google Places unavailable.' });
-      return;
-    }
-
-    logError('Add Gem failed', err);
-    res.status(500).json({ message: 'Add Gem failed.' });
-  }
-}));
+  const gem = await gemService.addGem(gemName, currentUser(req).id, userLocation);
+  publishSafely(() => { feedService.publishGemAdded(gem); });
+  res.status(201).location(`/gem?name=${encodeURIComponent(gem.name)}`).json(gem);
+}, 'Add Gem failed.'));
 
 /**
  * GET /gem/nearby?lat=…&lng=…[&radius=metres][&limit=n]
  *
- * Gets the Gems around a point, nearest first. For the discovery map and the dashboard.
+ * Gets the Gems around a point, nearest first. For the discovery map.
  * `radius` defaults to 5000 (max 50000); `limit` defaults to 20 (max 50).
  * - 200 `[Gem, ...]`
  * - 400 `{ message: 'Invalid location.' }`: `lat` / `lng` missing or out of range.
@@ -141,36 +95,16 @@ gemRouter.post('/', authService.reqJwt, asyncHandler(async (req, res) => {
  * - 500 `{ message: 'Get Gems failed.' }`: database error.
  */
 gemRouter.get('/nearby', asyncHandler(async (req, res) => {
-  const center = toLatLng(req.query.lat, req.query.lng);
-  if (!center) {
-    res.status(400).json({ message: 'Invalid location.' });
-    return;
-  }
-
-  const radius = toIntInRange(req.query.radius, GEM_NEARBY_RADIUS_DEFAULT_M, 1, GEM_NEARBY_RADIUS_MAX_M);
-  if (radius === undefined) {
-    res.status(400).json({ message: 'Invalid radius.' });
-    return;
-  }
-
-  const limit = toIntInRange(req.query.limit, GEM_LIST_DEFAULT, 1, GEM_LIST_MAX);
-  if (limit === undefined) {
-    res.status(400).json({ message: 'Invalid limit.' });
-    return;
-  }
-
-  try {
-    res.json(await gemService.getNearbyGems(center, radius, limit));
-  } catch (err) {
-    logError('Get nearby Gems failed', err);
-    res.status(500).json({ message: 'Get Gems failed.' });
-  }
-}));
+  const center = requireLocation(req.query.lat, req.query.lng);
+  const radius = requireInt(req.query.radius, NEARBY_RADIUS_M, 'Invalid radius.');
+  const limit = requireInt(req.query.limit, LIST_LIMIT, 'Invalid limit.');
+  res.json(await gemService.getNearbyGems(center, radius, limit));
+}, 'Get Gems failed.'));
 
 /**
  * GET /gem/within?south=…&west=…&north=…&east=…[&limit=n]
  *
- * Gets the Gems inside a map viewport, highest GemScore first. For the discovery map.
+ * Gets the Gems inside a map viewport, highest GemScore first.
  * The viewport must not cross the antimeridian (west < east). `limit` defaults to 20 (max 50).
  * - 200 `[Gem, ...]`
  * - 400 `{ message: 'Invalid bounds.' }`: a value missing or out of range, south >= north, or west >= east.
@@ -179,25 +113,10 @@ gemRouter.get('/nearby', asyncHandler(async (req, res) => {
  */
 gemRouter.get('/within', asyncHandler(async (req, res) => {
   const { south, west, north, east } = req.query;
-  const bounds = toBounds(south, west, north, east);
-  if (!bounds) {
-    res.status(400).json({ message: 'Invalid bounds.' });
-    return;
-  }
-
-  const limit = toIntInRange(req.query.limit, GEM_LIST_DEFAULT, 1, GEM_LIST_MAX);
-  if (limit === undefined) {
-    res.status(400).json({ message: 'Invalid limit.' });
-    return;
-  }
-
-  try {
-    res.json(await gemService.getGemsWithin(bounds, limit));
-  } catch (err) {
-    logError('Get Gems within bounds failed', err);
-    res.status(500).json({ message: 'Get Gems failed.' });
-  }
-}));
+  const bounds = requireBounds(south, west, north, east);
+  const limit = requireInt(req.query.limit, LIST_LIMIT, 'Invalid limit.');
+  res.json(await gemService.getGemsWithin(bounds, limit));
+}, 'Get Gems failed.'));
 
 /**
  * GET /gem/newest[?lat=…&lng=…[&radius=metres]][&limit=n]
@@ -212,37 +131,10 @@ gemRouter.get('/within', asyncHandler(async (req, res) => {
  * - 500 `{ message: 'Get Gems failed.' }`: database error.
  */
 gemRouter.get('/newest', asyncHandler(async (req, res) => {
-  const { lat, lng } = req.query;
-  let near: { center: LatLng; radius: number } | undefined;
-  if (lat !== undefined || lng !== undefined) {
-    const center = toLatLng(lat, lng);
-    if (!center) {
-      res.status(400).json({ message: 'Invalid location.' });
-      return;
-    }
-
-    const radius = toIntInRange(req.query.radius, GEM_NEARBY_RADIUS_DEFAULT_M, 1, GEM_NEARBY_RADIUS_MAX_M);
-    if (radius === undefined) {
-      res.status(400).json({ message: 'Invalid radius.' });
-      return;
-    }
-    near = { center, radius };
-  }
-
-  const limit = toIntInRange(req.query.limit, GEM_LIST_DEFAULT, 1, GEM_LIST_MAX);
-  if (limit === undefined) {
-    res.status(400).json({ message: 'Invalid limit.' });
-    return;
-  }
-
-  try {
-    const gems = await gemService.getNewestGemsWithImages(limit, near);
-    res.set('Cache-Control', 'no-store').json(gems);
-  } catch (err) {
-    logError('Get newest Gems failed', err);
-    res.status(500).json({ message: 'Get Gems failed.' });
-  }
-}));
+  const near = optionalNear(req.query, NEARBY_RADIUS_M);
+  const limit = requireInt(req.query.limit, LIST_LIMIT, 'Invalid limit.');
+  res.set('Cache-Control', 'no-store').json(await gemService.getNewestGemsWithImages(limit, near));
+}, 'Get Gems failed.'));
 
 /**
  * GET /gem/:pk/photo[?maxWidth=px]
@@ -258,38 +150,14 @@ gemRouter.get('/newest', asyncHandler(async (req, res) => {
  * - 502 `{ message: 'Google Places unavailable.' }`: Google Places failed, or gave a URL not on a Google photo host.
  */
 gemRouter.get('/:pk/photo', asyncHandler(async (req: Request<{ pk: string }>, res: Response) => {
-  const name = gemNameFromPlaceId(req.params.pk);
-  if (!name) {
-    res.status(400).json({ message: 'Invalid Gem ID.' });
-    return;
-  }
+  const name = gemNameParam(req.params.pk);
+  const maxWidth = requireInt(req.query.maxWidth, PHOTO_WIDTH_PX, 'Invalid width.');
 
-  const maxWidth = toIntInRange(req.query.maxWidth, GEM_PHOTO_WIDTH_DEFAULT_PX, 1, GEM_PHOTO_WIDTH_MAX_PX);
-  if (maxWidth === undefined) {
-    res.status(400).json({ message: 'Invalid width.' });
-    return;
-  }
-
-  try {
-    const gem = await gemService.getGem(name);
-    if (!gem) {
-      res.status(404).json({ message: 'No such Gem.' });
-      return;
-    }
-
-    const imageUrl = await gemService.getPhotoUri(gem, maxWidth);
-    res.set('Cache-Control', 'no-store').json({ imageUrl: imageUrl ?? null });
-  } catch (err) {
-    if (err instanceof PlacesUnavailableError) {
-      logError('Get Gem photo failed, Google Places', err.cause);
-      res.status(502).json({ message: 'Google Places unavailable.' });
-      return;
-    }
-
-    logError('Get Gem photo failed', err);
-    res.status(500).json({ message: 'Get photo failed.' });
-  }
-}));
+  const gem = await gemService.getGem(name);
+  if (!gem) throw new NoSuchGemError();
+  const imageUrl = await gemService.getPhotoUri(gem, maxWidth);
+  res.set('Cache-Control', 'no-store').json({ imageUrl: imageUrl ?? null });
+}, 'Get photo failed.'));
 
 // Other methods on these paths
 gemRouter.all('/', methodNotAllowed(['GET', 'POST']));

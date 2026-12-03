@@ -1,3 +1,4 @@
+import { errorHandler } from '../../src/app';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
@@ -51,6 +52,8 @@ describe('Unmocked: login check', () => {
     app.get('/me', authService.reqJwt, (req, res) => {
       res.json({ id: req.user?.id, displayName: req.user?.getDisplayName() });
     });
+    // The app's error handler turns reqJwt's errors into responses, as in the real app.
+    app.use(errorHandler);
     return app;
   }
 

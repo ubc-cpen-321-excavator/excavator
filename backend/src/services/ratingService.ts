@@ -1,7 +1,8 @@
 import { MAX_STARS, MIN_STARS, RatingModel } from "../models/ratingModel";
 import { UserModel } from "../models/userModel";
 import { computeCredibility, weightedRating, type RatingInput } from "../utils/credibility";
-import GemService, { NoSuchGemError, type Gem } from "./gemService";
+import { InvalidStarsError, NoSuchGemError } from "../errors";
+import GemService, { type Gem } from "./gemService";
 
 /**
  * Checks a rating a user wants to give.
@@ -11,14 +12,6 @@ import GemService, { NoSuchGemError, type Gem } from "./gemService";
  */
 export function isValidStars(stars: unknown): stars is number {
   return typeof stars === 'number' && (stars % 0.5 == 0) && stars >= MIN_STARS && stars <= MAX_STARS;
-}
-
-/** Thrown when `stars` fails `isValidStars`. The client's fault (400). */
-export class InvalidStarsError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'InvalidStarsError';
-  }
 }
 
 /** What `RatingService.updateCredibility` did. */
@@ -64,10 +57,10 @@ class RatingService {
    */
   async rate(userId: string, gem: string, stars: number): Promise<Gem> {
     if (!isValidStars(stars)) {
-      throw new InvalidStarsError('Invalid stars.');
+      throw new InvalidStarsError();
     }
     if (!(await this.gemService.hasGem(gem))) {
-      throw new NoSuchGemError('No such Gem.');
+      throw new NoSuchGemError();
     }
 
     await this.repo.set(gem, userId, stars);
@@ -137,7 +130,7 @@ class RatingService {
    */
   async getRating(userId: string, gem: string): Promise<number | undefined> {
     if (!(await this.gemService.hasGem(gem))) {
-      throw new NoSuchGemError('No such Gem.');
+      throw new NoSuchGemError();
     }
 
     return this.repo.get(gem, userId);

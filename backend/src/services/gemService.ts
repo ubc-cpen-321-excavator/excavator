@@ -6,13 +6,14 @@ import type { WeightedRating } from "../utils/credibility";
 import { distanceMeters, type Bounds, type LatLng } from "../utils/geo";
 import { Gem, MAX_PLACE_TYPES, isValidGemName, isValidPlaceType, type PlaceCandidate } from "./gem";
 import {
+  BadRequestError,
   GemExistsError,
-  InvalidPlaceError,
   InvalidPlaceTypeError,
   NoSuchGemError,
+  NoSuchPlaceError,
   PlacesUnavailableError,
   TooFarError,
-} from "./gemErrors";
+} from "../errors";
 import { GemRepo, type StoredGem } from "./gemRepo";
 import {
   GRPC_INVALID_ARGUMENT,
@@ -41,14 +42,6 @@ export {
   parsePlaceTypes,
   type PlaceCandidate,
 } from "./gem";
-export {
-  GemExistsError,
-  InvalidPlaceError,
-  InvalidPlaceTypeError,
-  NoSuchGemError,
-  PlacesUnavailableError,
-  TooFarError,
-} from "./gemErrors";
 
 /** Default and largest width of a Gem photo, in pixels (Google allows up to 4800). */
 export const GEM_PHOTO_WIDTH_DEFAULT_PX = 800;
@@ -107,7 +100,7 @@ class GemService {
    *
    * @param name Google Places resource name, `places/<place ID>`.
    * @returns the place (with display name, primary type and description when Google has them) and its rating.
-   * @throws `InvalidPlaceError` if Google has no such place, or returns it without a name or location.
+   * @throws `NoSuchPlaceError` if Google has no such place, or returns it without a name or location.
    * @throws `PlacesUnavailableError` for anything else (network, quota, credentials).
    */
   private async getPlace(name: string): Promise<PlaceLookup> {
@@ -119,7 +112,7 @@ class GemService {
       );
     } catch (err) {
       if (isNoSuchPlaceError(err)) {
-        throw new InvalidPlaceError('No such place.');
+        throw new NoSuchPlaceError();
       }
       throw new PlacesUnavailableError('Place lookup failed.', { cause: err });
     }
@@ -135,19 +128,19 @@ class GemService {
    * @param userLocation where the user is; the place must be within `MAX_ADD_DISTANCE_M` of it.
    * @returns the new Gem, with `quality` (Google rating), `reviewCount`, nicheness and GemScore set,
    *   and the name of the place's first photo, if it has one.
-   * @throws `InvalidPlaceError` if `name` is malformed or not a real place.
+   * @throws `BadRequestError` if `name` is malformed; `NoSuchPlaceError` if it is not a real place.
    * @throws `TooFarError` if the place is too far from the user.
    * @constructs `Gem`
    */
   private async newGem(name: string, addedBy: string, userLocation: LatLng): Promise<{ gem: Gem; photoName: string | undefined }> {
     if (!isValidGemName(name)) {
-      throw new InvalidPlaceError('Invalid place name.');
+      throw new BadRequestError('Invalid place name.');
     }
 
     const { place, rating, reviewCount, photoName } = await this.getPlace(name);
 
     if (distanceMeters(userLocation, place) > MAX_ADD_DISTANCE_M) {
-      throw new TooFarError('Too far from place.');
+      throw new TooFarError();
     }
 
     const gem = new Gem(name, place, addedBy);
@@ -194,19 +187,19 @@ class GemService {
    * @param userLocation where the user is; the place must be within `MAX_ADD_DISTANCE_M` of it.
    * @returns the new, scored Gem.
    * @throws `GemExistsError` if a Gem with that name already exists (also when two users add it at once); nothing changes.
-   * @throws `InvalidPlaceError` if `name` is malformed or not a real place; nothing is stored.
+   * @throws `BadRequestError` if `name` is malformed; `NoSuchPlaceError` if it is not a real place; nothing is stored.
    * @throws `TooFarError` if the place is too far from the user; nothing is stored.
    * @throws `PlacesUnavailableError` if Google Places fails; nothing is stored.
    * @throws the database error for anything else.
    */
   async addGem(name: string, addedBy: string, userLocation: LatLng): Promise<Gem> {
     if (!isValidGemName(name)) {
-      throw new InvalidPlaceError('Invalid place name.');
+      throw new BadRequestError('Invalid place name.');
     }
 
     // Checked first to skip the Google lookup; the unique index in `insert` settles races.
     if (await this.repo.has(name)) {
-      throw new GemExistsError('Gem already exists.');
+      throw new GemExistsError();
     }
 
     const { gem, photoName } = await this.newGem(name, addedBy, userLocation);
@@ -226,7 +219,7 @@ class GemService {
   async nextRatingSeq(name: string): Promise<number> {
     const seq = await this.repo.nextRatingSeq(name);
     if (seq === undefined) {
-      throw new NoSuchGemError('No such Gem.');
+      throw new NoSuchGemError();
     }
 
     return seq;
@@ -251,7 +244,7 @@ class GemService {
   ): Promise<Gem> {
     const gem = await this.getGem(name);
     if (!gem) {
-      throw new NoSuchGemError('No such Gem.');
+      throw new NoSuchGemError();
     }
 
     gem.setAppRatings(count, average);
@@ -263,7 +256,7 @@ class GemService {
 
     const current = await this.getGem(name);
     if (!current) {
-      throw new NoSuchGemError('No such Gem.');
+      throw new NoSuchGemError();
     }
     return current;
   }
@@ -315,7 +308,7 @@ class GemService {
    */
   async findNearbyPlaces(location: LatLng, types: string[] = []): Promise<PlaceCandidate[]> {
     if (types.length > MAX_PLACE_TYPES || !types.every(isValidPlaceType)) {
-      throw new InvalidPlaceTypeError('Invalid place type.');
+      throw new InvalidPlaceTypeError();
     }
 
     let res;
@@ -331,7 +324,7 @@ class GemService {
       );
     } catch (err) {
       if ((err as { code?: unknown } | null)?.code === GRPC_INVALID_ARGUMENT) {
-        throw new InvalidPlaceTypeError('Unknown place type.');
+        throw new InvalidPlaceTypeError();
       }
       throw new PlacesUnavailableError('Nearby search failed.', { cause: err });
     }
@@ -421,7 +414,9 @@ class GemService {
     try {
       return (await this.photoUriFrom(gem, stored, GEM_THUMBNAIL_WIDTH_PX)) ?? null;
     } catch (err) {
-      logError(`Get Gem thumbnail failed for ${gem.name}`, err instanceof PlacesUnavailableError ? err.cause ?? err : err);
+      // A list still loads without one Gem's photo; any other error fails the list.
+      if (!(err instanceof PlacesUnavailableError)) throw err;
+      logError(`Get Gem thumbnail failed for ${gem.name}`, err.cause ?? err);
       return null;
     }
   }

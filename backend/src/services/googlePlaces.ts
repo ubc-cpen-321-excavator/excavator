@@ -2,7 +2,7 @@ import type { protos } from "@googlemaps/places";
 import { nonEmpty } from "../utils/defined";
 import { distanceMeters, type LatLng } from "../utils/geo";
 import { Place, isValidGemName, type PlaceCandidate } from "./gem";
-import { InvalidPlaceError } from "./gemErrors";
+import { NoSuchPlaceError } from "../errors";
 
 /**
  * What `GemService` asks Google Places for, and how Google's answers map to Excavator's types.
@@ -114,13 +114,13 @@ export function isNoSuchPlaceError(err: unknown): boolean {
  *
  * @param gPlace the place from Google Places.
  * @returns the place (with display name, primary type and description when Google has them) and its rating.
- * @throws `InvalidPlaceError` if Google returned it without a name or location.
+ * @throws `NoSuchPlaceError` if Google returned it without a name or location.
  */
 export function lookupFromGoogle(gPlace: GooglePlace): PlaceLookup {
   const location = locationFromGoogle(gPlace);
   const name = nonEmpty(gPlace.name);
   if (name === undefined || location === undefined) {
-    throw new InvalidPlaceError('Invalid response from Google Map.');
+    throw new NoSuchPlaceError();
   }
 
   const place = new Place(name, location.latitude, location.longitude);

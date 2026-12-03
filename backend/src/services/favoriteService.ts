@@ -1,19 +1,12 @@
 import { FavoriteModel, type FavoriteDoc } from "../models/favoriteModel";
-import GemService, { NoSuchGemError, type Gem, type GemWithImage } from "./gemService";
+import { NoSuchGemError, TooManyFavoritesError } from "../errors";
+import GemService, { type Gem, type GemWithImage } from "./gemService";
 
 /** Most favorites one user can have; well above normal use, but bounds the list and the storage. */
 export const MAX_FAVORITES = 500;
 
 /** MongoDB's error code for a unique index violation. */
 const MONGO_DUPLICATE_KEY = 11000;
-
-/** Thrown when a user who already has `MAX_FAVORITES` favorites adds another (409). */
-export class TooManyFavoritesError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'TooManyFavoritesError';
-  }
-}
 
 /**
  * Adds, removes and lists a user's favorite Gems.
@@ -54,7 +47,7 @@ class FavoriteService {
   async addFavorite(userId: string, gem: string): Promise<{ added: boolean; gem: Gem }> {
     const stored = await this.gemService.getGem(gem);
     if (!stored) {
-      throw new NoSuchGemError('No such Gem.');
+      throw new NoSuchGemError();
     }
 
     if (await this.repo.has(userId, gem)) {
@@ -63,7 +56,7 @@ class FavoriteService {
 
     // Checked before inserting; two adds racing at the limit could go one over, which is harmless.
     if (await this.repo.countByUser(userId) >= MAX_FAVORITES) {
-      throw new TooManyFavoritesError('Too many favorites.');
+      throw new TooManyFavoritesError();
     }
 
     return { added: await this.repo.insert(userId, gem), gem: stored };

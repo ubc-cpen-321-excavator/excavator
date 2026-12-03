@@ -2,6 +2,7 @@ import { OAuth2Client } from "google-auth-library";
 import type { NextFunction, Request, Response } from 'express';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { env } from '../config/env'
+import { InvalidDisplayNameError, InvalidTokenError, ServerError, UnauthorizedError } from "../errors";
 import { UserModel, type UserDoc, type UserInput } from "../models/userModel";
 import { definedOnly, nonEmpty } from "../utils/defined";
 import { logError } from "../utils/log";
@@ -83,22 +84,6 @@ export function currentUser(req: Request): User {
   return req.user;
 }
 
-/** Thrown when a Google ID token is invalid, expired, or carries no account ID. The client's fault (401). */
-export class InvalidTokenError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'InvalidTokenError';
-  }
-}
-
-/** Thrown when a display name fails `isValidDisplayName`. The client's fault (400). */
-export class InvalidDisplayNameError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'InvalidDisplayNameError';
-  }
-}
-
 /**
  * Checks a display name a user wants to set.
  *
@@ -176,13 +161,14 @@ class AuthService {
         audience: env.google_client_id
       });
     } catch (err) {
+      // verifyIdToken only fails because of the token (or Google's certificates), so the login fails as a 401.
       logError('idToken rejected', err);
-      throw new InvalidTokenError('idToken rejected.');
+      throw new InvalidTokenError({ cause: err });
     }
 
     const payload = ticket.getPayload();
     if (!payload?.sub) { // requires 'openid' in client req. scope
-      throw new InvalidTokenError(`Invalid Google Account info.`);
+      throw new InvalidTokenError();
     }
 
     // Names require 'profile' in client req. scope. Read as `unknown` since they come from Google;
@@ -220,37 +206,35 @@ class AuthService {
    * ```http
    * Authorization: Bearer <token>
    * ```
-   * Answers 401 `{ message }` if the header is missing, the token is invalid or expired, or the user
-   * no longer exists, and 500 if the database fails.
+   * Passes a 401 `UnauthorizedError` to the app's error handler if the header is missing, the token is
+   * invalid or expired, or the user no longer exists, and a 500 `ServerError` if the database fails.
    */
-  reqJwt = (req: Request, res: Response, next: NextFunction): void => {
+  reqJwt = (req: Request, _res: Response, next: NextFunction): void => {
     const auth = req.headers.authorization;
-
     if (!auth?.startsWith(BEARER_PREFIX)) {
-      res.status(401).json({ message: 'Unauthorized request.' });
+      next(new UnauthorizedError('Unauthorized request.'));
       return;
     }
 
-    const token = auth.slice(BEARER_PREFIX.length).trim();
-
     let userId: string | undefined;
     try {
-      const payload = jwt.verify(token, this.secret());
+      const payload = jwt.verify(auth.slice(BEARER_PREFIX.length).trim(), this.secret());
       userId = typeof payload === 'object' ? payload.sub : undefined;
-    } catch {
-      res.status(401).json({ message: 'Invalid token.' });
+    } catch (err) {
+      // Bad, expired or not-yet-valid tokens; anything else (e.g. no JWT_SECRET) is the server's fault.
+      next(err instanceof jwt.JsonWebTokenError ? new UnauthorizedError('Invalid token.') : new ServerError('Login check failed.', { cause: err }));
       return;
     }
 
     if (!userId) {
-      res.status(401).json({ message: 'Invalid user ID.' });
+      next(new UnauthorizedError('Invalid user ID.'));
       return;
     }
 
     this.repo.get(userId)
       .then(user => {
         if (!user) {
-          res.status(401).json({ message: 'Nonexistent user.' });
+          next(new UnauthorizedError('Nonexistent user.'));
           return;
         }
 
@@ -258,8 +242,7 @@ class AuthService {
         next();
       })
       .catch((err: unknown) => {
-        logError('Login check failed', err);
-        res.status(500).json({ message: 'Login check failed.' });
+        next(new ServerError('Login check failed.', { cause: err }));
       });
   }
 
@@ -274,7 +257,7 @@ class AuthService {
    */
   async setDisplayName(userId: string, displayName: string): Promise<boolean> {
     if (!isValidDisplayName(displayName)) {
-      throw new InvalidDisplayNameError('Invalid display name.');
+      throw new InvalidDisplayNameError();
     }
 
     const user = await this.repo.get(userId);

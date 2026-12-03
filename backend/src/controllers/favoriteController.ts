@@ -1,17 +1,13 @@
 import express, { type Request, type Response } from "express";
 import { currentUser } from "../services/authService";
-import FavoriteService, { TooManyFavoritesError } from "../services/favoriteService";
-import { NoSuchGemError, gemNameFromPlaceId, isValidGemName } from "../services/gemService";
+import FavoriteService from "../services/favoriteService";
+import { NotFoundError } from "../errors";
 import { asyncHandler, methodNotAllowed } from "../utils/http";
-import { logError } from "../utils/log";
 import { authService } from "./authController";
 import { gemService } from "./gemController";
+import { bodyOf, gemNameParam, requireGemName } from "./requestParams";
 
-/**
- * Routes mounted at `/user/favorites`: the signed-in user's favorite Gems.
- * Every route requires login (`Authorization: Bearer <token>`) and acts on that user's own list,
- * so no user ID appears in the URL and nobody can read or change someone else's favorites.
- */
+/** Routes mounted at `/user/favorites`; every route requires login (`Authorization: Bearer <token>`). */
 export const favoriteRouter = express.Router();
 
 const favoriteService = new FavoriteService(gemService);
@@ -28,14 +24,9 @@ favoriteRouter.use(authService.reqJwt);
  * - 500 `{ message: 'Get favorites failed.' }`: database error.
  */
 favoriteRouter.get('/', asyncHandler(async (req, res) => {
-  try {
-    const favorites = await favoriteService.getFavorites(currentUser(req).id);
-    res.set('Cache-Control', 'no-store').json(favorites);
-  } catch (err) {
-    logError('Get favorites failed', err);
-    res.status(500).json({ message: 'Get favorites failed.' });
-  }
-}));
+  const favorites = await favoriteService.getFavorites(currentUser(req).id);
+  res.set('Cache-Control', 'no-store').json(favorites);
+}, 'Get favorites failed.'));
 
 /**
  * POST /user/favorites with JSON body `{ gem: 'places/<place ID>' }`
@@ -50,29 +41,10 @@ favoriteRouter.get('/', asyncHandler(async (req, res) => {
  * - 500 `{ message: 'Add favorite failed.' }`: database error.
  */
 favoriteRouter.post('/', asyncHandler(async (req, res) => {
-  const { gem } = (req.body ?? {}) as { gem?: unknown };
-  if (!isValidGemName(gem)) {
-    res.status(400).json({ message: 'Invalid Gem name.' });
-    return;
-  }
-
-  try {
-    const result = await favoriteService.addFavorite(currentUser(req).id, gem);
-    res.status(result.added ? 201 : 200).json(result.gem);
-  } catch (err) {
-    if (err instanceof NoSuchGemError) {
-      res.status(404).json({ message: 'No such Gem.' });
-      return;
-    }
-    if (err instanceof TooManyFavoritesError) {
-      res.status(409).json({ message: 'Too many favorites.' });
-      return;
-    }
-
-    logError('Add favorite failed', err);
-    res.status(500).json({ message: 'Add favorite failed.' });
-  }
-}));
+  const gem = requireGemName(bodyOf(req).gem, 'Invalid Gem name.');
+  const result = await favoriteService.addFavorite(currentUser(req).id, gem);
+  res.status(result.added ? 201 : 200).json(result.gem);
+}, 'Add favorite failed.'));
 
 /**
  * DELETE /user/favorites/:placeId
@@ -86,23 +58,10 @@ favoriteRouter.post('/', asyncHandler(async (req, res) => {
  * - 500 `{ message: 'Remove favorite failed.' }`: database error.
  */
 favoriteRouter.delete('/:placeId', asyncHandler(async (req: Request<{ placeId: string }>, res: Response) => {
-  const gem = gemNameFromPlaceId(req.params.placeId);
-  if (!gem) {
-    res.status(400).json({ message: 'Invalid Gem ID.' });
-    return;
-  }
-
-  try {
-    if (await favoriteService.removeFavorite(currentUser(req).id, gem)) {
-      res.status(204).end();
-    } else {
-      res.status(404).json({ message: 'Not a favorite.' });
-    }
-  } catch (err) {
-    logError('Remove favorite failed', err);
-    res.status(500).json({ message: 'Remove favorite failed.' });
-  }
-}));
+  const gem = gemNameParam(req.params.placeId);
+  if (!(await favoriteService.removeFavorite(currentUser(req).id, gem))) throw new NotFoundError('Not a favorite.');
+  res.status(204).end();
+}, 'Remove favorite failed.'));
 
 favoriteRouter.all('/', methodNotAllowed(['GET', 'POST']));
 favoriteRouter.all('/:placeId', methodNotAllowed(['DELETE']));

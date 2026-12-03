@@ -1,7 +1,7 @@
 import { CommentModel, COMMENT_BODY_MAX_LENGTH, type CommentDoc, type CommentInput } from "../models/commentModel";
 import { definedOnly } from "../utils/defined";
 import type { LatLng } from "../utils/geo";
-import { NoSuchGemError } from "./gemService";
+import { InvalidCommentError, NoSuchCommentError, NoSuchGemError, NotCommentAuthorError } from "../errors";
 import type GemService from "./gemService";
 import type { Gem } from "./gemService";
 
@@ -41,32 +41,7 @@ export function isValidCommentBody(body: unknown): body is string {
     && !DISALLOWED_CONTROL_CHARS.test(trimmed);
 }
 
-/** Thrown when a comment body fails `isValidCommentBody`. The client's fault (400). */
-export class InvalidCommentError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'InvalidCommentError';
-  }
-}
-
-/** Thrown when a Gem has no comment with the given ID. The client's fault (404). */
-export class NoSuchCommentError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'NoSuchCommentError';
-  }
-}
-
-/** Thrown when a user tries to delete a comment someone else wrote. The client's fault (403). */
-export class NotCommentAuthorError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'NotCommentAuthorError';
-  }
-}
-
 // Re-exported so comment code can keep importing it from here.
-export { NoSuchGemError };
 
 /** Who wrote a comment. */
 export interface CommentAuthor {
@@ -184,7 +159,7 @@ class CommentService {
    */
   private async requireGem(gem: string): Promise<void> {
     if (!(await this.gemService.hasGem(gem))) {
-      throw new NoSuchGemError('No such Gem.');
+      throw new NoSuchGemError();
     }
   }
 
@@ -216,7 +191,7 @@ class CommentService {
    */
   async addComment(gem: string, body: string, author?: CommentAuthor): Promise<Comment> {
     if (!isValidCommentBody(body)) {
-      throw new InvalidCommentError('Invalid comment body.');
+      throw new InvalidCommentError();
     }
 
     await this.requireGem(gem);
@@ -244,15 +219,15 @@ class CommentService {
 
     const comment = await this.repo.get(gem, commentId);
     if (!comment) {
-      throw new NoSuchCommentError('No such comment.');
+      throw new NoSuchCommentError();
     }
     if (!comment.isWrittenBy(userId)) {
-      throw new NotCommentAuthorError('Not your comment.');
+      throw new NotCommentAuthorError();
     }
 
     // Two deletes at once: only one removes it; the other gets 404, as if it came second.
     if (!(await this.repo.delete(gem, commentId, userId))) {
-      throw new NoSuchCommentError('No such comment.');
+      throw new NoSuchCommentError();
     }
 
     return comment;

@@ -1,17 +1,12 @@
+import { errorHandler } from '../../src/app';
+import { InvalidDisplayNameError, InvalidTokenError } from '../../src/errors';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 
 import { env } from '../../src/config/env';
 import { UserModel } from '../../src/models/userModel';
-import AuthService, {
-  InvalidDisplayNameError,
-  User,
-  currentUser,
-  InvalidTokenError,
-  TOKEN_LIFETIME,
-  isValidDisplayName,
-} from '../../src/services/authService';
+import AuthService, { User, currentUser, TOKEN_LIFETIME, isValidDisplayName } from '../../src/services/authService';
 
 jest.mock('../../src/models/userModel', () => ({
   UserModel: {
@@ -175,6 +170,8 @@ describe('Mocked: AuthService.reqJwt', () => {
     app.get('/me', service.reqJwt, (req, res) => {
       res.json({ id: req.user?.id, displayName: req.user?.getDisplayName() });
     });
+    // The app's error handler turns reqJwt's errors into responses, as in the real app.
+    app.use(errorHandler);
     return app;
   }
 

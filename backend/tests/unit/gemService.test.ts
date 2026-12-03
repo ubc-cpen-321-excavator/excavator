@@ -1,16 +1,5 @@
-import GemService, {
-  GemExistsError,
-  InvalidPlaceError,
-  InvalidPlaceTypeError,
-  MAX_ADD_DISTANCE_M,
-  MAX_PLACE_TYPES,
-  NoSuchGemError,
-  PlacesUnavailableError,
-  TooFarError,
-  gemNameFromPlaceId,
-  isValidGemName,
-  parsePlaceTypes,
-} from '../../src/services/gemService';
+import { BadRequestError, GemExistsError, InvalidPlaceTypeError, NoSuchPlaceError, NoSuchGemError, PlacesUnavailableError, TooFarError } from '../../src/errors';
+import GemService, { MAX_ADD_DISTANCE_M, MAX_PLACE_TYPES, gemNameFromPlaceId, isValidGemName, parsePlaceTypes } from '../../src/services/gemService';
 import { GemModel } from '../../src/models/gemModel';
 
 jest.mock('../../src/models/gemModel', () => ({
@@ -198,9 +187,9 @@ describe('Mocked: GemService.addGem', () => {
   // Mocked behavior: none
   // Input: a name that is not `places/<place ID>`
   // Expected behavior: neither the DB nor Google Places is called
-  // Expected output: rejects with InvalidPlaceError
+  // Expected output: rejects with BadRequestError
   test('Malformed name', async () => {
-    await expect(new GemService().addGem('not a place', 'google-sub-123', AT_PLACE)).rejects.toBeInstanceOf(InvalidPlaceError);
+    await expect(new GemService().addGem('not a place', 'google-sub-123', AT_PLACE)).rejects.toBeInstanceOf(BadRequestError);
 
     expect(mockedGemModel.exists).not.toHaveBeenCalled();
     expect(mockGetPlace).not.toHaveBeenCalled();
@@ -210,12 +199,12 @@ describe('Mocked: GemService.addGem', () => {
   // Mocked behavior: GemModel.exists finds no gem; Google Places rejects with NOT_FOUND (5) or INVALID_ARGUMENT (3)
   // Input: a well-formed name of a place that does not exist
   // Expected behavior: nothing is written
-  // Expected output: rejects with InvalidPlaceError
+  // Expected output: rejects with NoSuchPlaceError
   test.each([5, 3])('Place does not exist (gRPC code %i)', async (code) => {
     mockedGemModel.exists.mockResolvedValue(null);
     mockGetPlace.mockRejectedValue(placesError(code));
 
-    await expect(new GemService().addGem('places/unknown', 'google-sub-123', AT_PLACE)).rejects.toBeInstanceOf(InvalidPlaceError);
+    await expect(new GemService().addGem('places/unknown', 'google-sub-123', AT_PLACE)).rejects.toBeInstanceOf(NoSuchPlaceError);
 
     expect(mockedGemModel.create).not.toHaveBeenCalled();
   });
@@ -223,12 +212,12 @@ describe('Mocked: GemService.addGem', () => {
   // Mocked behavior: GemModel.exists finds no gem; Google Places returns a place with no location
   // Input: a valid place name
   // Expected behavior: nothing is written
-  // Expected output: rejects with InvalidPlaceError
+  // Expected output: rejects with NoSuchPlaceError
   test('Google Places returns no location', async () => {
     mockedGemModel.exists.mockResolvedValue(null);
     mockGetPlace.mockResolvedValue([{ name: 'places/abc', location: null }]);
 
-    await expect(new GemService().addGem('places/abc', 'google-sub-123', AT_PLACE)).rejects.toBeInstanceOf(InvalidPlaceError);
+    await expect(new GemService().addGem('places/abc', 'google-sub-123', AT_PLACE)).rejects.toBeInstanceOf(NoSuchPlaceError);
 
     expect(mockedGemModel.create).not.toHaveBeenCalled();
   });
@@ -236,7 +225,7 @@ describe('Mocked: GemService.addGem', () => {
   // Mocked behavior: GemModel.exists finds no gem; Google Places rejects with UNAVAILABLE (14)
   // Input: a valid place name
   // Expected behavior: nothing is written; the error is not mistaken for a missing place
-  // Expected output: rejects with PlacesUnavailableError carrying the Places error, not InvalidPlaceError
+  // Expected output: rejects with PlacesUnavailableError carrying the Places error, not NoSuchPlaceError
   test('Google Places unavailable', async () => {
     mockedGemModel.exists.mockResolvedValue(null);
     const err = placesError(14);

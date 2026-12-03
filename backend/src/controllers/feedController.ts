@@ -4,6 +4,7 @@ import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import CommentFeedService from "../services/commentFeedService";
 import FeedService, { FEED_RADIUS_DEFAULT_M, FEED_RADIUS_MAX_M, type AreaFeed, type FeedClient } from "../services/feedService";
 import { toIntInRange, toLatLng } from "../utils/geo";
+import { logError } from "../utils/log";
 
 /** WebSocket path of the live feed of Gems: `ws://<server>/feed`. */
 export const FEED_PATH = '/feed';
@@ -25,6 +26,20 @@ export const feedService = new FeedService();
 
 /** The app's live feed of comments, shared with the comment routes that publish to it. */
 export const commentFeedService = new CommentFeedService();
+
+/**
+ * Pushes something to the live feeds without letting a failure fail the request: what is pushed (a new Gem,
+ * rating or comment) is already stored, and clients get it anyway the next time they load. The failure is logged.
+ *
+ * @param publish pushes it, e.g. `() => feedService.publishGemAdded(gem)`.
+ */
+export function publishSafely(publish: () => void): void {
+  try {
+    publish();
+  } catch (err) {
+    logError('Live feed publish failed', err);
+  }
+}
 
 /** What a client may send. */
 interface SubscribeMessage {
@@ -95,8 +110,10 @@ export function parseMessage(raw: RawData, isBinary: boolean): unknown {
 
   try {
     return JSON.parse(rawDataToText(raw)) as unknown;
-  } catch {
-    return undefined;
+  } catch (err) {
+    // Only malformed JSON is the client's fault; anything else is a bug and must surface.
+    if (err instanceof SyntaxError) return undefined;
+    throw err;
   }
 }
 

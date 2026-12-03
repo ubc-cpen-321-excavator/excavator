@@ -1,8 +1,5 @@
 import express, { type Request, type Response } from "express";
 import CommentService, {
-  NoSuchCommentError,
-  NoSuchGemError,
-  NotCommentAuthorError,
   COMMENT_LIST_DEFAULT,
   COMMENT_LIST_MAX,
   isValidCommentBody,
@@ -10,16 +7,20 @@ import CommentService, {
   type Comment,
 } from "../services/commentService";
 import { currentUser } from "../services/authService";
-import GemService, { GEM_NEARBY_RADIUS_DEFAULT_M, GEM_NEARBY_RADIUS_MAX_M, gemNameFromPlaceId, type Gem } from "../services/gemService";
+import GemService, { GEM_NEARBY_RADIUS_DEFAULT_M, GEM_NEARBY_RADIUS_MAX_M, type Gem } from "../services/gemService";
 import type CommentFeedService from "../services/commentFeedService";
 import type { ParamsDictionary } from "express-serve-static-core";
-import { toIntInRange, toLatLng, type LatLng } from "../utils/geo";
+import { BadRequestError, InvalidCommentError } from "../errors";
 import { asyncHandler, methodNotAllowed } from "../utils/http";
 import { logError } from "../utils/log";
 import { authService } from "./authController";
-import { commentFeedService } from "./feedController";
+import { commentFeedService, publishSafely } from "./feedController";
+import { bodyOf, gemNameParam, optionalNear, requireInt, type IntRange } from "./requestParams";
 
-/** Route parameters inherited from the parent route `/gem/:pk`; `pk` is the Gem's place ID. */
+/** `limit` of the newest comments, and `radius` of the area around the user in metres. */
+const NEWEST_LIMIT: IntRange = { fallback: COMMENT_LIST_DEFAULT, min: 1, max: COMMENT_LIST_MAX };
+const NEAR_RADIUS_M: IntRange = { fallback: GEM_NEARBY_RADIUS_DEFAULT_M, min: 1, max: GEM_NEARBY_RADIUS_MAX_M };
+
 interface GemParams extends ParamsDictionary {
   pk: string;
 }
@@ -38,13 +39,16 @@ interface CommentParams extends GemParams {
  * @param publish sends the message, given the Gem.
  */
 async function publishToFeed(gemService: GemService, gemName: string, publish: (gem: Gem) => void): Promise<void> {
+  let gem: Gem | undefined;
   try {
-    const gem = await gemService.getGem(gemName);
-    if (gem) {
-      publish(gem);
-    }
+    gem = await gemService.getGem(gemName);
   } catch (err) {
-    logError('Live comment feed publish failed', err);
+    logError('Live comment feed publish failed, Gem lookup', err);
+    return;
+  }
+  if (gem) {
+    const found = gem;
+    publishSafely(() => { publish(found); });
   }
 }
 
@@ -75,26 +79,11 @@ export function createCommentRouter(gemService: GemService, feed: CommentFeedSer
    * - 500 `{ message: 'Get comments failed.' }`: database error.
    */
   commentRouter.get('/', authService.reqJwt, asyncHandler(async (req: Request<GemParams>, res: Response) => {
-    const gem = gemNameFromPlaceId(req.params.pk);
-    if (!gem) {
-      res.status(400).json({ message: 'Invalid Gem ID.' });
-      return;
-    }
-
-    try {
-      const userId = currentUser(req).id;
-      const comments = await commentService.getComments(gem);
-      res.json(comments.map(comment => comment.toJsonFor(userId)));
-    } catch (err) {
-      if (err instanceof NoSuchGemError) {
-        res.status(404).json({ message: 'No such Gem.' });
-        return;
-      }
-
-      logError('Get comments failed', err);
-      res.status(500).json({ message: 'Get comments failed.' });
-    }
-  }));
+    const gem = gemNameParam(req.params.pk);
+    const userId = currentUser(req).id;
+    const comments = await commentService.getComments(gem);
+    res.json(comments.map(comment => comment.toJsonFor(userId)));
+  }, 'Get comments failed.'));
 
   /**
    * POST /gem/:pk/comments with JSON body `{ body: '<comment text>' }`
@@ -111,34 +100,15 @@ export function createCommentRouter(gemService: GemService, feed: CommentFeedSer
    * - 500 `{ message: 'Add comment failed.' }`: database error.
    */
   commentRouter.post('/', authService.reqJwt, asyncHandler(async (req: Request<GemParams>, res: Response) => {
-    const gem = gemNameFromPlaceId(req.params.pk);
-    if (!gem) {
-      res.status(400).json({ message: 'Invalid Gem ID.' });
-      return;
-    }
+    const gem = gemNameParam(req.params.pk);
+    const { body } = bodyOf(req);
+    if (!isValidCommentBody(body)) throw new InvalidCommentError();
 
-    const { body } = (req.body ?? {}) as { body?: unknown };
-    if (!isValidCommentBody(body)) {
-      res.status(400).json({ message: 'Invalid comment body.' });
-      return;
-    }
-
-    try {
-      const user = currentUser(req);
-      const comment = await commentService.addComment(gem, body, { id: user.id, name: user.getDisplayName() });
-      await publishToFeed(gemService, gem, g => feed.publishCommentAdded(g, comment));
-      res.status(201).json(comment.toJsonFor(user.id));
-    } catch (err) {
-      // The body was validated above, so the service's InvalidCommentError cannot happen here.
-      if (err instanceof NoSuchGemError) {
-        res.status(404).json({ message: 'No such Gem.' });
-        return;
-      }
-
-      logError('Add comment failed', err);
-      res.status(500).json({ message: 'Add comment failed.' });
-    }
-  }));
+    const user = currentUser(req);
+    const comment = await commentService.addComment(gem, body, { id: user.id, name: user.getDisplayName() });
+    await publishToFeed(gemService, gem, g => { feed.publishCommentAdded(g, comment); });
+    res.status(201).json(comment.toJsonFor(user.id));
+  }, 'Add comment failed.'));
 
   /**
    * DELETE /gem/:pk/comments/:commentId
@@ -154,40 +124,14 @@ export function createCommentRouter(gemService: GemService, feed: CommentFeedSer
    * - 500 `{ message: 'Delete comment failed.' }`: database error.
    */
   commentRouter.delete('/:commentId', authService.reqJwt, asyncHandler(async (req: Request<CommentParams>, res: Response) => {
-    const gem = gemNameFromPlaceId(req.params.pk);
-    if (!gem) {
-      res.status(400).json({ message: 'Invalid Gem ID.' });
-      return;
-    }
-
+    const gem = gemNameParam(req.params.pk);
     const { commentId } = req.params;
-    if (!isValidCommentId(commentId)) {
-      res.status(400).json({ message: 'Invalid comment ID.' });
-      return;
-    }
+    if (!isValidCommentId(commentId)) throw new BadRequestError('Invalid comment ID.');
 
-    try {
-      await commentService.deleteComment(gem, commentId, currentUser(req).id);
-      await publishToFeed(gemService, gem, g => feed.publishCommentDeleted(g, commentId));
-      res.status(204).end();
-    } catch (err) {
-      if (err instanceof NoSuchGemError) {
-        res.status(404).json({ message: 'No such Gem.' });
-        return;
-      }
-      if (err instanceof NoSuchCommentError) {
-        res.status(404).json({ message: 'No such comment.' });
-        return;
-      }
-      if (err instanceof NotCommentAuthorError) {
-        res.status(403).json({ message: 'Not your comment.' });
-        return;
-      }
-
-      logError('Delete comment failed', err);
-      res.status(500).json({ message: 'Delete comment failed.' });
-    }
-  }));
+    await commentService.deleteComment(gem, commentId, currentUser(req).id);
+    await publishToFeed(gemService, gem, g => { feed.publishCommentDeleted(g, commentId); });
+    res.status(204).end();
+  }, 'Delete comment failed.'));
 
   commentRouter.all('/', methodNotAllowed(['GET', 'POST']));
   commentRouter.all('/:commentId', methodNotAllowed(['DELETE']));
@@ -220,38 +164,13 @@ export function createCommentsRouter(gemService: GemService): express.Router {
    * - 500 `{ message: 'Get comments failed.' }`: database error.
    */
   commentsRouter.get('/newest', authService.reqJwt, asyncHandler(async (req, res) => {
-    const { lat, lng } = req.query;
-    let near: { center: LatLng; radius: number } | undefined;
-    if (lat !== undefined || lng !== undefined) {
-      const center = toLatLng(lat, lng);
-      if (!center) {
-        res.status(400).json({ message: 'Invalid location.' });
-        return;
-      }
+    const near = optionalNear(req.query, NEAR_RADIUS_M);
+    const limit = requireInt(req.query.limit, NEWEST_LIMIT, 'Invalid limit.');
 
-      const radius = toIntInRange(req.query.radius, GEM_NEARBY_RADIUS_DEFAULT_M, 1, GEM_NEARBY_RADIUS_MAX_M);
-      if (radius === undefined) {
-        res.status(400).json({ message: 'Invalid radius.' });
-        return;
-      }
-      near = { center, radius };
-    }
-
-    const limit = toIntInRange(req.query.limit, COMMENT_LIST_DEFAULT, 1, COMMENT_LIST_MAX);
-    if (limit === undefined) {
-      res.status(400).json({ message: 'Invalid limit.' });
-      return;
-    }
-
-    try {
-      const userId = currentUser(req).id;
-      const newest = await commentService.getNewestComments(limit, near);
-      res.json(newest.map(({ gem, comment }: { gem: Gem; comment: Comment }) => ({ gem, comment: comment.toJsonFor(userId) })));
-    } catch (err) {
-      logError('Get newest comments failed', err);
-      res.status(500).json({ message: 'Get comments failed.' });
-    }
-  }));
+    const userId = currentUser(req).id;
+    const newest = await commentService.getNewestComments(limit, near);
+    res.json(newest.map(({ gem, comment }: { gem: Gem; comment: Comment }) => ({ gem, comment: comment.toJsonFor(userId) })));
+  }, 'Get comments failed.'));
 
   commentsRouter.all('/newest', methodNotAllowed(['GET']));
 
