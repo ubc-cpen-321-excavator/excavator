@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -24,7 +25,8 @@ import com.example.cpen321application.presentation.TestTags
 
 @Composable
 fun CommentCard(
-    comment: Comment
+    comment: Comment,
+    onCommentDeleted: (String) -> Unit
 ) {
     Card(
         modifier = Modifier
@@ -32,7 +34,6 @@ fun CommentCard(
             .fillMaxWidth()
             .testTag(TestTags.COMMENT_CARD)
     ) {
-
         Row (
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
@@ -46,7 +47,7 @@ fun CommentCard(
             if (comment.isCreator ?: false) {
                 IconButton(
                     onClick = {
-                        // TODO: Call a callback here
+                        onCommentDeleted(comment.id)
                     }
                 ){
                     Icon(
@@ -56,8 +57,17 @@ fun CommentCard(
                     )
                 }
             }
-
         }
+
+        Text(
+            text = "Date Added: ${comment.dateAdded ?: ""}",
+            fontSize = 12.sp,
+            modifier = Modifier.padding(8.dp)
+        )
+
+        HorizontalDivider(
+            modifier = Modifier.fillMaxWidth()
+        )
 
         Text(
             text = comment.body,
@@ -76,8 +86,8 @@ fun CommentCardPreview(){
             body = "testing comment",
             author = "",
             authorName = "comment author",
-            dateAdded = "",
-            isCreator = true
+            dateAdded = "2025-12-12",
+            isCreator = true,
         )
-    )
+    ){}
 }
