@@ -17,7 +17,7 @@ const feed = attachFeed(server);
 const commentFeed = attachCommentFeed(server);
 
 // Routes that don't touch the DB (e.g. /health) keep working if MongoDB is down.
-// Raters' credibility: recomputed once connected, then periodically (see utils/credibility.ts).
+// Raters' credibility: recomputed once connected, then periodically (see domain/credibility.ts).
 const ratingService = new RatingService(gemService);
 let credibilityTimer: ReturnType<typeof setInterval> | undefined;
 

@@ -1,12 +1,19 @@
 import 'dotenv/config';
 
+/** Port used when `PORT` is not set. */
+const DEFAULT_PORT = 3000;
+/** Highest TCP port. */
+const MAX_PORT = 65535;
+/** How often credibility is recomputed when `CREDIBILITY_INTERVAL_MS` is not set: 1 hour. */
+const DEFAULT_CREDIBILITY_INTERVAL_MS = 60 * 60 * 1000;
+
 const rawPort = process.env.PORT;
 const port =
   rawPort === undefined || rawPort === ''
-    ? 3000
+    ? DEFAULT_PORT
     : Number.parseInt(rawPort, 10);
 
-if (Number.isNaN(port) || port < 1 || port > 65535) {
+if (Number.isNaN(port) || port < 1 || port > MAX_PORT) {
   throw new Error(`Invalid PORT: ${rawPort}`);
 }
 
@@ -26,6 +33,6 @@ export const env = {
   google_client_secret: process.env.GOOGLE_CLIENT_SECRET ?? '',
   // Google API key with Places API (New) enabled. Without it, the Places client falls back to Application Default Credentials.
   google_api_key: process.env.GOOGLE_API_KEY,
-  // How often raters' credibility is recomputed and every rated Gem rescored (utils/credibility.ts); 1 hour by default.
-  credibility_interval_ms: positiveInt(process.env.CREDIBILITY_INTERVAL_MS) ?? 60 * 60 * 1000,
+  // How often raters' credibility is recomputed and every rated Gem rescored (domain/credibility.ts).
+  credibility_interval_ms: positiveInt(process.env.CREDIBILITY_INTERVAL_MS) ?? DEFAULT_CREDIBILITY_INTERVAL_MS,
 } as const;

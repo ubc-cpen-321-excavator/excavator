@@ -52,7 +52,8 @@ fun navigateToDiscovery(context: Context, gem: Gem? = null) {
             putDouble(GemExtras.LONGITUDE, it.coords.longitude)
             putString(GemExtras.PLACES_NAME, it.placesName)
             putDouble(GemExtras.SCORE, it.score)
-            putDouble(GemExtras.RATING,it.localRating)
+            putDouble(GemExtras.RATING,it.ratingAverage)
+            putInt(GemExtras.RATING_COUNT, it.ratingCount.toInt())
         }
     }
     navigateTo(context, NavDestination.DISCOVERY, extras)

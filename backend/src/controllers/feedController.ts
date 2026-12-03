@@ -4,6 +4,7 @@ import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import CommentFeedService from "../services/commentFeedService";
 import FeedService, { FEED_RADIUS_DEFAULT_M, FEED_RADIUS_MAX_M, type AreaFeed, type FeedClient } from "../services/feedService";
 import { toIntInRange, toLatLng } from "../utils/geo";
+import { logError } from "../utils/log";
 
 /** WebSocket path of the live feed of Gems: `ws://<server>/feed`. */
 export const FEED_PATH = '/feed';
@@ -25,6 +26,20 @@ export const feedService = new FeedService();
 
 /** The app's live feed of comments, shared with the comment routes that publish to it. */
 export const commentFeedService = new CommentFeedService();
+
+/**
+ * Pushes something to the live feeds without letting a failure fail the request: what is pushed (a new Gem,
+ * rating or comment) is already stored, and clients get it anyway the next time they load. The failure is logged.
+ *
+ * @param publish pushes it, e.g. `() => feedService.publishGemAdded(gem)`.
+ */
+export function publishSafely(publish: () => void): void {
+  try {
+    publish();
+  } catch (err) {
+    logError('Live feed publish failed', err);
+  }
+}
 
 /** What a client may send. */
 interface SubscribeMessage {
@@ -95,8 +110,10 @@ export function parseMessage(raw: RawData, isBinary: boolean): unknown {
 
   try {
     return JSON.parse(rawDataToText(raw)) as unknown;
-  } catch {
-    return undefined;
+  } catch (err) {
+    // Only malformed JSON is the client's fault; anything else is a bug and must surface.
+    if (err instanceof SyntaxError) return undefined;
+    throw err;
   }
 }
 
@@ -224,7 +241,7 @@ function registerFeed(server: Server, path: string, wss: WebSocketServer): void 
  * Clients are pinged every 30 s; one that misses a ping is dropped at the next one, so a dead
  * client is gone 30–60 s after it stops answering.
  *
- * TODO Require a session (like the REST routes, once `reqSession` is merged): anyone can subscribe for now.
+ * Anyone can subscribe: the feeds need no login.
  *
  * @param server the HTTP server the Express app listens on.
  * @param service the feed to serve; defaults to the app's feed of Gems.

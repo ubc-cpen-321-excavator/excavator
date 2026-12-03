@@ -1,17 +1,13 @@
+import { User, isValidDisplayName } from '../../src/domain/user';
+import { errorHandler } from '../../src/app';
+import { InvalidDisplayNameError, InvalidTokenError } from '../../src/errors';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 
 import { env } from '../../src/config/env';
 import { UserModel } from '../../src/models/userModel';
-import AuthService, {
-  InvalidDisplayNameError,
-  User,
-  currentUser,
-  InvalidTokenError,
-  TOKEN_LIFETIME,
-  isValidDisplayName,
-} from '../../src/services/authService';
+import UserService, { currentUser, TOKEN_LIFETIME } from '../../src/services/userService';
 
 jest.mock('../../src/models/userModel', () => ({
   UserModel: {
@@ -21,7 +17,7 @@ jest.mock('../../src/models/userModel', () => ({
   },
 }));
 
-// Called lazily, so it is initialized by the time AuthService builds its OAuth2Client.
+// Called lazily, so it is initialized by the time UserService builds its OAuth2Client.
 const mockVerifyIdToken = jest.fn();
 jest.mock('google-auth-library', () => ({
   // Keep the rest of the library: the Places client needs it.
@@ -77,8 +73,8 @@ describe('isValidDisplayName', () => {
   });
 });
 
-// Interface AuthService.login
-describe('Mocked: AuthService.login', () => {
+// Interface UserService.login
+describe('Mocked: UserService.login', () => {
   // Mocked behavior: Google accepts the token; UserModel.findOneAndUpdate upserts and returns the user
   // Input: a valid ID token for a first-time user
   // Expected behavior: the user is upserted atomically by googleId with their Google name ($setOnInsert keeps an existing user's data)
@@ -87,7 +83,7 @@ describe('Mocked: AuthService.login', () => {
     mockGooglePayload(SAYAKA);
     mockUpsert(SAYAKA_DOC);
 
-    const token = await new AuthService().login('good-token');
+    const token = await new UserService().login('good-token');
 
     expect(mockedUserModel.findOneAndUpdate).toHaveBeenCalledWith(
       { googleId: 'google-sub-123' },
@@ -108,7 +104,7 @@ describe('Mocked: AuthService.login', () => {
     mockGooglePayload({ sub: 'google-sub-456' });
     mockUpsert({ googleId: 'google-sub-456', name: { full: 'Excavator user' } });
 
-    await new AuthService().login('good-token');
+    await new UserService().login('good-token');
 
     expect(mockedUserModel.findOneAndUpdate.mock.calls[0][1].$setOnInsert.name).toEqual({ full: 'Excavator user' });
   });
@@ -120,7 +116,7 @@ describe('Mocked: AuthService.login', () => {
   test('Rejected token', async () => {
     mockVerifyIdToken.mockRejectedValue(new Error('Token used too late'));
 
-    await expect(new AuthService().login('bad-token')).rejects.toBeInstanceOf(InvalidTokenError);
+    await expect(new UserService().login('bad-token')).rejects.toBeInstanceOf(InvalidTokenError);
 
     expect(mockedUserModel.findOneAndUpdate).not.toHaveBeenCalled();
   });
@@ -132,7 +128,7 @@ describe('Mocked: AuthService.login', () => {
   test.each([undefined, { name: 'No Sub' }])('Token without account ID: %p', async (payload) => {
     mockGooglePayload(payload);
 
-    await expect(new AuthService().login('good-token')).rejects.toBeInstanceOf(InvalidTokenError);
+    await expect(new UserService().login('good-token')).rejects.toBeInstanceOf(InvalidTokenError);
 
     expect(mockedUserModel.findOneAndUpdate).not.toHaveBeenCalled();
   });
@@ -145,7 +141,7 @@ describe('Mocked: AuthService.login', () => {
     const err = new Error('connection refused');
     mockedUserModel.findOneAndUpdate.mockReturnValue({ lean: () => Promise.reject(err) });
 
-    await expect(new AuthService().login('good-token')).rejects.toBe(err);
+    await expect(new UserService().login('good-token')).rejects.toBe(err);
   });
 
   // Mocked behavior: Google accepts the token; the user is stored; JWT_SECRET is not set
@@ -160,21 +156,23 @@ describe('Mocked: AuthService.login', () => {
     mutableEnv.jwt_secret = undefined;
 
     try {
-      await expect(new AuthService().login('good-token')).rejects.toThrow('JWT_SECRET is not set.');
+      await expect(new UserService().login('good-token')).rejects.toThrow('JWT_SECRET is not set.');
     } finally {
       mutableEnv.jwt_secret = saved;
     }
   });
 });
 
-// Interface AuthService.reqJwt
-describe('Mocked: AuthService.reqJwt', () => {
+// Interface UserService.reqJwt
+describe('Mocked: UserService.reqJwt', () => {
   /** An app with one protected route that echoes `req.user`, using the middleware unbound, as routers do. */
-  function protectedApp(service: AuthService): express.Express {
+  function protectedApp(service: UserService): express.Express {
     const app = express();
     app.get('/me', service.reqJwt, (req, res) => {
       res.json({ id: req.user?.id, displayName: req.user?.getDisplayName() });
     });
+    // The app's error handler turns reqJwt's errors into responses, as in the real app.
+    app.use(errorHandler);
     return app;
   }
 
@@ -192,7 +190,7 @@ describe('Mocked: AuthService.reqJwt', () => {
   test('Valid token', async () => {
     mockFindOne(Promise.resolve({ ...SAYAKA_DOC, displayName: 'mermaid' }));
 
-    const response = await request(protectedApp(new AuthService())).get('/me')
+    const response = await request(protectedApp(new UserService())).get('/me')
       .set('Authorization', `Bearer ${token('google-sub-123')}`);
 
     expect(response.status).toBe(200);
@@ -213,7 +211,7 @@ describe('Mocked: AuthService.reqJwt', () => {
     ['expired', `Bearer ${token('google-sub-123', SECRET, true)}`, 'Invalid token.'],
     ['no subject', `Bearer ${token(undefined)}`, 'Invalid user ID.'],
   ])('Rejected: %s', async (_label, header, message) => {
-    const req = request(protectedApp(new AuthService())).get('/me');
+    const req = request(protectedApp(new UserService())).get('/me');
     const response = header === undefined ? await req : await req.set('Authorization', header);
 
     expect(response.status).toBe(401);
@@ -228,7 +226,7 @@ describe('Mocked: AuthService.reqJwt', () => {
   test('Nonexistent user', async () => {
     mockFindOne(Promise.resolve(null));
 
-    const response = await request(protectedApp(new AuthService())).get('/me')
+    const response = await request(protectedApp(new UserService())).get('/me')
       .set('Authorization', `Bearer ${token('google-sub-gone')}`);
 
     expect(response.status).toBe(401);
@@ -243,7 +241,7 @@ describe('Mocked: AuthService.reqJwt', () => {
   test('Database error', async () => {
     mockFindOne(Promise.reject(new Error('connection refused')));
 
-    const response = await request(protectedApp(new AuthService())).get('/me')
+    const response = await request(protectedApp(new UserService())).get('/me')
       .set('Authorization', `Bearer ${token('google-sub-123')}`);
 
     expect(response.status).toBe(500);
@@ -251,8 +249,8 @@ describe('Mocked: AuthService.reqJwt', () => {
   });
 });
 
-// Interface AuthService.setDisplayName
-describe('Mocked: AuthService.setDisplayName', () => {
+// Interface UserService.setDisplayName
+describe('Mocked: UserService.setDisplayName', () => {
   // Mocked behavior: UserModel.findOne returns the user; UserModel.updateOne succeeds
   // Input: a stored user's ID and "  mermaid  "
   // Expected behavior: the trimmed name is stored via $set (keeping createdAt)
@@ -260,7 +258,7 @@ describe('Mocked: AuthService.setDisplayName', () => {
   test('Valid name', async () => {
     mockFindOne(Promise.resolve(SAYAKA_DOC));
 
-    await expect(new AuthService().setDisplayName('google-sub-123', '  mermaid  ')).resolves.toBe(true);
+    await expect(new UserService().setDisplayName('google-sub-123', '  mermaid  ')).resolves.toBe(true);
 
     expect(mockedUserModel.updateOne).toHaveBeenCalledWith(
       { googleId: 'google-sub-123' },
@@ -274,7 +272,7 @@ describe('Mocked: AuthService.setDisplayName', () => {
   // Expected behavior: the DB is not touched
   // Expected output: rejects with InvalidDisplayNameError
   test('Invalid name', async () => {
-    await expect(new AuthService().setDisplayName('google-sub-123', '   ')).rejects.toBeInstanceOf(InvalidDisplayNameError);
+    await expect(new UserService().setDisplayName('google-sub-123', '   ')).rejects.toBeInstanceOf(InvalidDisplayNameError);
 
     expect(mockedUserModel.findOne).not.toHaveBeenCalled();
     expect(mockedUserModel.updateOne).not.toHaveBeenCalled();
@@ -287,7 +285,7 @@ describe('Mocked: AuthService.setDisplayName', () => {
   test('No such user', async () => {
     mockFindOne(Promise.resolve(null));
 
-    await expect(new AuthService().setDisplayName('google-sub-gone', 'mermaid')).resolves.toBe(false);
+    await expect(new UserService().setDisplayName('google-sub-gone', 'mermaid')).resolves.toBe(false);
 
     expect(mockedUserModel.updateOne).not.toHaveBeenCalled();
   });

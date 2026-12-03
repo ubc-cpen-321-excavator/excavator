@@ -1,6 +1,8 @@
-import FavoriteService, { MAX_FAVORITES, TooManyFavoritesError } from '../../src/services/favoriteService';
+import { Gem, Place } from '../../src/domain/gem';
+import { NoSuchGemError, TooManyFavoritesError } from '../../src/errors';
+import FavoriteService, { MAX_FAVORITES } from '../../src/services/favoriteService';
 import { FavoriteModel } from '../../src/models/favoriteModel';
-import GemService, { Gem, NoSuchGemError, Place } from '../../src/services/gemService';
+import GemService from '../../src/services/gemService';
 
 jest.mock('../../src/models/favoriteModel', () => ({
   FavoriteModel: {

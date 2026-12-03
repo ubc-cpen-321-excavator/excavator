@@ -1,4 +1,4 @@
-package com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.localrating
+package com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.rating
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding

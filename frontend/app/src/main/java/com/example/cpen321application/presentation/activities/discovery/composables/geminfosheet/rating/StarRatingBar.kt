@@ -1,4 +1,4 @@
-package com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.localrating
+package com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.rating
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -41,10 +41,10 @@ fun roundToHalfStar(rating: Float?): Float =
     (floor((rating ?: 0f) * 2f + 0.5f) / 2f).coerceIn(0f, STAR_COUNT.toFloat())
 
 @Composable
-fun LocalRating(
+fun StarRatingBar(
     modifier: Modifier = Modifier,
     initialRating: Float,
-    numRatings: UInt,
+    ratingCount: UInt,
     starSize: Dp = 40.dp,
     onRatingSubmit: (Float) -> Unit,
 ) {
@@ -66,8 +66,8 @@ fun LocalRating(
             modifier = modifier,
             onRatingSubmit = {
                 onRatingSubmit(it)
-                rating = if (numRatings > 1u) {
-                    updateMean(initialRating, rating, numRatings.toInt())
+                rating = if (ratingCount > 1u) {
+                    updateMean(initialRating, rating, ratingCount.toInt())
                 }  else {
                     rating
                 }
@@ -122,7 +122,6 @@ private fun StarRatingCanvas(
                             }
                         } while (event.changes.any { it.pressed })
 
-                        // Finger released
                         onRatingReleased()
                     }
                 }
@@ -163,6 +162,6 @@ private fun updateMean(oldMean: Float, newVal: Float, total: Int): Float {
 
 @Preview(showBackground = true)
 @Composable
-fun LocalRatingPreview() {
-    LocalRating(initialRating = 3.3f, onRatingSubmit = {}, numRatings = 2u)
+fun StarRatingBarPreview() {
+    StarRatingBar(initialRating = 3.3f, onRatingSubmit = {}, ratingCount = 2u)
 }

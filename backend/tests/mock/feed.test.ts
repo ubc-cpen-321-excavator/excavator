@@ -9,7 +9,7 @@ import { UserModel } from '../../src/models/userModel';
 import { TEST_USER_DOC, bearer } from '../helpers/auth';
 import { TestFeedClient, feedUrl } from '../helpers/feedClient';
 
-// The login check (AuthService.reqJwt) looks the signed-in user up.
+// The login check (UserService.reqJwt) looks the signed-in user up.
 jest.mock('../../src/models/userModel', () => ({
   UserModel: { findOne: jest.fn(), findOneAndUpdate: jest.fn(), updateOne: jest.fn() },
 }));

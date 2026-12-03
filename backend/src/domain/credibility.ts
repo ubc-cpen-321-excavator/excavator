@@ -41,6 +41,8 @@ export const PRIOR_RATINGS = 4;
 export const MIN_CREDIBILITY = 0.1;
 /** Highest credibility: no single rater can outweigh more than 3 ordinary ones. */
 export const MAX_CREDIBILITY = 3;
+/** A user is only compared on Gems with at least this many raters: with fewer, there is nobody to compare with. */
+const MIN_RATERS_TO_COMPARE = 2;
 /** The iteration stops once no credibility changes by more than this. */
 export const TOLERANCE = 1e-4;
 /** The iteration stops after this many rounds even if it hasn't settled. */
@@ -127,7 +129,7 @@ export function computeCredibility(ratings: readonly RatingInput[], now: Date): 
     const errorSum = new Map<string, number>();
     const comparedCount = new Map<string, number>();
     for (const r of decayed) {
-      if ((raterCount.get(r.gem) ?? 0) < 2) continue; // nobody to compare with
+      if ((raterCount.get(r.gem) ?? 0) < MIN_RATERS_TO_COMPARE) continue;
       const own = (credibility.get(r.user) ?? 1) * r.d;
       const othersWeight = (weightSum.get(r.gem) ?? 0) - own;
       if (othersWeight <= 0) continue;

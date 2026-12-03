@@ -1,4 +1,6 @@
-import CommentService, { InvalidCommentError, NoSuchGemError, isValidCommentBody } from '../../src/services/commentService';
+import { isValidCommentBody } from '../../src/domain/comment';
+import { InvalidCommentError, NoSuchGemError } from '../../src/errors';
+import CommentService from '../../src/services/commentService';
 import type GemService from '../../src/services/gemService';
 import { CommentModel } from '../../src/models/commentModel';
 

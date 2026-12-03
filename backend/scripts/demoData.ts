@@ -1,4 +1,4 @@
-import { computeGemScore } from '../src/utils/gemScore';
+import { computeGemScore } from '../src/domain/gemScore';
 
 /**
  * Dummy data for demos: 10 Gems around Vancouver, 3 users, and 10 comments
