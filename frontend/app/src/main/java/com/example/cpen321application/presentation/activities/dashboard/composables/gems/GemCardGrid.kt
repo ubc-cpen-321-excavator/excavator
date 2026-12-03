@@ -1,9 +1,11 @@
-package com.example.cpen321application.presentation.activities.dashboard.composables
+package com.example.cpen321application.presentation.activities.dashboard.composables.gems
 
 import android.content.Context
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -36,19 +38,18 @@ fun GemCardGrid(
         if (gemState.errorMessage != null) {
             Text("Error fetching gems\n${gemState.errorMessage}")
         } else {
-            Box(modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outline)) {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
-                    modifier = Modifier.heightIn(max = 400.dp)
-                ) {
-                    items(gemState.data) { gem ->
-                        GemCard(
-                            gem = gem,
-                            context = context,
-                            isFavorite = isFavorite,
-                            onLongClick = { onGemLongClick(gem) }
-                        )
-                    }
+
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                modifier = Modifier.fillMaxHeight(0.5f)
+            ) {
+                items(gemState.data) { gem ->
+                    GemCard(
+                        gem = gem,
+                        context = context,
+                        isFavorite = isFavorite,
+                        onLongClick = { onGemLongClick(gem) }
+                    )
                 }
             }
         }

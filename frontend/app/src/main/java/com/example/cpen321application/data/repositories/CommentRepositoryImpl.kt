@@ -9,8 +9,8 @@ import com.example.cpen321application.di.InjectCommentMapper
 import com.example.cpen321application.di.InjectNearbyCommentListMapper
 import com.example.cpen321application.domain.models.Comment
 import com.example.cpen321application.domain.models.NearbyComment
-import com.google.android.gms.maps.model.LatLng
 import com.example.cpen321application.domain.repositories.CommentRepository
+import com.google.android.gms.maps.model.LatLng
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 

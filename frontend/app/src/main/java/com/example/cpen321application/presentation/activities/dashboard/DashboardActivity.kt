@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.example.cpen321application.presentation.activities.NavBar
 import com.example.cpen321application.presentation.activities.NavDestination
 import com.example.cpen321application.presentation.activities.dashboard.composables.DashboardScreen
-import com.example.cpen321application.presentation.activities.dashboard.composables.LocationChecker
+import com.example.cpen321application.presentation.activities.dashboard.composables.utils.LocationChecker
 import com.example.cpen321application.presentation.activities.dashboard.ui.theme.CPEN321ApplicationTheme
 import com.example.cpen321application.presentation.activities.navigateTo
 import com.example.cpen321application.utils.auth.AuthenticatedActivity
