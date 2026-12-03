@@ -62,7 +62,6 @@ fun FavoritesScreen(
                 GemCardGrid(
                     gemState = favoriteGemState,
                     context = context,
-                    title = "Your Favorites:",
                     isFavorite = true,
                     onGemLongClick = {
                         selectedGem = it
