@@ -34,6 +34,10 @@ const gemSchema = new Schema({
   reviewCount: { type: Number }, // Google Places review count (userRatingCount)
   ratingCount: { type: Number }, // Number of Excavator users' ratings (see ratingModel.ts)
   ratingAverage: { type: Number }, // Average of the Excavator users' ratings, 1–5
+  // What the GemScore uses instead: the same ratings weighted by their raters' credibility and their age
+  // (see utils/credibility.ts). ratingCount and ratingAverage stay as plain values, for display.
+  credibleRatingAverage: { type: Number }, // Weighted average, 1–5
+  credibleRatingWeight: { type: Number }, // Total weight: the ratings counted by credibility and age
   // Concurrent ratings: each rating takes the next ratingSeq after it is stored, and its totals are only
   // saved if no later rating's totals already were (ratingSeqApplied), so an older recount can't overwrite a newer one.
   ratingSeq: { type: Number }, // Ratings stored so far, counting changed ones

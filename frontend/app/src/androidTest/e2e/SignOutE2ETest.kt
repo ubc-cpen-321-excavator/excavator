@@ -13,7 +13,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Sign out (use case 2 in 3.4): the "Sign out" button on the Dashboard, after a "Sign out?" confirmation.
+ * Sign out (use case 2 in 3.4): the "Sign out" icon at the end of the navigation bar, after a "Sign out?"
+ * confirmation.
  *
  * Signing out forgets the app's login token. The token is saved before each test and stored again
  * afterwards, so the test account is still signed in for the tests that run after these.
@@ -34,9 +35,23 @@ class SignOutE2ETest : E2ETestBase() {
     }
 
     @Test
+    fun signOutIconOnEveryScreen() {
+        launchDashboard()
+        displayed(hasTestTag(TestTags.SIGN_OUT_BUTTON))
+        tapNav(FAVORITES)
+        displayed(hasText("Your favorites:"))
+        displayed(hasTestTag(TestTags.SIGN_OUT_BUTTON))
+        tapNav(DISCOVERY)
+        displayed(hasTestTag(TestTags.ADD_GEM_BUTTON))
+        displayed(hasTestTag(TestTags.SIGN_OUT_BUTTON))
+        // Seeing it changed nothing: still signed in.
+        assertEquals(token, storedToken())
+    }
+
+    @Test
     fun signOut() {
         launchDashboard()
-        // The user taps "Sign out" and confirms.
+        // The user taps the "Sign out" icon in the navigation bar and confirms.
         displayed(hasTestTag(TestTags.SIGN_OUT_BUTTON)).performClick()
         displayed(hasText("Sign out?"))
         displayed(hasText("Confirm")).performClick()
@@ -49,7 +64,7 @@ class SignOutE2ETest : E2ETestBase() {
     @Test
     fun cancelSignOut() {
         launchDashboard()
-        // The user taps "Sign out", then Cancel.
+        // The user taps the "Sign out" icon, then Cancel.
         displayed(hasTestTag(TestTags.SIGN_OUT_BUTTON)).performClick()
         displayed(hasText("Sign out?"))
         displayed(hasText("Cancel")).performClick()

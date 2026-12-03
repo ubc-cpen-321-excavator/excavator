@@ -83,7 +83,7 @@ export interface CommentJson {
   /** Absent on comments written before authors were recorded. */
   author?: string;
   authorName?: string;
-  /** When it was posted, ISO 8601 in UTC, e.g. `2026-12-01T18:39:00.000Z`. */
+  /** The date it was posted, `YYYY-MM-DD` in UTC, e.g. `2026-12-01`. */
   dateAdded: string;
 }
 
@@ -139,14 +139,15 @@ class Comment {
 
   /**
    * @returns what the API returns for a comment to anyone: its `id`, `body`, author's ID and name,
-   *   and `dateAdded`. Used by the live comment feed, which doesn't know who is listening.
+   *   and `dateAdded` (the UTC date it was posted, `YYYY-MM-DD`). Used by the live comment feed, which doesn't know who is listening.
    */
   toJSON(): CommentJson {
     return {
       id: this.id,
       body: this.body,
       ...definedOnly({ author: this.author?.id, authorName: this.author?.name }),
-      dateAdded: this.createdAt.toISOString(),
+      // Only the day it was posted, in UTC (YYYY-MM-DD). createdAt keeps the full time, for ordering.
+      dateAdded: this.createdAt.toISOString().slice(0, 10),
     };
   }
 

@@ -26,4 +26,7 @@ interface GemRepository {
 
     suspend fun updateRating(pk: String, newRating: NewLocalRatingRequest) : Resource<Flow<NewGemRating>>
 
+    /** A short-lived link to a photo of the gem whose place ID is [pk]; the link is null if it has none. */
+    suspend fun getGemPhoto(pk: String, maxWidthPx: Int?) : Resource<Flow<String?>>
+
 }

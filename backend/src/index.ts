@@ -3,6 +3,8 @@ import { env } from './config/env';
 import { connectDB, disconnectDB } from './config/db';
 import { logError, logInfo } from './utils/log';
 import { attachCommentFeed, attachFeed, closeFeed } from './controllers/feedController';
+import { gemService } from './controllers/gemController';
+import RatingService from './services/ratingService';
 
 const app = createApp();
 
@@ -15,9 +17,25 @@ const feed = attachFeed(server);
 const commentFeed = attachCommentFeed(server);
 
 // Routes that don't touch the DB (e.g. /health) keep working if MongoDB is down.
+// Raters' credibility: recomputed once connected, then periodically (see utils/credibility.ts).
+const ratingService = new RatingService(gemService);
+let credibilityTimer: ReturnType<typeof setInterval> | undefined;
+
+function updateCredibility(): void {
+  ratingService.updateCredibility(new Date())
+    .then(({ users, gems, iterations, converged }) => {
+      logInfo(`Credibility: ${users} raters, ${gems} gems rescored, ${iterations} iterations${converged ? '' : ' (not converged)'}.`);
+    })
+    .catch((err: unknown) => {
+      logError('Credibility update failed', err);
+    });
+}
+
 connectDB()
   .then(() => {
     logInfo('Connected to MongoDB.');
+    updateCredibility();
+    credibilityTimer = setInterval(updateCredibility, env.credibility_interval_ms);
   })
   .catch((err: unknown) => {
     logError('MongoDB connection failed', err);
@@ -25,6 +43,7 @@ connectDB()
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
+    clearInterval(credibilityTimer);
     // Clients first: the HTTP server won't finish closing while a feed connection is open.
     Promise.all([closeFeed(feed), closeFeed(commentFeed)])
       .then(() => new Promise<void>(resolve => {
