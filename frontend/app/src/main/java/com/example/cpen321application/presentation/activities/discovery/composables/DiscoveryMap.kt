@@ -70,6 +70,7 @@ fun DiscoveryMap(
     val addedGemState by viewModel.addedGem.collectAsStateWithLifecycle()
     val favoriteActionError by viewModel.favoriteActionError.collectAsStateWithLifecycle()
     val ratedGem by viewModel.ratedGem.collectAsStateWithLifecycle()
+    val actionError by viewModel.actionError.collectAsStateWithLifecycle()
 
     var showGemInfoSheet by remember {mutableStateOf(false)}
     var showNewGemSheet by remember {mutableStateOf(false)}
@@ -92,6 +93,8 @@ fun DiscoveryMap(
         }
 
         FavoriteActionErrorToast(favoriteActionError, viewModel::favoriteActionErrorShown)
+        // A gem that couldn't be added, or a rating that couldn't be saved.
+        ErrorToast(actionError, viewModel::actionErrorShown)
 
         // The open sheet holds its own copy of the gem: after the user rates it, show the new Gem Score.
         LaunchedEffect(ratedGem) {
