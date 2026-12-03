@@ -1,4 +1,4 @@
-package com.example.cpen321application.presentation.activities.dashboard.composables
+package com.example.cpen321application.presentation.activities.dashboard.composables.utils
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect

@@ -16,6 +16,8 @@ import com.example.cpen321application.domain.usecases.comment.AddCommentUseCase
 import com.example.cpen321application.domain.usecases.comment.DeleteCommentUseCase
 import com.example.cpen321application.domain.usecases.comment.GetCommentsUseCase
 import com.example.cpen321application.domain.usecases.comment.GetNewestCommentsUseCase
+import com.example.cpen321application.presentation.viewmodels.CommentViewModel.Companion.LIVE_RADIUS_M
+import com.example.cpen321application.presentation.viewmodels.CommentViewModel.Companion.MAX_LATEST_COMMENTS
 import com.example.cpen321application.utils.location.Coordinates
 import com.example.cpen321application.utils.location.LocationUtil
 import com.google.android.gms.maps.model.LatLng
@@ -266,7 +268,7 @@ class CommentViewModel @Inject constructor(
         const val PLACES_PREFIX = "places/"
         const val STOP_TIMEOUT_MS = 5_000L
         const val LIVE_RADIUS_M = 5_000      // matches the server default
-        const val MAX_LATEST_COMMENTS = 50   // server's COMMENT_LIST_MAX
+        const val MAX_LATEST_COMMENTS = 10   // server's COMMENT_LIST_MAX
         const val FEED_DOWN_MESSAGE = "Live comments are unavailable."
     }
 }

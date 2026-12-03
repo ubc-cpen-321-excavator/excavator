@@ -1,6 +1,5 @@
 package com.example.cpen321application.presentation.activities.discovery.composables.gemmarker
 
-import android.R.attr.resource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope

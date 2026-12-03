@@ -12,11 +12,11 @@ import com.example.cpen321application.data.repositories.Resource
 import com.example.cpen321application.di.InjectGemMapper
 import com.example.cpen321application.domain.models.Gem
 import com.example.cpen321application.domain.usecases.gem.AddGemUseCase
+import com.example.cpen321application.domain.usecases.gem.GemUseCases
 import com.example.cpen321application.domain.usecases.gem.GetGemCandidatesUseCase
 import com.example.cpen321application.domain.usecases.gem.GetGemPhotoUseCase
 import com.example.cpen321application.domain.usecases.gem.GetNearestGemsUseCase
 import com.example.cpen321application.domain.usecases.gem.GetNewestGemsUseCase
-import com.example.cpen321application.domain.usecases.gem.GemUseCases
 import com.example.cpen321application.domain.usecases.gem.favorites.AddFavoriteGemUseCase
 import com.example.cpen321application.domain.usecases.gem.favorites.DeleteFavoriteGemUseCase
 import com.example.cpen321application.domain.usecases.gem.favorites.FavoriteGemUseCases
