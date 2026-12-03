@@ -22,6 +22,7 @@
 | 2026-12-02 | 4.1, 4.2, 4.3 | Added the View a Gem photo tests (`GemPhotoE2ETest`: the photo or "No photo" on the Dashboard card and on the info sheet). |
 | 2026-12-02 | 4.1, 4.2 | Sign out moved to the navigation bar: new `signOutIconOnEveryScreen`, the sign-out steps tap the navigation bar icon, and signing in again is a manual check. |
 | 2026-12-02 | 4.2 | Mark a Gem as favorite and Remove a favorite: the star now changes only once the server has saved the change, so a failed add or removal leaves it as it was. |
+| 2026-12-02 | 4.2 | Contribute to GemScore, step 5: followed the updated use case. User A checks that their own sheet shows the new Gem Score right after Submit; User B sees it after reopening the gem, not live. |
 
 ---
 
@@ -363,8 +364,8 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 
   - **Manual steps for User B (step 5):**
     1. User B signs in on a second phone, within 5 km of User A's phone, opens the Dashboard and taps the same gem User A's tests use (the first card under "Latest Gems:" on User A's phone), so the gem's info sheet is open on the Discovery map. User B notes the Gem Score.
-    2. User A runs `RateGemE2ETest#submittedRatingIsShown`.
-    3. User B checks, without refreshing or reopening the gem, that the Gem Score shown changes.
+    2. User A runs `RateGemE2ETest#submittedRatingIsShown`. User A checks that the Gem Score bar on their info sheet changes right after Submit, without closing the gem.
+    3. User B closes the gem's info sheet (the map then reloads its gems) and taps the gem's marker again, and checks that it shows the new Gem Score. By design, User B's open sheet does not change on its own (Use Case 3, step 5).
 
   - **Notes:**
     - The tests set the rating by tapping the star bar at one spot instead of dragging. The bar treats a tap like a drag that ends there: it shows the rating under the finger and, when the finger lifts, Submit and Cancel.

@@ -30,13 +30,14 @@
 | 2026-12-02 | 3.1, 3.2, 3.4 | New use cases *Delete a comment* (feature 5) and *View latest comments nearby* (feature 3), served by `DELETE /gem/:pk/comments/:commentId`, `GET /comments/newest` and the `/feed/comments` Live Feed. *View comments* now says other users' new and deleted comments appear live. Use cases renumbered 1–15. |
 | 2026-12-02 | 3.4 | Sign out now says how: a "Sign out" button on the dashboard, with a confirmation, which forgets the login and Google's saved sign-in. |
 | 2026-12-02 | 3.5, 4.1 | Gem photos: `GET /gem/:pk/photo` returns `{ imageUrl }` (it said a 302 redirect, which the code doesn't do); `GET /gem/newest` and `GET /user/favorites` send each gem's `imageUrl`; which screens use which. View a Gem 6a1: a grey "No photo" box, as the app shows. |
+| 2026-12-02 | 2, 3.1, 3.4, 3.5, 4.1, 4.6 | Contribute to GemScore: the rater sees the new Gem Score on the gem's info sheet right away, and other users see it the next time their app loads the gem (a design choice, explained in step 5); before, step 5 said other users saw it live, which the app doesn't do. The overview, the Live feed feature and View new Gems nearby no longer say rated gems update live. `gem.updated` notes that the app doesn't use it. The two sequence diagrams match. |
 | 2026-12-02 | 3.4 | Sign out moved from a dashboard button to a sign-out icon in the navigation bar, on every screen. |
 
 ---
 
 ## 2. Project Description
 
-Excavator is an app designed to let you find niche, high quality locations in your area, or hidden gems. The app features three main screens. A dashboard where users can see the latest gems, a discovery screen, where users can see all the gems in their area on a Google Maps-like screen, and the favorites screen, where users can see all the gems they have added to their favorites. Excavator features a special metric for each gem posted that is known as the Gem Score. The Gem Score is a score from 0 to 100, computed by Excavator from Google Places data (the number of reviews and their average rating) and from Excavator users' own ratings. It rewards places that are both well rated and little known, and it updates live as users rate the gem.
+Excavator is an app designed to let you find niche, high quality locations in your area, or hidden gems. The app features three main screens. A dashboard where users can see the latest gems, a discovery screen, where users can see all the gems in their area on a Google Maps-like screen, and the favorites screen, where users can see all the gems they have added to their favorites. Excavator features a special metric for each gem posted that is known as the Gem Score. The Gem Score is a score from 0 to 100, computed by Excavator from Google Places data (the number of reviews and their average rating) and from Excavator users' own ratings. It rewards places that are both well rated and little known, and it is recomputed each time a user rates the gem.
 
 ---
 
@@ -46,7 +47,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 
 1. **Authentication**: Users sign in with their Google account (Google OAuth). The server then issues its own login token (JWT), which the app sends with every request.
 2. **Gems and Gem Score**: A gem is a real place that users add from nearby places. Each gem has a Gem Score from 0 to 100 that rewards places that are both well rated and little known. Users browse gems on a map and open a gem to see its details and score.
-3. **Live feed**: New gems, gems whose Gem Score changed, and new and deleted comments appear in real time for users near them, without refreshing.
+3. **Live feed**: New gems, and new and deleted comments, appear in real time for users near them, without refreshing. A gem's new Gem Score after a rating is shown to the rater right away, and to other users the next time their app loads the gem.
 4. **In-app ratings**: Users rate gems from 1 to 5 stars, and their ratings feed into the gem's Gem Score.
 5. **Comments**: Users read and write comments on gems, and delete their own.
 6. **Favorites**: Users save gems to a favorites list that follows their account.
@@ -75,7 +76,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
   7. **View new Gems nearby**: With the app open, gems added near the User, and gems whose Gem Score changed, appear without refreshing.
   8. **View latest comments nearby**: The User opens the dashboard and sees the newest comments on gems near them, newest first, with the gem each is on; new comments appear and deleted ones disappear without refreshing.
 - Use cases for feature 4: In-app ratings
-  9. **Contribute to GemScore**: The User rates a gem from 1 to 5 stars; the gem's Gem Score is recomputed right away and shown to nearby users.
+  9. **Contribute to GemScore**: The User rates a gem from 1 to 5 stars; the gem's Gem Score is recomputed right away and shown on the gem's info sheet.
 - Use cases for feature 5: Comments
   10. **View comments**: The User opens a gem's comments and reads what other users wrote, newest first; comments other users post or delete while it is open appear or disappear without refreshing.
   11. **Make comments**: The User writes a comment on a gem and posts it; it shows their name.
@@ -157,7 +158,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
   - 6a1. The app shows a grey "No photo" box instead; the rest of the details still show.
 
 #### Use Case 3: Contribute to GemScore
-**Description**: A User rates a gem from 1 to 5 stars, in half-star steps; the gem's Gem Score is recomputed and shown to nearby users.
+**Description**: A User rates a gem from 1 to 5 stars, in half-star steps; the gem's Gem Score is recomputed and shown to them right away.
 
 **Primary actor(s)**: User
 
@@ -167,7 +168,9 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 2. The User taps and drags the star rating bar to their desired rating, from 1 to 5 stars in half-star steps. When they let go, the app shows a Submit button and a Cancel button.
 3. The User taps Submit, and the app sends the rating to the server.
 4. The star rating on the gem info sheet shows the User's rating, and it stays the same after the User closes and reopens the gem. If the User had rated the gem before, the new rating replaces the old one.
-5. Other users with that area open see the gem's new Gem Score without refreshing.
+5. The gem info sheet shows the gem's new Gem Score. Other users see it the next time their app loads the gem: when they open it, or when the map reloads its gems.
+
+*Design choice*: other users' screens are not updated live when a gem is rated. One rating moves a Gem Score only a little, and a score a few minutes old misleads no one, so the live feed is used for new gems (Use Case 4), where it matters. The server already pushes `gem.updated` after each rating (4.1, Live Feed), so the app could show rescores live later without any back-end change.
 
 **Success scenario 2 (cancel a rating)**:
 1. The User opens a gem (Use Case 2).
@@ -187,7 +190,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 
 #### Use Case 4: View new Gems nearby
 
-**Description**: A User with the Dashboard open sees the newest gems, and gems that are added or re-scored near them appear without refreshing.
+**Description**: A User with the Dashboard open sees the newest gems, and gems that are added near them appear without refreshing.
 
 **Primary actor(s)**: User
 
@@ -197,7 +200,6 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 2. The app shows the most recently added gems.
 3. The app starts receiving live updates for the area around the User, asking for location permission if it hasn't been granted.
 4. When another User adds a gem near the User, it appears at the top of the list.
-5. When a gem near the User is rated, its Gem Score is updated in place.
 
 **Failure scenario(s)**:
 
@@ -295,7 +297,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
         2. WebSocket `/feed`, server → client: `{ type: "gem.added", gem }`
             - **Purpose**: A gem was just added within the client's area; `gem` is the same gem JSON that `POST /gem` returns.
         3. WebSocket `/feed`, server → client: `{ type: "gem.updated", gem }`
-            - **Purpose**: A gem within the client's area changed, e.g. its Gem Score after someone rated it; `gem` is the gem as it is now.
+            - **Purpose**: A gem within the client's area changed, e.g. its Gem Score after someone rated it; `gem` is the gem as it is now. The app doesn't use it yet: other users see a new Gem Score the next time they load the gem (Use Case 3, design choice).
         4. `int publishGemAdded(Gem gem)` and `int publishGemUpdated(Gem gem)`
             - **Purpose**: Called by Gems after a gem is added, and by Ratings after a gem is rescored; sends it to every subscribed client in range and returns how many it was sent to. A failure here never fails adding or rating the gem.
         5. WebSocket `/feed/comments`, client → server: `{ type: "subscribe", latitude, longitude, radius? }`; server → client: `{ type: "subscribed", latitude, longitude, radius }`

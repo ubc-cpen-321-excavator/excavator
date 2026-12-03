@@ -69,6 +69,7 @@ fun DiscoveryMap(
     val favoriteGemState by viewModel.favoriteGems.collectAsStateWithLifecycle()
     val addedGemState by viewModel.addedGem.collectAsStateWithLifecycle()
     val favoriteActionError by viewModel.favoriteActionError.collectAsStateWithLifecycle()
+    val ratedGem by viewModel.ratedGem.collectAsStateWithLifecycle()
 
     var showGemInfoSheet by remember {mutableStateOf(false)}
     var showNewGemSheet by remember {mutableStateOf(false)}
@@ -91,6 +92,14 @@ fun DiscoveryMap(
         }
 
         FavoriteActionErrorToast(favoriteActionError, viewModel::favoriteActionErrorShown)
+
+        // The open sheet holds its own copy of the gem: after the user rates it, show the new Gem Score.
+        LaunchedEffect(ratedGem) {
+            val rated = ratedGem
+            if (rated != null && rated.placesName == selectedGem.placesName) {
+                selectedGem = rated.copy(imageUrl = rated.imageUrl ?: selectedGem.imageUrl)
+            }
+        }
 
         LifecycleStartEffect(Unit) {
             viewModel.getFavoriteGems()
