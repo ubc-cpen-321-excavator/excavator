@@ -21,7 +21,7 @@ fun DiscoveryActions(
     onCameraRecenter: suspend () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().background(color = Color.Black),
+        modifier = Modifier.fillMaxWidth().background(color = Color.Gray),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
