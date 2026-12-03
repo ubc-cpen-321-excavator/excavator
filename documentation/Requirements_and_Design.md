@@ -36,7 +36,7 @@
 | 2026-12-02 | 4.1 | Social: a comment's `dateAdded` is now only the date it was posted (`YYYY-MM-DD`, UTC), not the date and time. |
 | 2026-12-02 | 3.2 | Re-exported the use case diagram from `use_case_diagram.drawio`: no parentheses in the use case names, and the new *Delete a comment* and *View latest comments nearby* use cases, so it shows all 15 use cases of 3.4. |
 | 2026-12-02 | 3.4 | Sign out moved from a dashboard button to a sign-out icon in the navigation bar, on every screen. |
-| 2026-12-02 | 3.5, 4.6 | Six formal use cases instead of five (also in the 4.6 title). Use Case 3 renamed *Update local rating*: step 4 says the stars show the gem's new average rating (rounded to the nearest half star after reopening), step 5 (live Gem Score for other users) and the failure scenarios removed, since the app has none of them. Use Case 5: opening the gem's comments is now a precondition, the button is "Send", failed loads and the deleted-gem and expired-login cases removed, and a failed comment shows "Error adding comment". New Use Case 6 *Manage favorites* (mark, view newest first, remove from the gem or by long-pressing its card). |
+| 2026-12-02 | 3.5, 4.6 | Seven formal use cases instead of five (also in the 4.6 title). New Use Case 6 *Manage favorites* (mark, view newest first, remove from the gem or by long-pressing its card) and Use Case 7 *Delete a comment* (the delete button on the User's own comments, confirmed or cancelled; other users see it disappear live). |
 
 ---
 
@@ -91,7 +91,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
   14. **View favorites**: The User opens the favorites screen and sees their favorite gems, most recently added first.
   15. **Remove a favorite**: The User removes a gem from their favorites.
 
-### **3.5. Formal Use Case Specifications (6 Most Major Use Cases)**
+### **3.5. Formal Use Case Specifications (7 Most Major Use Cases)**
 
 #### Use Case 1: Add a Gem
 
@@ -154,7 +154,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 - 6a. The gem has no photo, or the photo can't be loaded.
   - 6a1. The app shows a grey "No photo" box instead; the rest of the details still show.
 
-#### Use Case 3: Update local rating
+#### Use Case 3: Contribute to GemScore
 **Description**: A User rates a gem from 1 to 5 stars, in half-star steps; the gem's Gem Score is recomputed and shown to them right away.
 
 **Primary actor(s)**: User
@@ -215,13 +215,12 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 
 **Primary actor(s)**: User
 
-**Precondition**: The gem's info sheet is open (Use Case 2), pulled up to full screen, and its comments have loaded.
-
 **Main success scenario**:
 
-1The app shows the gem's comments, newest first.
-2The User types a comment and taps "Send Comment" (the arrow button). While the keyboard is open, the gem's photo is hidden, so the comment field stays in view.
-3The app adds the comment at the top of the list, with the User's name.
+1. The User opens a gem (Use Case 2) and opens its comments.
+2. The app shows the gem's comments, newest first.
+3. The User types a comment and taps "Send Comment" (the arrow button). While the keyboard is open, the gem's photo is hidden, so the comment field stays in view.
+4. The app adds the comment at the top of the list, with the User's name.
 
 **Failure scenario(s)**:
 
@@ -279,6 +278,30 @@ Excavator is an app designed to let you find niche, high quality locations in yo
   - 7a1. The dialog closes, and the gem stays in the User's favorites.
 - 8a. The favorite can't be removed (no connection, or a server error).
   - 8a1. The gem stays in the User's favorites, and its card stays on the screen.
+
+#### Use Case 7: Delete a comment
+
+**Description**: A User deletes one of their own comments on a gem. It disappears from their screen, and from the screens of other users who have the gem's comments open. Other users' comments can't be deleted.
+
+**Primary actor(s)**: User
+
+**Main success scenario**:
+
+1. The User opens a gem (Use Case 2) and opens its comments.
+2. The app shows the gem's comments, newest first. Each of the User's own comments has a red delete button (an X) next to the author's name.
+3. The User taps the delete button on one of their comments.
+4. The app asks "Delete this comment?", with Cancel and Confirm buttons.
+5. The User taps Confirm.
+6. The app deletes the comment, and it disappears from the list. Other users near the gem who have its comments open see it disappear too, without reopening the gem.
+
+**Failure scenario(s)**:
+
+- 2a. None of the gem's comments are the User's.
+  - 2a1. No comment has a delete button, so the User can't delete any of them.
+- 5a. The User taps Cancel.
+  - 5a1. The dialog closes, and the comment stays.
+- 6a. The comment can't be deleted (no connection, a server error, or the comment or gem no longer exists).
+  - 6a1. The comment stays in the list. The app shows no error message.
 
 ### **3.6. Screen Mock-ups**
 
@@ -445,7 +468,7 @@ Excavator has one database, a MongoDB database, with the five collections below.
 
 A high-level view: boxes are the components of 4.1 and the external services of 4.3, and an arrow A → B means A uses B (the interfaces are listed in 4.1). The Frontend uses the Live Feed by subscribing to it over a WebSocket; the Live Feed's pushes (new and updated gems, new and deleted comments) are its replies on that connection, so they need no arrow of their own. Gems, Ratings and Social use the Live Feed to publish those changes. The six back-end components run in one server and share one MongoDB database, each using its own collections (4.2). The Frontend never talks to the database, and only the back end calls Google Places, so the API key stays on the server. Source: `documentation/diagrams/dependencies.mmd` (Mermaid).
 
-### **4.6. Use Case Sequence Diagram (6 Most Major Use Cases)**
+### **4.6. Use Case Sequence Diagram (7 Most Major Use Cases)**
 
 The lifelines are the actors of 3.3 and the components of the dependencies diagram (4.5); the user only talks to the Frontend. Messages between components are the interfaces of 4.1, by name (e.g. `reqJwt(req)`, `hasGem(name)`, `publishGemAdded(gem)`); database calls and steps inside one component are described in words, at the level of what is read or written. Notation:
 
@@ -462,7 +485,7 @@ Sources: `documentation/diagrams/` (Mermaid).
 ![Add a Gem: adding the place](images/uc1b_add_a_gem.png)
 2. [**View a Gem**](#use-case-2-view-a-gem)\
 ![View a Gem](images/uc2_view_a_gem.png)
-3. [**Contribute to GemScore**](#use-case-3-update-local-rating)\
+3. [**Contribute to GemScore**](#use-case-3-contribute-to-gemscore)\
 ![Contribute to GemScore](images/uc3_contribute_to_gemscore.png)
 4. [**View new Gems nearby**](#use-case-4-view-new-gems-nearby)\
 ![View new Gems nearby](images/uc4_view_new_gems_nearby.png)
