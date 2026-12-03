@@ -241,7 +241,7 @@ function registerFeed(server: Server, path: string, wss: WebSocketServer): void 
  * Clients are pinged every 30 s; one that misses a ping is dropped at the next one, so a dead
  * client is gone 30–60 s after it stops answering.
  *
- * TODO Require a session (like the REST routes, once `reqSession` is merged): anyone can subscribe for now.
+ * Anyone can subscribe: the feeds need no login.
  *
  * @param server the HTTP server the Express app listens on.
  * @param service the feed to serve; defaults to the app's feed of Gems.

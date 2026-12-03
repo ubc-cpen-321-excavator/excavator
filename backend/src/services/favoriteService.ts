@@ -43,7 +43,6 @@ class FavoriteService {
    * @throws the database error.
    */
   async addFavorite(userId: string, gem: string): Promise<{ added: boolean; gem: Gem }> {
-    // Independent reads, so they run together.
     const [stored, alreadyFavorite, count] = await Promise.all([
       this.gemService.getGem(gem),
       this.repo.has(userId, gem),

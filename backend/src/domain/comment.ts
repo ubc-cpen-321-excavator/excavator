@@ -1,6 +1,9 @@
 import type { Gem } from "./gem";
 import { definedOnly } from "../utils/defined";
 
+/** Length of the date part, `YYYY-MM-DD`, at the start of an ISO 8601 date and time. */
+const ISO_DATE_LENGTH = 'YYYY-MM-DD'.length;
+
 /** Longest comment body accepted, in characters (after trimming). */
 export const COMMENT_BODY_MAX_LENGTH = 256;
 
@@ -115,7 +118,7 @@ export class Comment {
       body: this.body,
       ...definedOnly({ author: this.author?.id, authorName: this.author?.name }),
       // Only the day it was posted, in UTC (YYYY-MM-DD). createdAt keeps the full time, for ordering.
-      dateAdded: this.createdAt.toISOString().slice(0, 10),
+      dateAdded: this.createdAt.toISOString().slice(0, ISO_DATE_LENGTH),
     };
   }
 

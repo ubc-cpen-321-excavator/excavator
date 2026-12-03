@@ -344,16 +344,7 @@ class GemService {
   }
 
   /**
-   * @param limit most Gems to return.
-   * @param near if given, only Gems within `near.radius` metres of `near.center`.
-   * @returns the most recently added Gems, newest first.
-   */
-  async getNewestGems(limit: number, near?: { center: LatLng; radius: number }): Promise<Gem[]> {
-    return (await this.repo.newest(limit, near)).map(s => s.gem);
-  }
-
-  /**
-   * Same as `getNewestGems`, with each Gem's thumbnail URL (see `GemWithImage`). For the dashboard.
+   * The most recently added Gems, newest first, each with its thumbnail URL (see `GemWithImage`). For the dashboard.
    *
    * @param limit most Gems to return.
    * @param near if given, only Gems within `near.radius` metres of `near.center`.
@@ -411,7 +402,6 @@ class GemService {
    * @throws the database error if reading or storing the photo name fails.
    */
   async getPhotoUri(name: string, maxWidthPx: number): Promise<string | undefined> {
-    // One read gives both the Gem and its stored photo name.
     const stored = await this.repo.getStored(name);
     if (!stored) {
       throw new NoSuchGemError();

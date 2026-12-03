@@ -2,7 +2,8 @@
 const DISPLAY_NAME_MAX_LENGTH = 50;
 
 /**
- * Do not assume one has so-called 'family' or 'given' name parts, or if they do, the preferred ordering.
+ * A user's name from Google. Not everyone has a family or given name, so only `full` is certain, and
+ * nothing should assume which part comes first.
  */
 export interface Name {
   readonly full: string;

@@ -53,9 +53,6 @@ gemSchema.index({ 'place.location': '2dsphere' });
 gemSchema.index({ type: 1 });
 gemSchema.index({ score: -1 });
 
-// Comments are in their own collection (commentModel.ts), keyed by gem name.
-// TODO User photos and notes go in their own collections too, keyed by gem name.
-
 /** A stored Gem document, as read back from Mongo. */
 export type GemDoc = InferSchemaType<typeof gemSchema>;
 

@@ -119,7 +119,6 @@ class UserService {
   /**
    * Logs a user in with Google, storing them on their first login.
    *
-   * @requires A valid Google OAuth session be initiated elsewhere.
    * @param idToken from Google.
    * @returns a JWT for the `Authorization: Bearer` header.
    * @throws `InvalidTokenError` if the Google token is bad; nothing is stored.

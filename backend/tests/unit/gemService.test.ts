@@ -657,7 +657,7 @@ describe('Mocked: GemService list queries', () => {
   test('Newest gems', async () => {
     const { sort, limit } = mockFindChain();
 
-    await new GemService().getNewestGems(3);
+    await new GemService().getNewestGemsWithImages(3);
 
     expect(mockedGemModel.find).toHaveBeenCalledWith({});
     expect(sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
@@ -671,7 +671,7 @@ describe('Mocked: GemService list queries', () => {
   test('Newest gems near a point', async () => {
     const { sort } = mockFindChain();
 
-    await new GemService().getNewestGems(3, { center: { latitude: 49.26, longitude: -123.25 }, radius: 6378.1 });
+    await new GemService().getNewestGemsWithImages(3, { center: { latitude: 49.26, longitude: -123.25 }, radius: 6378.1 });
 
     expect(mockedGemModel.find).toHaveBeenCalledWith({
       'place.location': { $geoWithin: { $centerSphere: [[-123.25, 49.26], 0.001] } },

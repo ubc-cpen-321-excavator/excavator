@@ -152,14 +152,14 @@ export class Gem {
   }
 
   /**
-   * @returns nicheness from the nicheness API, if computed.
+   * @returns nicheness, 0–1, from the Google review count (see `gemScore.ts`), if computed.
    */
   getNicheness(): number | undefined {
     return this.nicheness;
   }
 
   /**
-   * @param nicheness from the nicheness API, or `undefined` to clear it.
+   * @param nicheness 0–1, or `undefined` to clear it.
    */
   setNicheness(nicheness: number | undefined): void {
     this.nicheness = nicheness;

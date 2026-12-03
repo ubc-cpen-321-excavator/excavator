@@ -1,5 +1,5 @@
 import { MAX_STARS, MIN_STARS } from "../domain/rating";
-import { Schema, model, type InferSchemaType } from "mongoose";
+import { Schema, model } from "mongoose";
 
 /**
  * A rating in the `ratings` collection: one user's 1–5 star rating of one Gem.
@@ -18,8 +18,6 @@ const ratingSchema = new Schema({
 // The weak entity's key: (gem, user). Also serves "all ratings of a Gem" for the average.
 ratingSchema.index({ gem: 1, user: 1 }, { unique: true });
 
-/** A stored rating document, as read back from Mongo. */
-export type RatingDoc = InferSchemaType<typeof ratingSchema>;
 
 /** Mongoose model for the `ratings` collection. */
 export const RatingModel = model('Rating', ratingSchema);
