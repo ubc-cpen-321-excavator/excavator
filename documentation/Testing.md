@@ -23,6 +23,7 @@
 | 2026-12-02 | 4.1, 4.2 | Sign out moved to the navigation bar: new `signOutIconOnEveryScreen`, the sign-out steps tap the navigation bar icon, and signing in again is a manual check. |
 | 2026-12-02 | 4.2 | Mark a Gem as favorite and Remove a favorite: the star now changes only once the server has saved the change, so a failed add or removal leaves it as it was. |
 | 2026-12-02 | 4.2 | Contribute to GemScore, step 5: followed the updated use case. User A checks that their own sheet shows the new Gem Score right after Submit; User B sees it after reopening the gem, not live. |
+| 2026-12-02 | 4.2 | Followed the error messages of the updated use cases: Add a Gem 4c now also covers server and network failures, Make comments 3a1 names the "Send Comment" button, and the Add a Gem test expects "No gem candidates found! Check back later" (the app's typo is fixed). |
 
 ---
 
@@ -270,8 +271,8 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | 2a. The User denies location permission. | Team decision: testing with location permission denied is deferred to M3. The tests run with location on and permission granted. |
     | 4a. There are no places within 200 m. | Needs either a location with no places nearby, which would mean faking the phone's location, or a filter that leaves the list empty, which doesn't work today because the app loses the selected filters. |
     | 4b. A selected filter is not a type Google Places knows. | Can't happen from the app: the filters are a fixed list of types. |
-    | 4c. Google Places is unavailable. | Needs a forced failure of Google Places (mocking). |
-    | 5a. The place is already a gem. | Would add a second gem per run (gems can't be deleted), and the app shows this error as a Toast, which is outside the Compose UI. The last steps of `addNewGem` do check that the added gem no longer appears in the list of places (step 4). |
+    | 4c. The places can't be loaded (Google Places is unavailable, a server error, or no connection). | Needs a forced failure of Google Places, the server or the network (mocking). |
+    | 5a. The place is already a gem. | Would add a second gem per run (gems can't be deleted), and the app shows this error ("Error: Gem already exists.") as a Toast, which is outside the Compose UI. The last steps of `addNewGem` do check that the added gem no longer appears in the list of places (step 4). |
     | 5b. The User is more than 200 m from the place. | Can't happen from the app: it sends the place's own coordinates as the User's location. |
     | 5c. The place no longer exists on Google Places. | Can't be produced on demand. |
     | 5d. The User's login has expired. | Expiring the login would sign out the account the tests run as, so the remaining tests couldn't run. |
@@ -404,7 +405,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | ------------------ | ------------------- |
     | 1. The User opens a gem (Use Case 2) and opens its comments. | Open the app on the Dashboard.<br>Check that "Latest Gems:" is displayed.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and drag its handle to the top of the screen.<br>Check that the sheet is fully expanded. |
     | 3a. The comment is empty or only spaces. | Check that the comment field (`COMMENT_INPUT`) is empty. |
-    | 3a1. The "Send" button stays disabled. | Check that "Send Comment" (`SEND_COMMENT_BUTTON`) is not enabled. |
+    | 3a1. The "Send Comment" button stays disabled. | Check that "Send Comment" (`SEND_COMMENT_BUTTON`) is not enabled. |
 
   - **Test Logs:**
   - *Placeholder: log of the next run on the test phone.*
