@@ -36,6 +36,7 @@
 | 2026-12-02 | 4.1 | Social: a comment's `dateAdded` is now only the date it was posted (`YYYY-MM-DD`, UTC), not the date and time. |
 | 2026-12-02 | 3.2 | Re-exported the use case diagram from `use_case_diagram.drawio`: no parentheses in the use case names, and the new *Delete a comment* and *View latest comments nearby* use cases, so it shows all 15 use cases of 3.4. |
 | 2026-12-02 | 3.4 | Sign out moved from a dashboard button to a sign-out icon in the navigation bar, on every screen. |
+| 2026-12-02 | 3.5, 4.6 | Seven formal use cases instead of five (also in the 4.6 title). New Use Case 6 *Manage favorites* (mark, view newest first, remove from the gem or by long-pressing its card) and Use Case 7 *Delete a comment* (the delete button on the User's own comments, confirmed or cancelled; other users see it disappear live). |
 | 2026-12-02 | 3.4, 3.5 | View new Gems nearby and View latest comments nearby: the dashboard's lists follow the User when they move, and only show gems, and comments on gems, within 2 km of them. |
 | 2026-12-02 | 3.5, 4.1, 4.7 | View a Gem: the map shows every gem within 5 km instead of the 20 nearest (`GET /gem/nearby` has no default limit any more), and a gem opened from the Dashboard always has a marker. |
 
@@ -92,7 +93,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
   14. **View favorites**: The User opens the favorites screen and sees their favorite gems, most recently added first.
   15. **Remove a favorite**: The User removes a gem from their favorites.
 
-### **3.5. Formal Use Case Specifications (5 Most Major Use Cases)**
+### **3.5. Formal Use Case Specifications (7 Most Major Use Cases)**
 
 #### Use Case 1: Add a Gem
 
@@ -239,6 +240,70 @@ Excavator is an app designed to let you find niche, high quality locations in yo
   - 4b1. The app returns to the sign-in screen; after signing in, the User can post again.
 - 4c. The comment can't be saved (no connection, or a server error).
   - 4c1. The app shows "Error: Add comment failed." or "Error: Please check your network connection". The comment is not posted, and the comments already shown stay.
+
+
+#### Use Case 6: Manage favorites
+
+**Description**: A User saves gems to a favorites list that follows their account, sees their favorites on the Favorites screen, most recently added first, and removes gems from it.
+
+**Primary actor(s)**: User
+
+**Main success scenario**:
+
+1. The User opens a gem that isn't one of their favorites (Use Case 2). The star next to its name is grey.
+2. The User taps the star. It turns yellow, and the app adds the gem to the User's favorites.
+3. The User taps "Favorites" in the navigation bar.
+4. The app shows "Your favorites:" and a card for each of the User's favorite gems, marked with a ★, most recently added first.
+5. The User long-presses a gem's card.
+6. The app asks "Remove this gem from favorites?", with Cancel and Confirm buttons.
+7. The User taps Confirm.
+8. The app removes the gem from the User's favorites, and its card disappears.
+
+**Success scenario 2 (remove a favorite from the gem)**:
+1. The User opens a gem that is one of their favorites (Use Case 2). Its star is yellow.
+2. The User taps the star. It turns grey, and the app removes the gem from the User's favorites.
+3. The gem's card is no longer on the Favorites screen.
+
+**Failure scenario(s)**:
+
+- 2a. The User already has 500 favorites.
+  - 2a1. The app shows "Error, max favourites reached." and the gem is not added.
+- 2b. The favorite can't be saved (no connection, or a server error).
+  - 2b1. The app shows "Error:" and the reason (e.g. "Please check your network connection"), and the gem is not added.
+- 2c. The gem no longer exists.
+  - 2c1. The app shows "Error: No such Gem." and the gem is not added.
+- 4a. The User has no favorites yet.
+  - 4a1. The app shows "Your favorites:" with an empty list.
+- 4b. The favorites can't be loaded (no connection, or a server error).
+  - 4b1. The app shows "Error fetching gems" and the reason instead of the list.
+- 7a. The User taps Cancel.
+  - 7a1. The dialog closes, and the gem stays in the User's favorites.
+- 8a. The favorite can't be removed (no connection, or a server error).
+  - 8a1. The gem stays in the User's favorites, and its card stays on the screen.
+
+#### Use Case 7: Delete a comment
+
+**Description**: A User deletes one of their own comments on a gem. It disappears from their screen, and from the screens of other users who have the gem's comments open. Other users' comments can't be deleted.
+
+**Primary actor(s)**: User
+
+**Main success scenario**:
+
+1. The User opens a gem (Use Case 2) and opens its comments.
+2. The app shows the gem's comments, newest first. Each of the User's own comments has a red delete button (an X) next to the author's name.
+3. The User taps the delete button on one of their comments.
+4. The app asks "Delete this comment?", with Cancel and Confirm buttons.
+5. The User taps Confirm.
+6. The app deletes the comment, and it disappears from the list. Other users near the gem who have its comments open see it disappear too, without reopening the gem.
+
+**Failure scenario(s)**:
+
+- 2a. None of the gem's comments are the User's.
+  - 2a1. No comment has a delete button, so the User can't delete any of them.
+- 5a. The User taps Cancel.
+  - 5a1. The dialog closes, and the comment stays.
+- 6a. The comment can't be deleted (no connection, a server error, or the comment or gem no longer exists).
+  - 6a1. The comment stays in the list. The app shows no error message.
 
 ### **3.6. Screen Mock-ups**
 
@@ -405,7 +470,7 @@ Excavator has one database, a MongoDB database, with the five collections below.
 
 A high-level view: boxes are the components of 4.1 and the external services of 4.3, and an arrow A → B means A uses B (the interfaces are listed in 4.1). The Frontend uses the Live Feed by subscribing to it over a WebSocket; the Live Feed's pushes (new and updated gems, new and deleted comments) are its replies on that connection, so they need no arrow of their own. Gems, Ratings and Social use the Live Feed to publish those changes. The six back-end components run in one server and share one MongoDB database, each using its own collections (4.2). The Frontend never talks to the database, and only the back end calls Google Places, so the API key stays on the server. Source: `documentation/diagrams/dependencies.mmd` (Mermaid).
 
-### **4.6. Use Case Sequence Diagram (5 Most Major Use Cases)**
+### **4.6. Use Case Sequence Diagram (7 Most Major Use Cases)**
 
 The lifelines are the actors of 3.3 and the components of the dependencies diagram (4.5); the user only talks to the Frontend. Messages between components are the interfaces of 4.1, by name (e.g. `reqJwt(req)`, `hasGem(name)`, `publishGemAdded(gem)`); database calls and steps inside one component are described in words, at the level of what is read or written. Notation:
 

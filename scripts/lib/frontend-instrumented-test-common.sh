@@ -141,6 +141,8 @@ E2E_RUNNER="androidx.test.runner.AndroidJUnitRunner"
 E2E_DEFAULT_BACKEND_URL="http://10.0.2.2:3000"   # same default as app/build.gradle.kts
 E2E_POLL_S=5
 E2E_SEED_BLOCKED="blocked: waiting for the seed script"
+# Runs after every other test class: its last test signs the test account out.
+E2E_LAST_CLASS="SignOutE2ETest"
 E2E_LOCATION_PERMISSIONS=(android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION)
 # Result labels. A crash or a missing result is never reported as a plain FAIL.
 E2E_CRASHED="CRASH (process died)"
@@ -292,21 +294,29 @@ e2e_device_connected() {
   [[ "$(adb get-state 2>/dev/null | tr -d '\r')" == device ]]
 }
 
-# Fills E2E_TESTS with "package.Class#method" for every @Test, in file order.
+# Fills E2E_TESTS with "package.Class#method" for every @Test, in file order, except that the tests of
+# E2E_LAST_CLASS come after all the others.
 e2e_discover_tests() {
   local file class method
+  local -a last=()
   E2E_TESTS=()
   for file in "${TEST_FILES[@]}"; do
     grep -qE '^[[:space:]]*@Test' "$file" || continue
     class="$(kotlin_test_class "$file")"
     while IFS= read -r method; do
-      [[ -n "$method" ]] && E2E_TESTS+=("$class#$method")
+      [[ -z "$method" ]] && continue
+      if [[ "$class" == *".$E2E_LAST_CLASS" ]]; then
+        last+=("$class#$method")
+      else
+        E2E_TESTS+=("$class#$method")
+      fi
     done < <(tr -d '\r' < "$file" | awk '
       /^[[:space:]]*@Test/ { pending = 1; next }
       pending && match($0, /fun[[:space:]]+[A-Za-z0-9_]+/) {
         name = substr($0, RSTART, RLENGTH); sub(/^fun[[:space:]]+/, "", name); print name; pending = 0
       }')
   done
+  E2E_TESTS+=(${last[@]+"${last[@]}"})
 }
 
 # Reads one test's `am instrument` output. The "blocked" message is checked first, so a blocked test is

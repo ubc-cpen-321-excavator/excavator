@@ -16,7 +16,8 @@ data class ApiGem(val name: String, val title: String, val ratingCount: Int = 0)
 /**
  * Calls the app's backend as the signed-in user. The tests only use it to set up and clean up data
  * around what they do through the UI, to pick the data a test needs, or to wait until the server has
- * saved what the UI sent, never to check results.
+ * saved what the UI sent. It checks a result in one place only: RateGemE2ETest.cancelSendsNothing,
+ * since "nothing is sent" can't be seen on screen.
  */
 class BackendClient(private val token: String) {
 
@@ -37,6 +38,22 @@ class BackendClient(private val token: String) {
     fun commentCount(gemName: String): Int {
         val placeId = gemName.removePrefix("places/")
         return JSONArray(request("GET", "/gem/$placeId/comments", setOf(HttpURLConnection.HTTP_OK))).length()
+    }
+
+    /** The name other users see on the signed-in user's comments (GET /user/me, displayName). */
+    fun displayName(): String =
+        JSONObject(request("GET", "/user/me", setOf(HttpURLConnection.HTTP_OK))).getString("displayName")
+
+    /** The names of the signed-in user's favorite gems (GET /user/favorites). */
+    fun favoriteNames(): Set<String> {
+        val gems = JSONArray(request("GET", "/user/favorites", setOf(HttpURLConnection.HTTP_OK)))
+        return (0 until gems.length()).map { gems.getJSONObject(it).getString("name") }.toSet()
+    }
+
+    /** Adds a gem to the user's favorites; does nothing if it already is one (POST /user/favorites). */
+    fun addFavorite(gemName: String) {
+        val json = JSONObject().put("gem", gemName).toString()
+        request("POST", "/user/favorites", setOf(HttpURLConnection.HTTP_OK, HttpURLConnection.HTTP_CREATED), json)
     }
 
     /** The signed-in user's rating of the gem, or null if they haven't rated it (GET /gem/:pk/rating). */
@@ -73,7 +90,7 @@ class BackendClient(private val token: String) {
         return ApiGem(name = name, title = displayName ?: name, ratingCount = json.optInt("ratingCount", 0))
     }
 
-    private fun request(method: String, path: String, expected: Set<Int>): String {
+    private fun request(method: String, path: String, expected: Set<Int>, jsonBody: String? = null): String {
         // Resolved like the app's Retrofit paths: an absolute path replaces any path in the base URL.
         val connection = URL(base, path).openConnection() as HttpURLConnection
         try {
@@ -82,6 +99,11 @@ class BackendClient(private val token: String) {
             connection.readTimeout = TIMEOUT_MS
             connection.setRequestProperty("Authorization", "Bearer $token")
             connection.setRequestProperty("Accept", "application/json")
+            if (jsonBody != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(jsonBody.toByteArray()) }
+            }
             val code = connection.responseCode
             val failed = code >= HttpURLConnection.HTTP_BAD_REQUEST
             val stream = if (failed) connection.errorStream else connection.inputStream

@@ -24,10 +24,15 @@
 | 2026-12-02 | 4.1, 4.2 | Sign out moved to the navigation bar: new `signOutIconOnEveryScreen`, the sign-out steps tap the navigation bar icon, and signing in again is a manual check. |
 | 2026-12-02 | 4.2 | Mark a Gem as favorite and Remove a favorite: the star now changes only once the server has saved the change, so a failed add or removal leaves it as it was. |
 | 2026-12-02 | 4.2 | Contribute to GemScore, step 5: followed the updated use case. User A checks that their own sheet shows the new Gem Score right after Submit; User B sees it after reopening the gem, not live. |
+| 2026-12-02 | 4.1, 4.2, 4.3 | Favorites is now a feature section mapped to the new Use Case 6 (Manage favorites) instead of additional tests: numbered steps for `addGemAsFavorite` and `removeGemFromFavorites` (success scenario 2), the new tests `longPressRemoveConfirm` (steps 3–8), `longPressRemoveCancel` (7a) and `favoritesNewestFirst` (step 4, newest first), and the scenarios left out. |
 | 2026-12-02 | 4.2 | Followed the error messages of the updated use cases: Add a Gem 4c now also covers server and network failures, Make comments 3a1 names the "Send Comment" button, and the Add a Gem test expects "No gem candidates found! Check back later" (the app's typo is fixed). |
 | 2026-12-02 | 2.1 | Comment tests expect `dateAdded` as a date only (`YYYY-MM-DD`); updated the comment test locations and the uncovered lines of `commentService.ts` (47–48, 219). |
+| 2026-12-02 | 4.1, 4.2 | Added the Delete a comment tests (Use Case 7): `deleteOwnComment` (steps 1–6) and `cancelDeleteKeepsComment` (5a), and the scenarios left out. The run order lists every test in each file. |
 | 2026-12-02 | 2.1, 2.5, 4.2 | Backend refactor (errors, layers, names): updated the describe-group locations that had moved, and the uncovered lines for the new file layout (`domain/`, `repositories/`, `userService.ts`, `errors.ts`). Add a Gem 4a: the app no longer loses the selected filters. |
 | 2026-12-02 | 2.1, 2.5, 3.2 | `GET /gem/nearby` has no default limit: new test "No limit by default", the map speed test asks for every gem within 5 km (new log), and updated test and line locations. |
+| 2026-12-03 | 4.1, 4.2 | Front-end run on a physical phone (22 of 25 passed): removed `commentsNewestFirst` (team decision). `signOut` is now `signOutLast` and is the last of the 24 tests: the run scripts run `SignOutE2ETest` after every other file and its tests in name order, since signing out left the next test on the sign-in screen. The prerequisites and run instructions say to sign in again before each run. Opening the Dashboard now waits up to 30 s and, if it fails, says what is on screen. |
+| 2026-12-03 | 4.1 | Make comments data: the app can delete comments now, so `deleteOwnComment` and `cancelDeleteKeepsComment` delete theirs; `addCommentToExistingGem` and `postedCommentShowsAuthorOnTop` each leave one, so a full run creates one gem and two comments. |
+| 2026-12-03 | 4.1, 4.2 | Dashboard and Favorites UI changes: the Favorites screen no longer shows "Your favorites:", so the tests find each screen by its title ("Dashboard", "Favorites") and print the Compose semantics tree if it doesn't appear; updated the affected test steps and the launch failure message. Removed `signOutIconOnEveryScreen` (team decision); the run has 23 tests. |
 
 ---
 
@@ -180,11 +185,11 @@ Run them with `./scripts/run-backend-nfr-tests.sh`, or `npm test -- tests/nfr/` 
 | -------- | ------------ |
 | [`AddGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/AddGemE2ETest.kt) | Use Case 1: Add a Gem, including that the added place is no longer in the list of places. |
 | [`RateGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/RateGemE2ETest.kt) | Use Case 3: Contribute to GemScore: Submit and Cancel appear, the submitted rating is shown, the rating stays after reopening the gem, and Cancel restores the rating (success scenario 2). |
-| [`CommentOnGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/CommentOnGemE2ETest.kt) | Use Case 5: Make comments: posting a comment, Send disabled on an empty field (3a), the empty-list message (2b) and the field's 256-character limit. |
-| [`FavoriteGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/FavoriteGemE2ETest.kt) | Mark a Gem as favorite, and Remove a favorite. |
+| [`CommentOnGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/CommentOnGemE2ETest.kt) | Use Case 5: Make comments: posting a comment, Send disabled on an empty field (3a), the empty-list message (2b) and the field's 256-character limit. Use Case 7: Delete a comment: deleting the user's own comment, and cancelling the deletion (5a). |
+| [`FavoriteGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/FavoriteGemE2ETest.kt) | Feature Favorites, Use Case 6: Manage favorites: marking a gem as a favorite, favorites newest first, removing a favorite from the gem's star (success scenario 2), and removing one by long-pressing its card, confirmed or cancelled (7a). |
 | [`GemPhotoE2ETest.kt`](../frontend/app/src/androidTest/e2e/GemPhotoE2ETest.kt) | Use Case 2: View a Gem, step 6 and failure 6a: the gem's photo, or the grey "No photo" box, on its Dashboard card and on its info sheet. |
-| [`SignOutE2ETest.kt`](../frontend/app/src/androidTest/e2e/SignOutE2ETest.kt) | Sign out: the sign-out icon is in the navigation bar of every screen, signing out, and cancelling it. |
-| [`E2ETestBase.kt`](../frontend/app/src/androidTest/e2e/E2ETestBase.kt) | Setup shared by every test (location on, location permission granted, app opened on the Dashboard) and the UI helpers (waiting for elements, opening and expanding a gem's info sheet, reading the star's colour). |
+| [`SignOutE2ETest.kt`](../frontend/app/src/androidTest/e2e/SignOutE2ETest.kt) | Sign out: cancelling it, and signing out (`signOutLast`, the last test of the run). |
+| [`E2ETestBase.kt`](../frontend/app/src/androidTest/e2e/E2ETestBase.kt) | Setup shared by every test (location on, location permission granted, app opened on the Dashboard, waiting up to 30 s and saying what is on screen if it doesn't appear) and the UI helpers (waiting for the Dashboard or the Favorites screen by its title, with the screen's Compose semantics tree in the failure message if it doesn't appear; waiting for elements, opening and expanding a gem's info sheet, reading the star's colour). |
 | [`BackendClient.kt`](../frontend/app/src/androidTest/e2e/BackendClient.kt) | Calls the backend as the signed-in user. Only used to check that the newest gem fits the test (no comments for `showsNoCommentsMessage`, rated only by the test account for `ratingStaysAfterReopening`), to know whether a gem has a photo (`GemPhotoE2ETest`), to set up and clean up the favorites tests, and to wait until the server has saved that test's rating, never to check a result. |
 
 **Commit hash on main where the tests run:** `<to be filled in after the merge into main>`
@@ -199,6 +204,7 @@ The tests run the real app against the real backend, with no mocks, as the user 
 - Developer options → **Stay awake** is on, and the phone stays plugged in, so the screen doesn't turn off during the run.
 - There is no screen lock, or the phone stays unlocked for the whole run.
 - WiFi and location are on.
+- The test account is signed in to the app. The last test, `SignOutE2ETest.signOutLast`, signs it out, so after every run, sign in on the phone again before the next run.
 - Optional: in Developer options, set the window, transition and animator animation scales to off. The tests don't rely on it.
 
 **How to run the tests:**
@@ -211,6 +217,8 @@ The tests run the real app against the real backend, with no mocks, as the user 
 4. Sign in to the app on the device when asked. The script waits up to `E2E_SIGNIN_TIMEOUT` seconds (default 300).
 
 The script runs each test in its own instrumentation process, prints a pass/fail table, saves the full log in `frontend/app/build/e2e-logs/`, and exits non-zero unless every test passed. It never uninstalls the app or clears its data.
+
+The last test, `SignOutE2ETest.signOutLast`, signs the test account out, so the phone is left on the sign-in screen. Sign in again before the next run (step 4), and before rerunning any test on its own. If a test opens the app while the account is signed out, it fails after 30 s with "The screen titled \"Dashboard\" was not displayed after 30 s. On screen: the sign-in screen (the test account is signed out: sign in on the phone, then rerun); …", followed by the screen's Compose semantics tree.
 
 **Rerunning one test:** after the script has installed the app and the test APK once, run a single test with:
 
@@ -233,14 +241,14 @@ Rerun them one test at a time like this, not as a whole class from Android Studi
 
 - *Add a Gem*: the device needs a location fix with at least one place within 200 m that is not a gem yet. Gems can't be deleted, so each run leaves one new gem behind.
 - *The newest gem*: `showsNoCommentsMessage`, `addGemAsFavorite`, `removeGemFromFavorites` and `ratingStaysAfterReopening` use the newest gem, the first card under "Latest Gems:" on the Dashboard, which `addNewGem` has just added: it has no comments, no ratings and isn't a favorite. They find it on the backend by its title among the newest gems (`GET /gem/newest`, asked without a location, so the tests need no location fix). So the suite must run in the script's order, and when rerunning one of these tests on its own, `AddGemE2ETest#addNewGem` must run first (see "Rerunning a test that uses the newest gem" above). If the newest gem doesn't fit, the test fails with "Setup: the newest Dashboard gem isn't fresh. Run AddGemE2ETest.addNewGem first (the run script does this)." No one else may add a gem near the phone during the run, since that gem would become the first card.
-- *Run order*: the script runs the test files in alphabetical order, and the tests in each file from top to bottom: `addNewGem`; `showsNoCommentsMessage`, `addCommentToExistingGem`, `sendDisabledWhenFieldEmpty`, `commentStopsAt256Characters`; `addGemAsFavorite`, `removeGemFromFavorites`; `dashboardCardShowsPhoto`, `infoSheetShowsPhoto`; `ratingShowsSubmitAndCancel`, `submittedRatingIsShown`, `ratingStaysAfterReopening`, `cancelRestoresPreviousRating`; `signOutIconOnEveryScreen`, `signOut`, `cancelSignOut`. `showsNoCommentsMessage` comes first in its file because `addCommentToExistingGem` comments on the same gem. The favorites tests leave no favorite behind, and the rating `submittedRatingIsShown` leaves is the test account's, which `ratingStaysAfterReopening` accepts.
-- *Make comments*: the Dashboard must list at least one gem. The tests don't delete comments (the app has no delete button yet), so each run leaves one comment starting with "UI test comment" (from `addCommentToExistingGem`, on the first gem on the Dashboard; the other comment tests post nothing). `showsNoCommentsMessage` uses the newest gem (see above), and never creates a gem.
+- *Run order*: the script runs the test files in alphabetical order, and the tests in each file from top to bottom: `addNewGem`; `showsNoCommentsMessage`, `addCommentToExistingGem`, `postedCommentShowsAuthorOnTop`, `deleteOwnComment`, `cancelDeleteKeepsComment`, `sendDisabledWhenFieldEmpty`, `sendDisabledForSpacesOnly`, `commentStopsAt256Characters`; `addGemAsFavorite`, `removeGemFromFavorites`, `longPressRemoveConfirm`, `longPressRemoveCancel`, `favoritesNewestFirst`; `dashboardCardShowsPhoto`, `infoSheetShowsPhoto`; `ratingShowsSubmitAndCancel`, `submittedRatingIsShown`, `ratingStaysAfterReopening`, `cancelRestoresPreviousRating`, `cancelSendsNothing`; `cancelSignOut`, `signOutLast` (23 tests). `SignOutE2ETest` is the exception to the alphabetical order: the scripts always run it after every other file, and its tests run in name order (`@FixMethodOrder`), so `signOutLast`, which signs the test account out, is the last test of the run. `showsNoCommentsMessage` comes first in its file because the comment tests after it comment on the same gem; `deleteOwnComment` and `cancelDeleteKeepsComment` delete the comments they post. The favorites tests leave no favorite behind, and the rating `submittedRatingIsShown` leaves is the test account's, which `ratingStaysAfterReopening` accepts.
+- *Make comments*: the Dashboard must list at least one gem. `addCommentToExistingGem` and `postedCommentShowsAuthorOnTop` each leave one comment starting with "UI test comment" on the newest gem. `deleteOwnComment` and `cancelDeleteKeepsComment` delete the comments they post, and the other comment tests post nothing. `showsNoCommentsMessage` uses the newest gem (see above), and never creates a gem.
 - *View a Gem (photos)*: the Dashboard must list at least one gem. Whether its place has a photo depends on Google Places, so before each test the backend is asked (`GET /gem/:pk/photo`) which of the photo and "No photo" the app should show; the server needs `GOOGLE_API_KEY` for any photo to show. The tests change nothing.
-- *Sign out*: each test saves the test account's login token first and stores it again afterwards, so the account is still signed in for the tests after it.
+- *Sign out*: each test saves the test account's login token first and stores it again afterwards. Even so, the app can open on the sign-in screen after `signOutLast`, so it runs last, and the test account must sign in again before the next run.
 - *Favorites*: the tests use the newest gem (see above). It is removed from the user's favorites through the backend before and after each test, so its star starts grey and no favorite is left behind.
 - *Contribute to GemScore*: the Dashboard must list at least one gem. `submittedRatingIsShown` submits a rating for the first gem on the Dashboard, the newest gem. `ratingStaysAfterReopening` uses the newest gem (see above), and also accepts one rating on it by the test account, such as the one `submittedRatingIsShown` just submitted. It never creates a gem. A new rating replaces the user's old one, so the runs leave at most one rating by the test account on each gem they rate. `ratingShowsSubmitAndCancel` and `cancelRestoresPreviousRating` submit nothing.
 
-Each full run of the Add a Gem and Make comments tests creates **one gem and one comment**. Gems can't be deleted; the comment can be, by the test account (`DELETE /gem/:pk/comments/:commentId`), but the tests leave it.
+Each full run of the Add a Gem and Make comments tests creates **one gem and two comments**. Gems can't be deleted; the comments can be, by the test account (`DELETE /gem/:pk/comments/:commentId`), but the tests leave them.
 
 ### 4.2. Tests
 
@@ -256,7 +264,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | 3. The User optionally selects type filters (e.g. café, park). | Select no filter.<br>Tap "Submit" (`SUBMIT_BUTTON`). |
     | 4. The app lists the places within 200 m of the User that aren't gems yet, nearest first. | Check that at least one place card (`CANDIDATE_CARD`) is displayed within 30 s.<br>Read the name of the first place. |
     | 5. The User picks a place and confirms adding it. | Tap the first place card.<br>Check that the "Add gem: &lt;place&gt;?" dialog is displayed, with the name of the place.<br>Tap "Confirm".<br>Check that the list of places closes. |
-    | 6. The app shows the new gem, with its Gem Score, on the map. | Check that the new gem's info sheet opens and shows the name of the picked place.<br>Close the info sheet with the Back button.<br>Tap "Dashboard" in the navigation bar.<br>Check that "Latest Gems:" is displayed.<br>Check that the first gem card (`GEM_CARD`) under "Latest Gems:" has the name of the picked place. |
+    | 6. The app shows the new gem, with its Gem Score, on the map. | Check that the new gem's info sheet opens and shows the name of the picked place.<br>Close the info sheet with the Back button.<br>Tap "Dashboard" in the navigation bar.<br>Check that the Dashboard is displayed (its title, "Dashboard").<br>Check that "Latest Gems:" is displayed.<br>Check that the first gem card (`GEM_CARD`) under "Latest Gems:" has the name of the picked place. |
     | 7. Other users with that area open see the new gem appear without refreshing. | Manual, as User B (steps below). |
     | 4. (again, after the gem is added) The app lists only places that aren't gems yet. | Tap "Discovery" in the navigation bar.<br>Wait until the loading screen, if shown, is gone.<br>Tap the "Add gem" button (`ADD_GEM_BUTTON`).<br>Tap "Submit" (`SUBMIT_BUTTON`).<br>Check, within 15 s, that the list of places shows either "No gem candididates found! Check back later" (the app's spelling) or place cards (`CANDIDATE_CARD`) of which none, scrolling through the whole list, has the name of the added place. The sheet can first show the list from before, which still has the place, so the test waits for the new list. |
 
@@ -453,68 +461,139 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | 4c. The comment can't be saved. | Needs a forced network or server failure. |
 
 
-- **Use Case: Mark a Gem as favorite**
+- **Use Case: Delete a comment (Use Case 7)**
+
+  - **Test:** `CommentOnGemE2ETest.deleteOwnComment`
+  - **Expected Behaviors:** The test posts its own comment first, so the comment it deletes is the test account's.
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | 1. The User opens a gem (Use Case 2) and opens its comments. | Open the app on the Dashboard.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and fully expand it.<br>Type "UI test comment &lt;current time in ms&gt;" in the comment field (`COMMENT_INPUT`), tap "Send Comment" (`SEND_COMMENT_BUTTON`) and check that the field is cleared. |
+    | 2. The app shows the gem's comments, newest first. Each of the User's own comments has a red delete button (an X) next to the author's name. | Scroll the comment list to the comment card (`COMMENT_CARD`) with the typed text.<br>Check that the card has a "Delete comment button". |
+    | 3. The User taps the delete button on one of their comments. | Tap that card's "Delete comment button". |
+    | 4. The app asks "Delete this comment?", with Cancel and Confirm buttons. | Check that "Delete this comment?" is displayed. |
+    | 5. The User taps Confirm. | Tap "Confirm".<br>Check that the dialog closes. |
+    | 6. The app deletes the comment, and it disappears from the list. | Check that no comment body (`COMMENT_BODY`) with the typed text is displayed. |
+
+  - **Test Logs:**
+  - *Placeholder: log of the next run on the test phone.*
+
+
+  - **Test:** `CommentOnGemE2ETest.cancelDeleteKeepsComment`
+  - **Expected Behaviors:** Afterwards the test deletes the comment (steps 3–6), so it leaves no comment behind.
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | 1. The User opens a gem (Use Case 2) and opens its comments. | Open the app on the Dashboard.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and fully expand it.<br>Post "UI test comment &lt;current time in ms&gt;" as in `deleteOwnComment`. |
+    | 2.–4. The User taps the delete button on one of their comments, and the app asks "Delete this comment?". | Scroll to the comment card (`COMMENT_CARD`) with the typed text, tap its "Delete comment button" and check that "Delete this comment?" is displayed. |
+    | 5a. The User taps Cancel. | Tap "Cancel". |
+    | 5a1. The dialog closes, and the comment stays. | Check that the dialog closes.<br>Check that the comment body (`COMMENT_BODY`) with the typed text is still displayed.<br>Clean up: tap its "Delete comment button" again, tap "Confirm" and check that the comment is gone. |
+
+  - **Test Logs:**
+  - *Placeholder: log of the next run on the test phone.*
+
+  - **Scenarios left out:**
+
+    | **Scenario** | **Reason** |
+    | ------------ | ---------- |
+    | 6a. The comment can't be deleted. | Needs a forced network or server failure. |
+
+
+- **Feature: Favorites (Use Case 6: Manage favorites)**
 
   - **Test:** `FavoriteGemE2ETest.addGemAsFavorite`
-  - **Expected Behaviors:** An additional test: Favorites has no formal use case in 3.5 of the Requirements and Design document, so the scenario steps below are not numbered.
+  - **Expected Behaviors:**
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
-    | The User opens a gem that is not a favorite. | Before the test, open the app on the Dashboard and read the first card under "Latest Gems:": the newest gem, which `addNewGem` has just added. Find it on the backend by its title among the newest gems (`GET /gem/newest`, without a location; if it isn't there, fail with a setup message saying to run `AddGemE2ETest.addNewGem` first), remove it from the user's favorites (`DELETE /user/favorites/:placeId`), and close the app, since the Dashboard loads the favorites when it opens.<br>Open the app on the Dashboard again.<br>Scroll the "Latest Gems:" grid to the gem's card and tap it.<br>Check that the gem's info sheet opens, and fully expand it.<br>Check that the star is grey. |
-    | The User taps "favorite" on the gem. | Tap the star.<br>Check that the star turns yellow (it changes once the server has saved the favorite, so the check waits for it). |
-    | The gem is in the User's favorites. | Close the info sheet with the Back button.<br>Tap "Favorites" in the navigation bar.<br>Check that "Your favorites:" is displayed.<br>Check that the gem's card, with the ★ badge, is displayed.<br>After the test, remove the gem from the user's favorites through the backend. |
+    | 1. The User opens a gem that isn't one of their favorites (Use Case 2). The star next to its name is grey. | Before the test, open the app on the Dashboard and read the first card under "Latest Gems:": the newest gem, which `addNewGem` has just added. Find it on the backend by its title among the newest gems (`GET /gem/newest`, without a location; if it isn't there, fail with the setup message saying to run `AddGemE2ETest.addNewGem` first), remove it from the user's favorites (`DELETE /user/favorites/:placeId`), and close the app, since the Dashboard loads the favorites when it opens.<br>Open the app on the Dashboard again.<br>Scroll the "Latest Gems:" grid to the gem's card and tap it.<br>Check that the gem's info sheet opens, and fully expand it.<br>Check that the star is grey. |
+    | 2. The User taps the star. It turns yellow, and the app adds the gem to the User's favorites. | Tap the star.<br>Check that the star turns yellow (it changes once the server has saved the favorite, so the check waits for it). |
+    | 3. The User taps "Favorites" in the navigation bar. | Close the info sheet with the Back button.<br>Tap "Favorites" in the navigation bar. |
+    | 4. The app shows "Your favorites:" and a card for each of the User's favorite gems, marked with a ★, most recently added first. | Check that the Favorites screen is displayed (its title, "Favorites").<br>Check that the gem's card (`GEM_CARD`, with the gem's title and the ★ badge) is displayed. (The order is checked by `favoritesNewestFirst`.)<br>After the test, remove the gem from the user's favorites through the backend. |
 
-  - **Test Logs:**
-  - ![Add gem as favorite test logs](images/addFavoriteE2ETest.png)
-
-
-- **Use Case: Remove a favorite**
+  - **Test Logs:** Execution log: passed on 2026-12-02 on a physical device; log to be added.
 
   - **Test:** `FavoriteGemE2ETest.removeGemFromFavorites`
-  - **Expected Behaviors:** An additional test: Favorites has no formal use case in 3.5 of the Requirements and Design document, so the scenario steps below are not numbered.
+  - **Expected Behaviors:** Success scenario 2 (remove a favorite from the gem).
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
-    | The User has a gem in their favorites. | Make the newest gem a favorite through the UI, with the same steps as `addGemAsFavorite`. |
-    | The User opens the gem. | Tap "Dashboard" in the navigation bar.<br>Tap the gem's card and fully expand its info sheet.<br>Check that the star is yellow. |
-    | The User removes the gem from their favorites. | Tap the star.<br>Check that the star turns grey (once the server has removed the favorite). |
-    | The gem is no longer in the User's favorites. | Close the info sheet with the Back button.<br>Tap "Favorites" in the navigation bar.<br>Check that "Your favorites:" is displayed.<br>Check that the gem's card is no longer displayed.<br>After the test, remove the gem from the user's favorites through the backend (does nothing if it is not one). |
+    | 1. The User opens a gem that is one of their favorites (Use Case 2). Its star is yellow. | Make the newest gem a favorite through the UI, with the same steps as `addGemAsFavorite` (main scenario, steps 1–4).<br>Tap "Dashboard" in the navigation bar.<br>Check that the Dashboard is displayed (its title, "Dashboard").<br>Tap the gem's card and fully expand its info sheet.<br>Check that the star is yellow. |
+    | 2. The User taps the star. It turns grey, and the app removes the gem from the User's favorites. | Tap the star.<br>Check that the star turns grey. |
+    | 3. The gem's card is no longer on the Favorites screen. | Close the info sheet with the Back button.<br>Tap "Favorites" in the navigation bar.<br>Check that the Favorites screen is displayed (its title, "Favorites").<br>Check that the gem's card is no longer displayed.<br>After the test, remove the gem from the user's favorites through the backend (does nothing if it is not one). |
 
-  - **Test Logs:**
-  - ![remove favorite gems test logs](images/removeFavoriteE2ETest.png)
+  - **Test Logs:** Execution log: passed on 2026-12-02 on a physical device; log to be added.
+
+  - **Test:** `FavoriteGemE2ETest.longPressRemoveConfirm`
+  - **Expected Behaviors:** Main success scenario, steps 3–8. Steps 1–2 are covered by `addGemAsFavorite`; here the gem is made a favorite through the backend.
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | 3. The User taps "Favorites" in the navigation bar. | Before the test, the newest gem is removed from the user's favorites through the backend (as in `addGemAsFavorite`), then made a favorite again through the backend (`POST /user/favorites`), so it is the most recently added favorite.<br>Open the app on the Dashboard.<br>Tap "Favorites" in the navigation bar. |
+    | 4. The app shows "Your favorites:" and a card for each of the User's favorite gems, marked with a ★, most recently added first. | Check that the Favorites screen is displayed (its title, "Favorites").<br>Check that the gem's card (`GEM_CARD`, with the gem's title and the ★ badge) is displayed. |
+    | 5. The User long-presses a gem's card. | Long-press the gem's card. |
+    | 6. The app asks "Remove this gem from favorites?", with Cancel and Confirm buttons. | Check that "Remove this gem from favorites?" is displayed. |
+    | 7. The User taps Confirm. | Tap "Confirm". |
+    | 8. The app removes the gem from the User's favorites, and its card disappears. | Check that the dialog closes ("Remove this gem from favorites?" is no longer displayed).<br>Check that the gem's card is no longer displayed.<br>After the test, remove the gem from the user's favorites through the backend (does nothing if it is not one). |
+
+  - **Test Logs:** Execution log: to be added.
+
+  - **Test:** `FavoriteGemE2ETest.longPressRemoveCancel`
+  - **Expected Behaviors:** Failure scenario 7a (the User taps Cancel).
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | 3–6. The User opens Favorites and long-presses the gem's card; the app asks "Remove this gem from favorites?". | Same setup and steps as `longPressRemoveConfirm`, steps 3–6. |
+    | 7a. The User taps Cancel. | Tap "Cancel". |
+    | 7a1. The dialog closes, and the gem stays in the User's favorites. | Check that the dialog closes ("Remove this gem from favorites?" is no longer displayed).<br>Check that the gem's card is still displayed.<br>After the test, remove the gem from the user's favorites through the backend. |
+
+  - **Test Logs:** Execution log: to be added.
+
+  - **Test:** `FavoriteGemE2ETest.favoritesNewestFirst`
+  - **Expected Behaviors:** Main success scenario, steps 3–4: the favorites are shown most recently added first.
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | 3. The User taps "Favorites" in the navigation bar. | Before the test, remove the newest gem from the user's favorites through the backend (as in `addGemAsFavorite`). Through the backend, read the user's favorites and the newest gems (`GET /gem/newest`), and pick an older gem that isn't the newest gem and isn't already a favorite (if there is none, fail with a setup message). Make the newest gem a favorite, then the older gem (`POST /user/favorites`), so the expected order (older gem, then newest gem) differs from the gems' own order.<br>Open the app on the Dashboard.<br>Tap "Favorites" in the navigation bar. |
+    | 4. The app shows "Your favorites:" and a card for each of the User's favorite gems, marked with a ★, most recently added first. | Check that the Favorites screen is displayed (its title, "Favorites").<br>Check that the first two favorite cards (`GEM_CARD` with the ★ badge), in screen order, have the titles of the older gem and then the newest gem.<br>After the test, remove both gems from the user's favorites through the backend. |
+
+  - **Test Logs:** Execution log: to be added.
+
+  - **Scenarios left out:**
+
+    | **Scenario** | **Reason** |
+    | ------------ | ---------- |
+    | 2a. The User already has 500 favorites. | Can't be produced in a test run: the test account would need 500 favorite gems, and each run adds only one gem (gems can't be deleted). The backend tests cover the limit (`POST /user/favorites`, 409 "Too many favorites.", see 2.1). |
+    | 2b. The favorite can't be saved (no connection, or a server error). | Needs a forced network or server failure. |
+    | 2c. The gem no longer exists. | Gems can't be deleted, from the app or through the backend's interface. |
+    | 4a. The User has no favorites yet. | Would remove every favorite of the account the tests run as, which is that user's own data. |
+    | 4b. The favorites can't be loaded (no connection, or a server error). | Needs a forced network or server failure. |
+    | 8a. The favorite can't be removed (no connection, or a server error). | Needs a forced network or server failure. |
 
 - **Use Case: Sign out**
 
-  - **Test:** `SignOutE2ETest.signOutIconOnEveryScreen`
-  - **Expected Behaviors:** An additional test: Sign out has no formal use case in 3.5 of the Requirements and Design document, so the scenario steps below are not numbered.
-
-    | **Scenario Steps** | **Test Case Steps** |
-    | ------------------ | ------------------- |
-    | The User can sign out from any screen. | Open the app on the Dashboard.<br>Check that the sign-out icon (`SIGN_OUT_BUTTON`) is in the navigation bar.<br>Tap "Favorites" in the navigation bar, check that "Your favorites:" is displayed, and check the icon again.<br>Tap "Discovery", check that the "Add gem" button is displayed, and check the icon again.<br>Check that the app still has the same login token. |
-
-  - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
-
-  - **Test:** `SignOutE2ETest.signOut`
-  - **Expected Behaviors:**
-
-    | **Scenario Steps** | **Test Case Steps** |
-    | ------------------ | ------------------- |
-    | The User is signed in and on the dashboard. | Before the test, save the app's login token.<br>Open the app on the Dashboard. |
-    | The User taps the sign-out icon and confirms. | Tap the sign-out icon (`SIGN_OUT_BUTTON`) in the navigation bar.<br>Check that "Sign out?" is displayed.<br>Tap "Confirm". |
-    | The app forgets the login and shows the sign-in screen. | Check that the "Sign in with Google" button (`SIGN_IN_BUTTON`) is displayed.<br>Check that the app no longer has a login token.<br>After the test, store the saved token again. |
-
-  - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+  The tests below are listed in the order they run: `signOutLast` signs the test account out, so it is the last test of the whole run (see "Run order" in 4.1), and the account must sign in again before the next run.
 
   - **Test:** `SignOutE2ETest.cancelSignOut`
-  - **Expected Behaviors:**
+  - **Expected Behaviors:** An additional test: Sign out has no formal use case in 3.5 of the Requirements and Design document, so the scenario steps below are not numbered.
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
     | The User is signed in and on the dashboard. | Before the test, save the app's login token.<br>Open the app on the Dashboard. |
     | The User taps the sign-out icon, then Cancel. | Tap the sign-out icon (`SIGN_OUT_BUTTON`) in the navigation bar.<br>Check that "Sign out?" is displayed.<br>Tap "Cancel". |
-    | The User is still signed in, on the dashboard. | Check that "Sign out?" is gone and "Dashboard" is displayed.<br>Check that the app still has the same login token. |
+    | The User is still signed in, on the dashboard. | Check that "Sign out?" is gone and the Dashboard is displayed (its title, "Dashboard").<br>Check that the app still has the same login token. |
+
+  - **Test Logs:**
+  - *Placeholder: log of the next run on the test phone.*
+
+  - **Test:** `SignOutE2ETest.signOutLast`
+  - **Expected Behaviors:** This test really signs the test account out, so it runs last. Sign in on the phone again before the next run.
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | The User is signed in and on the dashboard. | Before the test, save the app's login token.<br>Open the app on the Dashboard. |
+    | The User taps the sign-out icon and confirms. | Tap the sign-out icon (`SIGN_OUT_BUTTON`) in the navigation bar.<br>Check that "Sign out?" is displayed.<br>Tap "Confirm". |
+    | The app forgets the login and shows the sign-in screen. | Check that the "Sign in with Google" button (`SIGN_IN_BUTTON`) is displayed.<br>Check that the app no longer has a login token.<br>After the test, store the saved token again (the account must still sign in again before the next run). |
 
   - **Test Logs:**
   - *Placeholder: log of the next run on the test phone.*
