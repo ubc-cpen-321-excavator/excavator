@@ -39,12 +39,13 @@
 | 2026-12-02 | 3.5, 4.6 | Seven formal use cases instead of five (also in the 4.6 title). New Use Case 6 *Manage favorites* (mark, view newest first, remove from the gem or by long-pressing its card) and Use Case 7 *Delete a comment* (the delete button on the User's own comments, confirmed or cancelled; other users see it disappear live). |
 | 2026-12-02 | 3.4, 3.5 | View new Gems nearby and View latest comments nearby: the dashboard's lists follow the User when they move, and only show gems, and comments on gems, within 2 km of them. |
 | 2026-12-02 | 3.5, 4.1, 4.7 | View a Gem: the map shows every gem within 5 km instead of the 20 nearest (`GET /gem/nearby` has no default limit any more), and a gem opened from the Dashboard always has a marker. |
+| 2026-12-03 | 2, 3.1, 3.4, 3.5, 4.1 | Overview and Live feed feature: the Gem Score updates right away for the user who rated the gem, and for others when their app next loads it (not live). Browse Gems on the map matches the app (every gem within 5 km, and the User's favorites). View new Gems nearby no longer says rescored gems appear. Manage favorites: the screen is titled "Favorites" (no "Your favorites:" any more). 4.1: `applyAppRatings` takes the credibility-weighted ratings, as in 4.8 and the code; the map's gems get no photo because the map has no limit (not 50). Markdown formatting fixes in 3.5. |
 
 ---
 
 ## 2. Project Description
 
-Excavator is an app designed to let you find niche, high quality locations in your area, or hidden gems. The app features three main screens. A dashboard where users can see the latest gems, a discovery screen, where users can see all the gems in their area on a Google Maps-like screen, and the favorites screen, where users can see all the gems they have added to their favorites. Excavator features a special metric for each gem posted that is known as the Gem Score. The Gem Score is a score from 0 to 100, computed by Excavator from Google Places data (the number of reviews and their average rating) and from Excavator users' own ratings. It rewards places that are both well rated and little known, and it updates live as users rate the gem. Not every rating counts the same: each user's ratings count by how credible they are, which Excavator works out from how well each user's ratings agree with everyone else's, so a few careless or dishonest ratings can't push a gem up or down.
+Excavator is an app designed to let you find niche, high quality locations in your area, or hidden gems. The app features three main screens. A dashboard where users can see the latest gems, a discovery screen, where users can see all the gems in their area on a Google Maps-like screen, and the favorites screen, where users can see all the gems they have added to their favorites. Excavator features a special metric for each gem posted that is known as the Gem Score. The Gem Score is a score from 0 to 100, computed by Excavator from Google Places data (the number of reviews and their average rating) and from Excavator users' own ratings. It rewards places that are both well rated and little known. When a user rates a gem, the Gem Score they see updates right away; other users see the new score the next time their app loads the gem. Not every rating counts the same: each user's ratings count by how credible they are, which Excavator works out from how well each user's ratings agree with everyone else's, so a few careless or dishonest ratings can't push a gem up or down.
 
 ---
 
@@ -54,7 +55,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 
 1. **Authentication**: Users sign in with their Google account (Google OAuth). The server then issues its own login token (JWT), which the app sends with every request.
 2. **Gems and Gem Score**: A gem is a real place that users add from nearby places. Each gem has a Gem Score from 0 to 100 that rewards places that are both well rated and little known. Users browse gems on a map and open a gem to see its details and score.
-3. **Live feed**: New gems, gems whose Gem Score changed, and new and deleted comments appear in real time for users near them, without refreshing.
+3. **Live feed**: New gems, and new and deleted comments, appear in real time for users near them, without refreshing. A gem's new Gem Score after a rating shows right away for the user who rated it, and for other users the next time their app loads the gem.
 4. **In-app ratings**: Users rate gems from 1 to 5 stars, and their ratings feed into the gem's Gem Score. Each user's ratings count by their credibility, computed from how well their ratings agree with other users' (see 4.8), and recent ratings count more than old ones.
 5. **Comments**: Users read and write comments on gems, and delete their own.
 6. **Favorites**: Users save gems to a favorites list that follows their account.
@@ -76,11 +77,11 @@ Excavator is an app designed to let you find niche, high quality locations in yo
   2. **Sign out**: The User taps the sign-out icon at the end of the navigation bar, on any screen, and confirms; the app forgets their login and Google's saved sign-in, and returns to the sign-in screen, from which they can sign in again.
 - Use cases for feature 2: Gems and Gem Score
   3. **Add a Gem**: The User picks a place within 200 m of them from a list of nearby places that aren't gems yet, optionally filtered by type (e.g. café, park), and adds it as a gem; the gem is then scored and shared with nearby users.
-  4. **Browse Gems on the map**: The User sees the gems in the area shown on the map, highest Gem Score first.
+  4. **Browse Gems on the map**: The User opens the Discovery screen and sees a marker for every gem within 5 km of them, and for each of their favorites.
   5. **View a Gem**: The User opens a gem and sees its photo, its details and its Gem Score.
 - Use cases for feature 3: Live feed
   6. **View newest Gems**: The User opens the dashboard and sees the most recently added gems near them, with their photos.
-  7. **View new Gems nearby**: With the app open, gems added near the User, and gems whose Gem Score changed, appear without refreshing.
+  7. **View new Gems nearby**: With the app open, gems added near the User appear without refreshing.
   8. **View latest comments nearby**: The User opens the dashboard and sees the newest comments on gems near them, newest first, with the gem each is on; new comments appear and deleted ones disappear without refreshing. Near means within 2 km; the list follows the User when they move.
 - Use cases for feature 4: In-app ratings
   9. **Contribute to GemScore**: The User rates a gem from 1 to 5 stars; the gem's Gem Score is recomputed right away and shown on the gem's info sheet.
@@ -157,6 +158,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
   - 6a1. The app shows a grey "No photo" box instead; the rest of the details still show.
 
 #### Use Case 3: Contribute to GemScore
+
 **Description**: A User rates a gem from 1 to 5 stars, in half-star steps; the gem's Gem Score is recomputed and shown to them right away.
 
 **Primary actor(s)**: User
@@ -172,6 +174,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 *Design choice*: other users' screens are not updated live when a gem is rated. One rating moves a Gem Score only a little, and a score a few minutes old misleads no one, so the live feed is used for new gems (Use Case 4), where it matters. The server already pushes `gem.updated` after each rating (4.1, Live Feed), so the app could show rescores live later without any back-end change.
 
 **Success scenario 2 (cancel a rating)**:
+
 1. The User opens a gem (Use Case 2).
 2. The User drags the star rating bar to a new rating; the app shows Submit and Cancel.
 3. The User taps Cancel.
@@ -229,7 +232,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 - 2a. The comments can't be loaded (no connection, or a server error).
   - 2a1. In place of the comments, the app shows "Error fetching comments" with the reason, "Get comments failed." or "Please check your network connection"; they load again when the User reopens the gem.
 - 2b. The gem has no comments yet.
-    - 2b1. The app shows "No comments yet!".
+  - 2b1. The app shows "No comments yet!".
 - 3a. The comment is empty or only spaces.
   - 3a1. The "Send Comment" button stays disabled.
 - 3b. The User types more than 256 characters.
@@ -240,7 +243,6 @@ Excavator is an app designed to let you find niche, high quality locations in yo
   - 4b1. The app returns to the sign-in screen; after signing in, the User can post again.
 - 4c. The comment can't be saved (no connection, or a server error).
   - 4c1. The app shows "Error: Add comment failed." or "Error: Please check your network connection". The comment is not posted, and the comments already shown stay.
-
 
 #### Use Case 6: Manage favorites
 
@@ -253,13 +255,14 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 1. The User opens a gem that isn't one of their favorites (Use Case 2). The star next to its name is grey.
 2. The User taps the star. It turns yellow, and the app adds the gem to the User's favorites.
 3. The User taps "Favorites" in the navigation bar.
-4. The app shows "Your favorites:" and a card for each of the User's favorite gems, marked with a ★, most recently added first.
+4. The app shows the "Favorites" screen, with a card for each of the User's favorite gems, marked with a ★, most recently added first.
 5. The User long-presses a gem's card.
 6. The app asks "Remove this gem from favorites?", with Cancel and Confirm buttons.
 7. The User taps Confirm.
 8. The app removes the gem from the User's favorites, and its card disappears.
 
 **Success scenario 2 (remove a favorite from the gem)**:
+
 1. The User opens a gem that is one of their favorites (Use Case 2). Its star is yellow.
 2. The User taps the star. It turns grey, and the app removes the gem from the User's favorites.
 3. The gem's card is no longer on the Favorites screen.
@@ -273,7 +276,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 - 2c. The gem no longer exists.
   - 2c1. The app shows "Error: No such Gem." and the gem is not added.
 - 4a. The User has no favorites yet.
-  - 4a1. The app shows "Your favorites:" with an empty list.
+  - 4a1. The app shows the "Favorites" screen with an empty list.
 - 4b. The favorites can't be loaded (no connection, or a server error).
   - 4b1. The app shows "Error fetching gems" and the reason instead of the list.
 - 7a. The User taps Cancel.
@@ -339,7 +342,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
         5. `GET /gem/newest[?lat&lng[&radius]][&limit]` → gems, newest first
             - **Purpose**: The latest gems, for the dashboard. With `lat` / `lng`, only the gems within `radius` metres of the user (default 5000, max 50000); without them, gems anywhere. `limit` is 20 by default and at most 50; 400 if it is invalid. Each gem also has `imageUrl`, a short-lived link to a 400-pixel photo of the place for its card, or `null` if it has none (see interface 6).
         6. `GET /gem/:pk/photo[?maxWidth]` → `{ imageUrl }`
-            - **Purpose**: A link to a photo of the gem whose place ID is `pk`, at most `maxWidth` pixels wide (default 800, max 4800), or `imageUrl: null` if Google has no photo of the place. Every gem's JSON has a `photoUrl`, the path of this route for that gem. Only `GET /gem/newest` and `GET /user/favorites` send each gem with its `imageUrl` already, for their cards; the app calls this route for the gem info sheet, and for gems that arrive without `imageUrl` but are shown on a card (a live `gem.added`, a gem just added as a favorite). The map's gems get no photo, since it can show 50 at once and each photo is a Google request. The photo comes from Google Places through the server, so the Google API key never reaches the app; the server stores the name of the place's first photo and asks Google for a short-lived link on each request, so the link is never stored or cached (`Cache-Control: no-store`). Gems whose place ID Google doesn't know (e.g. demo data) get the photo of the best text-search match for their name near their location. Returns 400 if `pk` or `maxWidth` is invalid, 404 if the gem doesn't exist, and 502 if Google Places is unavailable.
+            - **Purpose**: A link to a photo of the gem whose place ID is `pk`, at most `maxWidth` pixels wide (default 800, max 4800), or `imageUrl: null` if Google has no photo of the place. Every gem's JSON has a `photoUrl`, the path of this route for that gem. Only `GET /gem/newest` and `GET /user/favorites` send each gem with its `imageUrl` already, for their cards; the app calls this route for the gem info sheet, and for gems that arrive without `imageUrl` but are shown on a card (a live `gem.added`, a gem just added as a favorite). The map's gems get no photo, since there is no limit on how many it shows and each photo is a Google request. The photo comes from Google Places through the server, so the Google API key never reaches the app; the server stores the name of the place's first photo and asks Google for a short-lived link on each request, so the link is never stored or cached (`Cache-Control: no-store`). Gems whose place ID Google doesn't know (e.g. demo data) get the photo of the best text-search match for their name near their location. Returns 400 if `pk` or `maxWidth` is invalid, 404 if the gem doesn't exist, and 502 if Google Places is unavailable.
         7. `GET /place/nearby?lat&lng[&type=cafe,park]` → up to 20 places within 200 m that are not gems yet, nearest first
             - **Purpose**: Lets the user pick a place that isn't labelled on the map when adding a gem. Places that are already gems are left out, since they can't be added again; the app then sends its `name` to `POST /gem`. `type` optionally limits the list to one or more Google Places types, comma-separated (`type=cafe,park`) or repeated (`type=cafe&type=park`), so the app can send all the filters the user selected; a place matching any of them is listed. Returns 400 if the location is invalid, or a type is empty, malformed or unknown to Google, or there are more than 50, and 502 if Google Places is unavailable.
         8. `Gem getGem(String name)` and `boolean hasGem(String name)`
@@ -348,8 +351,8 @@ Excavator is an app designed to let you find niche, high quality locations in yo
             - **Purpose**: Load several gems in one query, in the order given; names with no gem are left out. Used by Social for the newest comments' gems, and by Favorites (with thumbnail URLs) for a user's favorite gems.
         10. `List<String> getGemNamesNear(LatLng center, int radius)`
             - **Purpose**: The names of every gem within `radius` metres of `center`. Used by Social to find the newest comments near the user.
-        11. `int nextRatingSeq(String name)` and `Gem applyAppRatings(String name, int count, double average, int ratingSeq)`
-            - **Purpose**: Used by Ratings after storing a rating: takes the rating's sequence number on the gem, then stores the gem's new rating totals and recomputed Gem Score, unless a later rating's totals are already stored. Returns the gem as stored.
+        11. `int nextRatingSeq(String name)` and `Gem applyAppRatings(String name, int count, double average, int ratingSeq, WeightedRating credible)`
+            - **Purpose**: Used by Ratings after storing a rating: takes the rating's sequence number on the gem, then stores the gem's new rating totals and recomputed Gem Score, unless a later rating's totals are already stored. `count` and `average` are the plain totals shown in the app; `credible` is the same ratings' average and total weight once each counts by its rater's credibility and its age (4.8), which the Gem Score uses (without it, the score uses `count` and `average`). Returns the gem as stored.
     - Any other method on these paths gets 405 with an `Allow` header.
 2. **Live Feed**
     - **Purpose**: Pushes newly added gems, gems whose Gem Score changed after a rating, and new and deleted comments to the users near them as they happen, so other users' actions appear on the map without refreshing. It runs as a WebSocket on the same server as the REST API. Each connected app tells the server where it is, and when a gem is added or changes, the server sends it to every app whose area contains it. A WebSocket was chosen over polling because new gems should show up immediately and an idle connection costs almost nothing, while polling would mean many empty requests.
