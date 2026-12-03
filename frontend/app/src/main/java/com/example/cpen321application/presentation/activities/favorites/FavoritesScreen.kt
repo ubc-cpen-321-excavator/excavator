@@ -17,10 +17,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cpen321application.domain.models.Gem
-import com.example.cpen321application.presentation.activities.NavBar
+import com.example.cpen321application.presentation.activities.AppNavBar
 import com.example.cpen321application.presentation.activities.NavDestination
 import com.example.cpen321application.presentation.activities.dashboard.composables.GemCardGrid
-import com.example.cpen321application.presentation.activities.navigateTo
 import com.example.cpen321application.presentation.viewmodels.GemViewModel
 
 
@@ -43,10 +42,7 @@ fun FavoritesScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
-            NavBar(
-                current = NavDestination.FAVORITES,
-                onNavigate = { navigateTo(context, it) }
-            )
+            AppNavBar(current = NavDestination.FAVORITES)
         }
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding)) {

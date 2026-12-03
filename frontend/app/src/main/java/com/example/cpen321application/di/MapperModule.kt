@@ -3,6 +3,7 @@ package com.example.cpen321application.di
 import com.example.cpen321application.data.dto.GemCandidate
 import com.example.cpen321application.data.dto.GemCommentDTO
 import com.example.cpen321application.data.dto.GemDTO
+import com.example.cpen321application.data.dto.GemPhotoDTO
 import com.example.cpen321application.data.dto.NewGemRatingDTO
 import com.example.cpen321application.data.mappers.Mapper
 import com.example.cpen321application.data.mappers.comments.CommentListMapper
@@ -11,6 +12,7 @@ import com.example.cpen321application.data.mappers.comments.NearbyCommentListMap
 import com.example.cpen321application.data.mappers.gems.GemCandidateListMapper
 import com.example.cpen321application.data.mappers.gems.GemListMapper
 import com.example.cpen321application.data.mappers.gems.GemMapper
+import com.example.cpen321application.data.mappers.gems.GemPhotoMapper
 import com.example.cpen321application.data.mappers.gems.NewGemRatingMapper
 import com.example.cpen321application.domain.models.Comment
 import com.example.cpen321application.domain.models.Gem
@@ -51,6 +53,10 @@ annotation class InjectGemCandidatesMapper
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class InjectNewGemRatingMapper
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class InjectGemPhotoMapper
 
 
 @Module
@@ -106,6 +112,13 @@ object MapperModule {
     @Singleton
     fun provideNewGemRatingMapper(@InjectGemMapper gemMapper: Mapper<Gem,GemDTO>): Mapper<NewGemRating, NewGemRatingDTO> {
         return NewGemRatingMapper(gemMapper)
+    }
+
+    @InjectGemPhotoMapper
+    @Provides
+    @Singleton
+    fun provideGemPhotoMapper(): Mapper<String?, GemPhotoDTO> {
+        return GemPhotoMapper()
     }
 
 

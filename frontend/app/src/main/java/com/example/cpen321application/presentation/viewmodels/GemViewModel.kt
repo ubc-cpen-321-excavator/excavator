@@ -13,6 +13,7 @@ import com.example.cpen321application.di.InjectGemMapper
 import com.example.cpen321application.domain.models.Gem
 import com.example.cpen321application.domain.usecases.gem.AddGemUseCase
 import com.example.cpen321application.domain.usecases.gem.GetGemCandidatesUseCase
+import com.example.cpen321application.domain.usecases.gem.GetGemPhotoUseCase
 import com.example.cpen321application.domain.usecases.gem.GetNearestGemsUseCase
 import com.example.cpen321application.domain.usecases.gem.GetNewestGemsUseCase
 import com.example.cpen321application.domain.usecases.gem.GemUseCases
@@ -63,6 +64,7 @@ class GemViewModel @Inject constructor(
     private val getNewestGemsUseCase = gemUseCases.getNewestGems
     private val addGemUseCase = gemUseCases.addGem
     private val getGemCandidatesUseCase = gemUseCases.getGemCandidates
+    private val getGemPhotoUseCase = gemUseCases.getGemPhoto
 
     private val getFavoriteGemsUseCase = favoriteGemUseCases.getFavoriteGems
     private val addFavoriteGemUseCase = favoriteGemUseCases.addFavoriteGem
@@ -83,6 +85,8 @@ class GemViewModel @Inject constructor(
 
     private val _addedGem = MutableStateFlow<UiState<Gem?>>(UiState(null))
 
+    private val _gemPhoto = MutableStateFlow(GemPhotoState())
+
     val uiStateCollection = _uiState.asStateFlow()
     val gemCandidate = _gemCandidates.asStateFlow()
     val favoriteGems = _favoriteGems.asStateFlow()
@@ -91,6 +95,9 @@ class GemViewModel @Inject constructor(
     val latestRating = _latestRating.asStateFlow()
 
     val addedGem = _addedGem.asStateFlow()
+
+    /** The photo for the open gem info sheet; see [loadGemPhoto]. */
+    val gemPhoto = _gemPhoto.asStateFlow()
 
     private val _access = MutableStateFlow(locationUtil.currentAccess())
 
@@ -267,9 +274,12 @@ class GemViewModel @Inject constructor(
                 else -> {
                     result.data?.collect { newFavoriteGem ->
                         _favoriteGems.value = _favoriteGems.value.copy(
-                            data = _favoriteGems.value.data + newFavoriteGem,
+                            // The server answers 200 with the gem if it already was a favorite: don't list it twice.
+                            data = _favoriteGems.value.data.filterNot { it.sameGemAs(newFavoriteGem) } + newFavoriteGem,
                             errorMessage = null
                         )
+                        // The server sends it without a thumbnail.
+                        fillThumbnail(newFavoriteGem, _favoriteGems)
                     }
                 }
             }
@@ -291,6 +301,46 @@ class GemViewModel @Inject constructor(
                 }
             }
 
+        }
+    }
+
+    /**
+     * Loads the large photo of [gem] for its info sheet into [gemPhoto]. While it loads, [gemPhoto] is
+     * for [gem] with `isLoading`; if the gem has no photo or loading fails, its `imageUrl` is null.
+     */
+    fun loadGemPhoto(gem: Gem) {
+        val placesName = gem.placesName
+        _gemPhoto.value = GemPhotoState(placesName = placesName, isLoading = true)
+        launch {
+            val imageUrl = photoLink(placesName, SHEET_PHOTO_WIDTH_PX)
+            // Another gem's sheet may have opened meanwhile.
+            _gemPhoto.update { if (it.placesName == placesName) GemPhotoState(placesName, imageUrl) else it }
+        }
+    }
+
+    // A link to a photo of the gem, or null if it has none or getting it failed.
+    private suspend fun photoLink(placesName: String, widthPx: Int): String? =
+        when (val result = getGemPhotoUseCase(GetGemPhotoUseCase.Params(placesName, widthPx))) {
+            is Resource.Error -> {
+                Log.w(TAG, "Couldn't get the photo of $placesName: ${result.message}")
+                null
+            }
+            else -> result.data?.first()
+        }
+
+    // Gives a gem the server sent without a thumbnail (a live update, a just-added favorite) one,
+    // in [list], once it arrives. Leaves the list as it is if the gem has no photo.
+    private fun fillThumbnail(gem: Gem, list: MutableStateFlow<UiState<List<Gem>>>) {
+        if (gem.imageUrl != null) return
+        launch {
+            val imageUrl = photoLink(gem.placesName, THUMBNAIL_WIDTH_PX)
+            if (imageUrl != null) {
+                list.update { state ->
+                    state.copy(data = state.data.map {
+                        if (it.sameGemAs(gem) && it.imageUrl == null) it.copy(imageUrl = imageUrl) else it
+                    })
+                }
+            }
         }
     }
 
@@ -381,6 +431,8 @@ class GemViewModel @Inject constructor(
                         data = (listOf(gem) + current.data).take(MAX_NEWEST_GEMS)
                     )
                 }
+                // Live updates carry no thumbnail.
+                fillThumbnail(gem, _newestGems)
             }
             is FeedEvent.Error -> Log.w(TAG, "Live feed error: ${event.message}")
             is FeedEvent.Subscribed -> Unit
@@ -417,6 +469,8 @@ class GemViewModel @Inject constructor(
         const val STOP_TIMEOUT_MS = 5_000L
         const val LIVE_RADIUS_M = 5_000      // matches the server default
         const val MAX_NEWEST_GEMS = 50
+        const val THUMBNAIL_WIDTH_PX = 400     // the server's width for list thumbnails
+        const val SHEET_PHOTO_WIDTH_PX = 800   // the server's default photo width
     }
 }
 

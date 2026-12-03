@@ -12,6 +12,7 @@ class Constants {
         const val NEWEST_GEMS_ENDPOINT = "$GEM_BASE_ENDPOINT/newest"
         const val NEARBY_GEMS_ENDPOINT = "$GEM_BASE_ENDPOINT/nearby"
         const val GEM_DETAIL_ENDPOINT = "$GEM_BASE_ENDPOINT/{pk}"
+        const val GEM_PHOTO_ENDPOINT = "$GEM_DETAIL_ENDPOINT/photo"
 
 
         // Places endpoints

@@ -98,7 +98,7 @@ fun DiscoveryMap(
             viewModel = viewModel,
             gem = selectedGem,
             showBottomSheet = showGemInfoSheet,
-            isFavorite = selectedGem in favoriteGemState.data,
+            isFavorite = favoriteGemState.data.any { it.placesName == selectedGem.placesName },
             onShowChange = { showGemInfoSheet = it },
         )
 
@@ -236,8 +236,15 @@ private fun DiscoveryGemInfoSheet(
     isFavorite: Boolean,
     onShowChange: (Boolean) -> Unit,
 ) {
+    val photo by viewModel.gemPhoto.collectAsStateWithLifecycle()
+    // Each time a gem's sheet opens, ask for its photo again: the link expires.
+    LaunchedEffect(showBottomSheet, gem.placesName) {
+        if (showBottomSheet) viewModel.loadGemPhoto(gem)
+    }
+
     GemInfoSheetContent(
         gem = gem,
+        photo = photo,
         onShowChange = {
             onShowChange(it)
             viewModel.getGems()
@@ -285,9 +292,9 @@ private fun GemMarkers(
         ).show()
     }
     else {
-        nearestGemsState.data.union(
-            favoriteGemState.data
-        ).forEach { gem ->
+        // One marker per gem: a favorite that is also nearby is the same gem (compare by placesName,
+        // since the favorites list carries thumbnails and the map's gems don't).
+        (nearestGemsState.data + favoriteGemState.data).distinctBy { it.placesName }.forEach { gem ->
             GemMarker(
                 gem,
                 onSelectedGemChange = { onSelectedGemChange(gem) },
@@ -298,7 +305,7 @@ private fun GemMarkers(
                         durationMs= CAMERA_PAN_DURATION_MS
                     )
                 },
-                isFavorite = gem in favoriteGemState.data
+                isFavorite = favoriteGemState.data.any { it.placesName == gem.placesName }
             )
         }
     }

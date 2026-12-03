@@ -29,6 +29,8 @@
 | 2026-12-02 | 3.2, 3.5, 4.1, 4.2, 4.5, 4.6 | Following the CP3 feedback: use case ovals named exactly as in 3.4 (no parentheses). 4.1: comments move to a new Social component and ratings to a new Ratings component, so Gems no longer holds them; Gems lists the interfaces the other components call (`getGem`, `getGems`, `getGemsWithImages`, `getGemNamesNear`, `nextRatingSeq`, `applyAppRatings`); Users gains `PATCH /user/me`; ratings allow half stars. 4.2 assigns each collection to its component. 4.5: the new components, and one Frontend → Live Feed arrow. 4.6: back-end calls use the 4.1 interface names (also in View new Gems nearby); Contribute to GemScore and Make comments go through Ratings and Social, and Make comments shows the new comment pushed through the Live Feed. Make comments step 4: new comments go at the top, since the list is newest first. |
 | 2026-12-02 | 3.1, 3.2, 3.4 | New use cases *Delete a comment* (feature 5) and *View latest comments nearby* (feature 3), served by `DELETE /gem/:pk/comments/:commentId`, `GET /comments/newest` and the `/feed/comments` Live Feed. *View comments* now says other users' new and deleted comments appear live. Use cases renumbered 1–15. |
 | 2026-12-02 | 3.4 | Sign out now says how: a "Sign out" button on the dashboard, with a confirmation, which forgets the login and Google's saved sign-in. |
+| 2026-12-02 | 3.5, 4.1 | Gem photos: `GET /gem/:pk/photo` returns `{ imageUrl }` (it said a 302 redirect, which the code doesn't do); `GET /gem/newest` and `GET /user/favorites` send each gem's `imageUrl`; which screens use which. View a Gem 6a1: a grey "No photo" box, as the app shows. |
+| 2026-12-02 | 3.4 | Sign out moved from a dashboard button to a sign-out icon in the navigation bar, on every screen. |
 
 ---
 
@@ -63,7 +65,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 
 - Use cases for feature 1: Authentication
   1. **Sign in**: The User signs in with their Google account, the first time they open the app or after their login has expired.
-  2. **Sign out**: The User taps "Sign out" on the dashboard and confirms; the app forgets their login and Google's saved sign-in, and returns to the sign-in screen.
+  2. **Sign out**: The User taps the sign-out icon at the end of the navigation bar, on any screen, and confirms; the app forgets their login and Google's saved sign-in, and returns to the sign-in screen, from which they can sign in again.
 - Use cases for feature 2: Gems and Gem Score
   3. **Add a Gem**: The User picks a place within 200 m of them from a list of nearby places that aren't gems yet, optionally filtered by type (e.g. café, park), and adds it as a gem; the gem is then scored and shared with nearby users.
   4. **Browse Gems on the map**: The User sees the gems in the area shown on the map, highest Gem Score first.
@@ -152,7 +154,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 - 4b. The gem can't be loaded (no connection, or a server error) and it is not cached.
   - 4b1. The panel appears with a message about the error and a retry option.
 - 6a. The gem has no photo, or the photo can't be loaded.
-  - 6a1. The app shows a placeholder image instead; the rest of the details still show.
+  - 6a1. The app shows a grey "No photo" box instead; the rest of the details still show.
 
 #### Use Case 3: Contribute to GemScore
 **Description**: A User rates a gem from 1 to 5 stars, in half-star steps; the gem's Gem Score is recomputed and shown to nearby users.
@@ -219,7 +221,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 
 1. The User opens a gem (Use Case 2) and opens its comments.
 2. The app shows the gem's comments, newest first.
-3. The User types a comment and taps "Post".
+3. The User types a comment and taps "Post". While the keyboard is open, the gem's photo is hidden, so the comment field stays in view.
 4. The app adds the comment at the top of the list, with the User's name.
 
 **Failure scenario(s)**:
@@ -271,9 +273,9 @@ Excavator is an app designed to let you find niche, high quality locations in yo
         4. `GET /gem/within?south&west&north&east[&limit]` → gems, highest Gem Score first
             - **Purpose**: Gems inside the visible map area, for the discovery screen. `limit` is 20 by default and at most 50. The area must not cross the antimeridian. Returns 400 if a bound is missing or out of range, south ≥ north, west ≥ east, or `limit` is invalid.
         5. `GET /gem/newest[?lat&lng[&radius]][&limit]` → gems, newest first
-            - **Purpose**: The latest gems, for the dashboard. With `lat` / `lng`, only the gems within `radius` metres of the user (default 5000, max 50000); without them, gems anywhere. `limit` is 20 by default and at most 50; 400 if it is invalid.
-        6. `GET /gem/:pk/photo[?maxWidth]` → 302 redirect to a photo of the place
-            - **Purpose**: Shows a photo of the gem whose place ID is `pk`, on the dashboard and its info sheet. Every gem's JSON has a `photoUrl` pointing here, which the app uses as the image source. The photo comes from Google Places through the server, so the Google API key never reaches the app; the server stores the name of the place's first photo and asks Google for a short-lived image URL on each request. Gems whose place ID Google doesn't know (e.g. demo data) get the photo of the best text-search match for their name near their location. Returns 404 if the gem doesn't exist or Google has no photo of it, and 502 if Google Places is unavailable.
+            - **Purpose**: The latest gems, for the dashboard. With `lat` / `lng`, only the gems within `radius` metres of the user (default 5000, max 50000); without them, gems anywhere. `limit` is 20 by default and at most 50; 400 if it is invalid. Each gem also has `imageUrl`, a short-lived link to a 400-pixel photo of the place for its card, or `null` if it has none (see interface 6).
+        6. `GET /gem/:pk/photo[?maxWidth]` → `{ imageUrl }`
+            - **Purpose**: A link to a photo of the gem whose place ID is `pk`, at most `maxWidth` pixels wide (default 800, max 4800), or `imageUrl: null` if Google has no photo of the place. Every gem's JSON has a `photoUrl`, the path of this route for that gem. Only `GET /gem/newest` and `GET /user/favorites` send each gem with its `imageUrl` already, for their cards; the app calls this route for the gem info sheet, and for gems that arrive without `imageUrl` but are shown on a card (a live `gem.added`, a gem just added as a favorite). The map's gems get no photo, since it can show 50 at once and each photo is a Google request. The photo comes from Google Places through the server, so the Google API key never reaches the app; the server stores the name of the place's first photo and asks Google for a short-lived link on each request, so the link is never stored or cached (`Cache-Control: no-store`). Gems whose place ID Google doesn't know (e.g. demo data) get the photo of the best text-search match for their name near their location. Returns 400 if `pk` or `maxWidth` is invalid, 404 if the gem doesn't exist, and 502 if Google Places is unavailable.
         7. `GET /place/nearby?lat&lng[&type=cafe,park]` → up to 20 places within 200 m that are not gems yet, nearest first
             - **Purpose**: Lets the user pick a place that isn't labelled on the map when adding a gem. Places that are already gems are left out, since they can't be added again; the app then sends its `name` to `POST /gem`. `type` optionally limits the list to one or more Google Places types, comma-separated (`type=cafe,park`) or repeated (`type=cafe&type=park`), so the app can send all the filters the user selected; a place matching any of them is listed. Returns 400 if the location is invalid, or a type is empty, malformed or unknown to Google, or there are more than 50, and 502 if Google Places is unavailable.
         8. `Gem getGem(String name)` and `boolean hasGem(String name)`
@@ -320,7 +322,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 4. **Favorites**
     - **Purpose**: Keeps each user's favorite gems on the server, so they follow the user to a new phone and stay separate when several people use the same phone. Every route acts on the signed-in user's own list, so no user ID appears in the URL and nobody can read or change someone else's favorites. Adding a favorite twice changes nothing; a user can have up to 500.
     - **Interfaces**:
-        1. `GET /user/favorites` → the favorite gems, most recently added first (requires login)
+        1. `GET /user/favorites` → the favorite gems, most recently added first, each with `imageUrl` as in `GET /gem/newest` (requires login)
             - **Purpose**: Loads the favorites screen.
         2. `POST /user/favorites { gem }` → 201 with the gem (the same JSON as `GET /gem`), or 200 with it if it already was a favorite (requires login)
             - **Purpose**: Adds a gem to the user's favorites. Returns 400 if `gem` is missing or not `places/<place ID>`, 404 if the gem doesn't exist, and 409 at the 500-favorite limit.
