@@ -69,8 +69,8 @@ class CommentOnGemE2ETest : E2ETestBase() {
         // The user fully expands the sheet, which shows the field for a new comment.
         expandGemInfoSheet()
         // The user types a comment and taps "Send Comment"; the field is cleared.
-        val comment = newCommentText()
-        postComment(comment)
+        val comment = uniqueCommentText()
+        sendCommentAndWaitForClearedField(comment)
         // The comment is in the gem's comment list.
         val posted = hasTestTag(TestTags.COMMENT_BODY) and hasText(comment)
         val commentList = hasScrollAction() and hasAnyDescendant(hasTestTag(TestTags.COMMENT_CARD))
@@ -91,8 +91,8 @@ class CommentOnGemE2ETest : E2ETestBase() {
         launchDashboard()
         openGemFromDashboard()
         expandGemInfoSheet()
-        val comment = newCommentText()
-        postComment(comment)
+        val comment = uniqueCommentText()
+        sendCommentAndWaitForClearedField(comment)
         val expected = hasAnyDescendant(hasTestTag(TestTags.COMMENT_BODY) and hasText(comment)) and
             hasAnyDescendant(hasTestTag(TestTags.COMMENT_AUTHOR) and hasText(name))
         runCatching {
@@ -118,9 +118,9 @@ class CommentOnGemE2ETest : E2ETestBase() {
         launchDashboard()
         openGemFromDashboard()
         expandGemInfoSheet()
-        val comment = newCommentText()
-        postComment(comment)
-        tapDeleteAndAnswer(comment, CONFIRM)
+        val comment = uniqueCommentText()
+        sendCommentAndWaitForClearedField(comment)
+        tapDeleteThenPressDialogButton(comment, CONFIRM)
         runCatching { waitUntilGone(hasTestTag(TestTags.COMMENT_BODY) and hasText(comment)) }.onFailure {
             throw AssertionError("Delete a comment, step 6: '$comment' is still shown after Confirm.", it)
         }
@@ -135,14 +135,14 @@ class CommentOnGemE2ETest : E2ETestBase() {
         launchDashboard()
         openGemFromDashboard()
         expandGemInfoSheet()
-        val comment = newCommentText()
-        postComment(comment)
-        tapDeleteAndAnswer(comment, CANCEL)
+        val comment = uniqueCommentText()
+        sendCommentAndWaitForClearedField(comment)
+        tapDeleteThenPressDialogButton(comment, CANCEL)
         val body = hasTestTag(TestTags.COMMENT_BODY) and hasText(comment)
         runCatching { displayed(body) }.onFailure {
             throw AssertionError("Delete a comment, 5a1: '$comment' should stay after Cancel, but it is gone.", it)
         }
-        tapDeleteAndAnswer(comment, CONFIRM)
+        tapDeleteThenPressDialogButton(comment, CONFIRM)
         waitUntilGone(body)
     }
 
@@ -155,7 +155,7 @@ class CommentOnGemE2ETest : E2ETestBase() {
     fun commentsNewestFirst() {
         val api = BackendClient(signedInToken())
         val gem = newestDashboardGem(api)
-        repeat(MIN_COMMENTS - api.commentCount(gem.name)) { api.addComment(gem.name, newCommentText()) }
+        repeat(MIN_COMMENTS - api.commentCount(gem.name)) { api.addComment(gem.name, uniqueCommentText()) }
         val expected = api.comments(gem.name).sortedByDescending { it.dateAdded }.take(MIN_COMMENTS).map { it.body }
         openGemFromDashboard(gem.title)
         expandGemInfoSheet()
@@ -222,11 +222,9 @@ class CommentOnGemE2ETest : E2ETestBase() {
         assertCommentFieldHolds(atLimit, "Typing one more character after $MAX_COMMENT_CHARS")
     }
 
-    /** A comment body no earlier run has used. */
-    private fun newCommentText() = "UI test comment ${System.currentTimeMillis()}"
+    private fun uniqueCommentText() = "UI test comment ${System.currentTimeMillis()}"
 
-    /** Types [comment] into the open sheet's field, taps "Send Comment" and waits until the field is cleared. */
-    private fun postComment(comment: String) {
+    private fun sendCommentAndWaitForClearedField(comment: String) {
         val input = hasTestTag(TestTags.COMMENT_INPUT)
         displayed(input).performTextInput(comment)
         poll("the comment field holds the typed comment") { textOf(input) == comment }
@@ -234,11 +232,7 @@ class CommentOnGemE2ETest : E2ETestBase() {
         poll("the comment field is cleared") { textOf(input).isEmpty() }
     }
 
-    /**
-     * Scrolls to the user's own comment [comment], taps its delete button, waits for
-     * "Delete this comment?" and taps [answer] ("Confirm" or "Cancel"); the dialog must then close.
-     */
-    private fun tapDeleteAndAnswer(comment: String, answer: String) {
+    private fun tapDeleteThenPressDialogButton(comment: String, dialogButton: String) {
         val card = hasTestTag(TestTags.COMMENT_CARD) and
             hasAnyDescendant(hasTestTag(TestTags.COMMENT_BODY) and hasText(comment))
         val commentList = hasScrollAction() and hasAnyDescendant(hasTestTag(TestTags.COMMENT_CARD))
@@ -251,7 +245,7 @@ class CommentOnGemE2ETest : E2ETestBase() {
             throw AssertionError("Delete a comment, step 2: the user's comment '$comment' has no delete button.", it)
         }.performClick()
         displayed(hasText(DELETE_DIALOG_MESSAGE))
-        displayed(hasText(answer) and hasClickAction()).performClick()
+        displayed(hasText(dialogButton) and hasClickAction()).performClick()
         waitUntilGone(hasText(DELETE_DIALOG_MESSAGE))
     }
 
