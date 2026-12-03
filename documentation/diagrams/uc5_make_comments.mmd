@@ -32,15 +32,15 @@ sequenceDiagram
   else 401 login expired
     F-->>U: back to the sign-in screen
   else 404 gem deleted
-    F-->>U: "This gem is no longer available"
+    F-->>U: "Error fetching comments" and "No such Gem.", in place of the comments
   else 500 database error
-    F-->>U: "Couldn't load comments", with a retry option
+    F-->>U: "Error fetching comments" and "Get comments failed.", in place of the comments
   end
 
   U->>F: type comment C
   F->>F: check C
   alt C is empty or only spaces
-    F-->>U: the "Post" button stays disabled
+    F-->>U: the "Send Comment" button stays disabled
   else C is longer than 256 characters
     F-->>U: the comment field stops at 256 characters
   else C is valid
@@ -75,9 +75,9 @@ sequenceDiagram
     else 401 login expired
       F-->>U: back to the sign-in screen
     else 404 gem deleted
-      F-->>U: "This gem is no longer available", the comment is not posted
+      F-->>U: "Error: No such Gem.", the comment is not posted
     else 500 database error
-      F-->>U: "Couldn't post your comment, try again", text kept
+      F-->>U: "Error: Add comment failed.", the comment is not posted
     end
   end
-  Note over U,OF: If the server can't be reached, the Frontend shows "No connection, try again"
+  Note over U,OF: If the server can't be reached, the Frontend shows "Please check your network connection" in place of the server's message

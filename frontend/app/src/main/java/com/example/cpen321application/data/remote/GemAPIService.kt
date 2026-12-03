@@ -2,8 +2,10 @@ package com.example.cpen321application.data.remote
 
 import com.example.cpen321application.data.dto.GemCandidate
 import com.example.cpen321application.data.dto.GemDTO
+import com.example.cpen321application.data.dto.GemPhotoDTO
 import com.example.cpen321application.data.dto.NewGemRatingDTO
 import com.example.cpen321application.data.remote.Constants.Companion.GEM_BASE_ENDPOINT
+import com.example.cpen321application.data.remote.Constants.Companion.GEM_PHOTO_ENDPOINT
 import com.example.cpen321application.data.remote.Constants.Companion.GEM_RATING_ENDPOINT
 import com.example.cpen321application.data.remote.Constants.Companion.NEARBY_GEMS_ENDPOINT
 import com.example.cpen321application.data.remote.Constants.Companion.NEARBY_PLACES_ENDPOINT
@@ -62,6 +64,14 @@ interface GemAPIService {
     suspend fun deleteFavoriteGem(
         @Path(value="placeId", encoded = true) placeId: String
     ) : Response<Unit>
+
+    // A short-lived link to a photo of the gem whose place ID is pk, at most maxWidth pixels wide
+    // (the server's default is 800). imageUrl is null if Google has no photo of the place.
+    @GET(GEM_PHOTO_ENDPOINT)
+    suspend fun getGemPhoto(
+        @Path(value="pk", encoded = true) pk: String,
+        @Query("maxWidth") maxWidth: Int?
+    ) : Response<GemPhotoDTO>
 
     @PUT(GEM_RATING_ENDPOINT)
     @Headers("Content-Type: application/json")

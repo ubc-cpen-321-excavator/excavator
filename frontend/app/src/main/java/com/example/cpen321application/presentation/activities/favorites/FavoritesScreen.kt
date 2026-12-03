@@ -17,10 +17,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cpen321application.domain.models.Gem
-import com.example.cpen321application.presentation.activities.NavBar
+import com.example.cpen321application.presentation.activities.AppNavBar
 import com.example.cpen321application.presentation.activities.NavDestination
 import com.example.cpen321application.presentation.activities.dashboard.composables.GemCardGrid
-import com.example.cpen321application.presentation.activities.navigateTo
+import com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.favorite.FavoriteActionErrorToast
 import com.example.cpen321application.presentation.viewmodels.GemViewModel
 
 
@@ -31,9 +31,13 @@ fun FavoritesScreen(
     val context = LocalContext.current
 
     val favoriteGemState by viewModel.favoriteGems.collectAsStateWithLifecycle()
+    val favoriteActionError by viewModel.favoriteActionError.collectAsStateWithLifecycle()
 
     var openDialog by remember { mutableStateOf(false) }
     var selectedGem by remember { mutableStateOf<Gem?>(null) }
+
+    // A failed removal leaves the card in the list and says why.
+    FavoriteActionErrorToast(favoriteActionError, viewModel::favoriteActionErrorShown)
 
     LifecycleStartEffect(Unit) {
         viewModel.getFavoriteGems()
@@ -43,10 +47,7 @@ fun FavoritesScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         bottomBar = {
-            NavBar(
-                current = NavDestination.FAVORITES,
-                onNavigate = { navigateTo(context, it) }
-            )
+            AppNavBar(current = NavDestination.FAVORITES)
         }
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding)) {

@@ -10,6 +10,7 @@ info:
 
     All errors are JSON. Every path below answers **405** for methods it does not list,
     with an `Allow` header naming the supported ones. Malformed JSON bodies get **400** `{ message: "Invalid JSON." }`,
+    other rejected bodies (e.g. too large) get their 4xx status with `{ message: "Invalid request." }`,
     and unexpected server errors get **500** `{ message: "Internal error." }`. Unknown paths get **404** `{ message: "Not Found" }`.
 
     **Login.** Sign-in (`POST /user/auth/google`) returns a JWT in `sessionId`, valid for 7 days. Routes marked with a
@@ -22,7 +23,8 @@ info:
     (radius optional, metres, max 50000; at most once a second) and gets `{ "type": "subscribed", ... }`, then
     `{ "type": "gem.added", "gem": <Gem> }` for every Gem added within that radius, and
     `{ "type": "gem.updated", "gem": <Gem> }` whenever a Gem within it changes (e.g. its GemScore after a rating). Invalid messages get
-    `{ "type": "error", "message": "..." }`. Messages over 1 KB close the connection; clients that stop answering
+    `{ "type": "error", "message": "..." }`, where the message is `Invalid JSON.` (not JSON, or binary), `Unknown message type.`,
+    `Invalid location.`, `Invalid radius.` or `Too many subscriptions.` (more than one subscribe a second). Messages over 1 KB close the connection; clients that stop answering
     pings are dropped within 30–60 s. The feed needs no login. See Requirements_and_Design.md section 4.1.
 
     **Live comment feed.** New comments on *any* Gem near the user are pushed over a second WebSocket at
@@ -676,6 +678,42 @@ paths:
               schema: { $ref: '#/components/schemas/Profile' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '405': { $ref: '#/components/responses/MethodNotAllowed' }
+    patch:
+      tags: [Users]
+      operationId: updateProfile
+      summary: Set the signed-in user's display name
+      description: The name shown to other users, e.g. on their comments. It is trimmed before it is stored.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName]
+              properties:
+                displayName: { type: string, minLength: 1, maxLength: 50, description: 'Not blank, at most 50 characters after trimming, no control characters.' }
+            example: { displayName: Sacha }
+      responses:
+        '200':
+          description: The updated profile, as `GET /user/me` returns it.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '400':
+          description: '`displayName` is missing, not a string, blank, over 50 characters after trimming, or has control characters.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Invalid display name. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Update profile failed. }
 
   /user/favorites:
     get:
@@ -888,8 +926,8 @@ components:
         body: { type: string }
         author: { type: string, description: User ID (Google account `sub`) of who wrote it; absent on older comments. }
         authorName: { type: string, description: Their name when they wrote it; absent on older comments. }
-        dateAdded: { type: string, format: date-time, description: 'When it was posted, ISO 8601 in UTC.' }
-      example: { id: 3f2b8c1e-6a4d-4f0e-9b7a-2d5c8e1f4a90, body: Great view at sunset!, author: '104837261938475610293', authorName: mermaid, dateAdded: '2026-12-01T18:39:00.000Z' }
+        dateAdded: { type: string, format: date, description: 'The date it was posted, YYYY-MM-DD in UTC (no time).' }
+      example: { id: 3f2b8c1e-6a4d-4f0e-9b7a-2d5c8e1f4a90, body: Great view at sunset!, author: '104837261938475610293', authorName: mermaid, dateAdded: '2026-12-01' }
     CommentForUser:
       description: A comment as the REST API returns it to the signed-in user.
       allOf:
@@ -965,7 +1003,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
-          example: { message: Unauthorized request. }
+          examples:
+            noToken: { value: { message: Unauthorized request. } }
+            badToken: { value: { message: Invalid token. } }
+            noUserId: { value: { message: Invalid user ID. } }
+            noUser: { value: { message: Nonexistent user. } }
     GemList:
       description: The Gems; empty if there are none.
       content:

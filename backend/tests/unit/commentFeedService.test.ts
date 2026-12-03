@@ -34,7 +34,7 @@ describe('CommentFeedService.publishCommentAdded', () => {
     expect(client.received).toEqual([{
       type: 'comment.added',
       gem: expect.objectContaining({ name: 'places/abc', place: expect.objectContaining(UBC) }),
-      comment: { id: 'c1', body: 'Great view!', author: 'user-1', authorName: 'mermaid', dateAdded: '2026-12-01T18:39:00.000Z' },
+      comment: { id: 'c1', body: 'Great view!', author: 'user-1', authorName: 'mermaid', dateAdded: '2026-12-01' },
     }]);
   });
 
@@ -65,7 +65,7 @@ describe('CommentFeedService.publishCommentAdded', () => {
 
     feed.publishCommentAdded(gemAt(UBC.latitude, UBC.longitude), new Comment('places/abc', 'c2', 'old', undefined, POSTED));
 
-    expect(client.received).toEqual([expect.objectContaining({ comment: { id: 'c2', body: 'old', dateAdded: POSTED.toISOString() } })]);
+    expect(client.received).toEqual([expect.objectContaining({ comment: { id: 'c2', body: 'old', dateAdded: '2026-12-01' } })]);
   });
 
   // Input: two clients in range, one whose send throws

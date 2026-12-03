@@ -6,44 +6,31 @@ sequenceDiagram
   participant DB as :Database
 
   U->>F: open the discovery map
-  F->>+G: GET /gem/within (visible map area)
-  opt map area valid
-    G->>+DB: find the gems in the area, highest Gem Score first
-    DB-->>-G: gems, or an error
-  end
-  G-->>-F: 200 [gems], 400 "Invalid bounds.", or 500 "Get Gems failed."
+  F->>+G: GET /gem/nearby (user's location)
+  G->>+DB: find the 20 gems nearest the user, within 5 km
+  DB-->>-G: gems, or an error
+  G-->>-F: 200 [gems], or 500 "Get Gems failed."
   alt 200 gems
     F-->>U: a marker per gem
-  else 400 area too large (e.g. crosses the date line)
-    F-->>U: "Zoom in to see gems"
   else 500 database error
-    F-->>U: "Couldn't load gems, try again"
+    F-->>U: "Error: Get Gems failed.", the markers already shown stay
   end
 
   U->>F: tap the marker of gem places/{pk}
-  F->>+G: GET /gem?name=places/{pk}
-  G->>+DB: find the gem
-  DB-->>-G: gem, none, or an error
-  G-->>-F: 200 gem, 404 "No such Gem.", or 500 "Get Gem failed."
-  alt 200 gem
-    F-->>U: half-height panel with name, type and Gem Score
-    U->>F: pull the panel up to full screen
-    F->>+G: GET /gem/{pk}/photo
-    G->>+DB: find the gem's photo
-    DB-->>-G: photo name, or none
-    opt the gem has a photo
-      G->>+P: image URL for the photo
-      P-->>-G: short-lived image URL, or error
-    end
-    G-->>-F: 302 redirect to the image, 404 "No photo.", 502 "Google Places unavailable.", or 500 "Get photo failed."
-    alt 302 image
-      F-->>U: photo, type, description, Gem Score and number of ratings
-    else 404, 502 or 500
-      F-->>U: placeholder image, with the other details
-    end
-  else 404 gem deleted since the map loaded
-    F-->>U: "This gem is no longer available", marker removed
-  else 500 database error
-    F-->>U: "Couldn't load this gem, try again"
+  F-->>U: half-height panel with the gem's name and Gem Score (from the loaded gems)
+  F->>+G: GET /gem/{pk}/photo
+  G->>+DB: find the gem's photo name
+  DB-->>-G: photo name, none, or an error
+  opt the gem has a photo
+    G->>+P: image URL for the photo
+    P-->>-G: short-lived image URL, or error
   end
-  Note over U,DB: If the server can't be reached, the Frontend shows "No connection, try again"
+  G-->>-F: 200 { imageUrl } (null if no photo), 404 "No such Gem.", 502 "Google Places unavailable.", or 500 "Get photo failed."
+  alt 200 with an imageUrl
+    F-->>U: the gem's photo
+  else imageUrl null, 404, 502 or 500
+    F-->>U: grey "No photo" box, with the other details
+  end
+  U->>F: pull the panel up to full screen
+  F-->>U: photo, Gem Score, star rating and comments
+  Note over U,DB: If the server can't be reached, the Frontend shows "Error: Please check your network connection"
