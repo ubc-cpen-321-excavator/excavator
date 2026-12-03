@@ -42,7 +42,7 @@ fun SignInButton(
             authUtil.signIn(context)
             // If Google sign-in failed, AuthUtil has already said why.
             val idToken = authUtil.idToken
-            val sessionId = if (idToken != null) requestSession(context, authAPIService, idToken) else null
+            val sessionId = if (idToken != null) exchangeIdTokenForSessionIdOrToastFailure(context, authAPIService, idToken) else null
             if (sessionId != null) {
                 tokenStore.saveToken(sessionId)
                 sessionEventBus.clearPending()
@@ -62,12 +62,7 @@ fun SignInButton(
     )
 }
 
-/**
- * Exchanges a Google ID token for our server's login token. Tells the user with a Toast if that fails.
- *
- * @return the login token, or null if the server can't be reached or refuses the sign-in.
- */
-private suspend fun requestSession(context: Context, authAPIService: AuthAPIService, idToken: String): String? {
+private suspend fun exchangeIdTokenForSessionIdOrToastFailure(context: Context, authAPIService: AuthAPIService, idToken: String): String? {
     val sessionId = try {
         val response = authAPIService.googleSignin(GoogleSigninRequest(idToken))
         if (response.isSuccessful) response.body()?.sessionId else null

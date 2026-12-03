@@ -1,9 +1,8 @@
-import { errorHandler } from '../../src/app';
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 
-import { createApp } from '../../src/app';
+import { createApp, errorHandler } from '../../src/app';
 import { userService } from '../../src/controllers/userController';
 import { UserModel } from '../../src/models/userModel';
 import { DB_START_TIMEOUT_MS, clearDb, startDb, stopDb } from '../helpers/db';

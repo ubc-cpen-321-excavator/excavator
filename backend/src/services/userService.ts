@@ -1,4 +1,4 @@
-import { OAuth2Client } from "google-auth-library";
+import { OAuth2Client, type LoginTicket } from "google-auth-library";
 import type { NextFunction, Request, Response } from 'express';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { env } from '../config/env'
@@ -89,7 +89,7 @@ class UserService {
    * @throws `InvalidTokenError` if Google rejects the token or it has no account ID.
    */
   private async getUserFromGoogle(idToken: string): Promise<User> {
-    let ticket;
+    let ticket: LoginTicket;
     try {
       ticket = await this.ggClient.verifyIdToken({
         idToken,

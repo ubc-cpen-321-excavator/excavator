@@ -51,10 +51,6 @@ abstract class BaseRemoteRepo {
         } catch (e: JsonParseException) {
             // The body isn't the JSON the app expects.
             Resource.Error(Resource.GENERIC_ERROR_MESSAGE)
-        } catch (e: NullPointerException) {
-            // Gson fills a field the server left out with null even when Kotlin declares it non-null,
-            // so the mapper fails on it: the response is unusable, not a crash.
-            Resource.Error(Resource.GENERIC_ERROR_MESSAGE)
         }
     }
 

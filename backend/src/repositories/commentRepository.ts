@@ -1,7 +1,6 @@
 import { CommentModel, type CommentDoc, type CommentInput } from "../models/commentModel";
 import { Comment } from "../domain/comment";
 import { definedOnly } from "../utils/defined";
-import type { LatLng } from "../utils/geo";
 
 /**
  * Maps a Comment to the document stored in Mongo.
