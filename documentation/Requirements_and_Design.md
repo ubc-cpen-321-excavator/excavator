@@ -28,6 +28,7 @@
 | 2026-12-02 | 3.5, 4.1 | Comments are now limited to 256 characters (was 1000), matching the app's comment field. Make comments 3b now describes what the app does: the field stops at 256 characters. |
 | 2026-12-02 | 3.2, 3.5, 4.1, 4.2, 4.5, 4.6 | Following the CP3 feedback: use case ovals named exactly as in 3.4 (no parentheses). 4.1: comments move to a new Social component and ratings to a new Ratings component, so Gems no longer holds them; Gems lists the interfaces the other components call (`getGem`, `getGems`, `getGemsWithImages`, `getGemNamesNear`, `nextRatingSeq`, `applyAppRatings`); Users gains `PATCH /user/me`; ratings allow half stars. 4.2 assigns each collection to its component. 4.5: the new components, and one Frontend → Live Feed arrow. 4.6: back-end calls use the 4.1 interface names (also in View new Gems nearby); Contribute to GemScore and Make comments go through Ratings and Social, and Make comments shows the new comment pushed through the Live Feed. Make comments step 4: new comments go at the top, since the list is newest first. |
 | 2026-12-02 | 3.1, 3.2, 3.4 | New use cases *Delete a comment* (feature 5) and *View latest comments nearby* (feature 3), served by `DELETE /gem/:pk/comments/:commentId`, `GET /comments/newest` and the `/feed/comments` Live Feed. *View comments* now says other users' new and deleted comments appear live. Use cases renumbered 1–15. |
+| 2026-12-02 | 3.5, 4.6 | Six formal use cases instead of five (also in the 4.6 title). Use Case 3 renamed *Update local rating*: step 4 says the stars show the gem's new average rating (rounded to the nearest half star after reopening), step 5 (live Gem Score for other users) and the failure scenarios removed, since the app has none of them. Use Case 5: opening the gem's comments is now a precondition, the button is "Send", failed loads and the deleted-gem and expired-login cases removed, and a failed comment shows "Error adding comment". New Use Case 6 *Manage favorites* (mark, view newest first, remove from the gem or by long-pressing its card). |
 
 ---
 
@@ -82,7 +83,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
   14. **View favorites**: The User opens the favorites screen and sees their favorite gems, most recently added first.
   15. **Remove a favorite**: The User removes a gem from their favorites.
 
-### **3.5. Formal Use Case Specifications (5 Most Major Use Cases)**
+### **3.5. Formal Use Case Specifications (6 Most Major Use Cases)**
 
 #### Use Case 1: Add a Gem
 
@@ -153,7 +154,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 - 6a. The gem has no photo, or the photo can't be loaded.
   - 6a1. The app shows a placeholder image instead; the rest of the details still show.
 
-#### Use Case 3: Contribute to GemScore
+#### Use Case 3: Update local rating
 **Description**: A User rates a gem from 1 to 5 stars, in half-star steps; the gem's Gem Score is recomputed and shown to nearby users.
 
 **Primary actor(s)**: User
@@ -163,8 +164,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 1. The User opens a gem (Use Case 2).
 2. The User taps and drags the star rating bar to their desired rating, from 1 to 5 stars in half-star steps. When they let go, the app shows a Submit button and a Cancel button.
 3. The User taps Submit, and the app sends the rating to the server.
-4. The star rating on the gem info sheet shows the User's rating, and it stays the same after the User closes and reopens the gem. If the User had rated the gem before, the new rating replaces the old one.
-5. Other users with that area open see the gem's new Gem Score without refreshing.
+4. The star rating bar shows the gem's new average rating from all users, which now includes the User's rating; if the User had rated the gem before, the new rating replaces the old one. After the User closes and reopens the gem, the stars show that average rounded to the nearest half star.
 
 **Success scenario 2 (cancel a rating)**:
 1. The User opens a gem (Use Case 2).
@@ -174,13 +174,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 
 **Failure scenario(s)**:
 
-- 3a. The gem no longer exists.
-  - 3a1. The app shows "This gem is no longer available".
-- 3b. The User's login has expired.
-  - 3b1. The app returns to the sign-in screen; after signing in, the User can rate again.
-- 3c. The rating can't be saved (no connection, or a server error).
-  - 3c1. The app shows "Couldn't save your rating, try again".
-  - 3c2. The gem keeps its previous Gem Score and the User's previous rating.
+- None.
 
 #### Use Case 4: View new Gems nearby
 
@@ -214,29 +208,63 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 
 **Primary actor(s)**: User
 
+**Precondition**: The gem's info sheet is open (Use Case 2), pulled up to full screen, and its comments have loaded.
+
 **Main success scenario**:
 
-1. The User opens a gem (Use Case 2) and opens its comments.
-2. The app shows the gem's comments, newest first.
-3. The User types a comment and taps "Post".
-4. The app adds the comment at the top of the list, with the User's name.
+1. The app shows the gem's comments, newest first.
+2. The User types a comment and taps "Send".
+3. The app adds the comment at the top of the list, with the User's name.
 
 **Failure scenario(s)**:
 
-- 2a. The comments can't be loaded (no connection, or a server error).
-  - 2a1. The app shows "Couldn't load comments" and a retry option.
-- 2b. The gem has no comments yet.
-    - 2b1. The app shows "No comments yet!".
-- 3a. The comment is empty or only spaces.
-  - 3a1. The "Post" button stays disabled.
-- 3b. The User types more than 256 characters.
-  - 3b1. The comment field stops at 256 characters; the extra characters are not added.
-- 4a. The gem no longer exists.
-  - 4a1. The app shows "This gem is no longer available". The comment is not posted.
-- 4b. The User's login has expired.
-  - 4b1. The app returns to the sign-in screen; after signing in, the User can post again.
-- 4c. The comment can't be saved (no connection, or a server error).
-  - 4c1. The app shows "Couldn't post your comment, try again" and keeps the text in the box.
+- 1a. The gem has no comments yet.
+  - 1a1. The app shows "No comments yet!" under "Comments".
+- 2a. The comment is empty or only spaces.
+  - 2a1. The "Send" button stays disabled.
+- 2b. The User types more than 256 characters.
+  - 2b1. The comment field stops at 256 characters; the extra characters are not added.
+- 3a. The comment can't be saved (no connection, or a server error).
+  - 3a1. The app shows "Error adding comment".
+
+#### Use Case 6: Manage favorites
+
+**Description**: A User saves gems to a favorites list that follows their account, sees their favorites on the Favorites screen, most recently added first, and removes gems from it.
+
+**Primary actor(s)**: User
+
+**Main success scenario**:
+
+1. The User opens a gem that isn't one of their favorites (Use Case 2). The star next to its name is grey.
+2. The User taps the star. It turns yellow, and the app adds the gem to the User's favorites.
+3. The User taps "Favorites" in the navigation bar.
+4. The app shows "Your favorites:" and a card for each of the User's favorite gems, marked with a ★, most recently added first.
+5. The User long-presses a gem's card.
+6. The app asks "Remove this gem from favorites?", with Cancel and Confirm buttons.
+7. The User taps Confirm.
+8. The app removes the gem from the User's favorites, and its card disappears.
+
+**Success scenario 2 (remove a favorite from the gem)**:
+1. The User opens a gem that is one of their favorites (Use Case 2). Its star is yellow.
+2. The User taps the star. It turns grey, and the app removes the gem from the User's favorites.
+3. The gem's card is no longer on the Favorites screen.
+
+**Failure scenario(s)**:
+
+- 2a. The User already has 500 favorites.
+  - 2a1. The app shows "Error, max favourites reached." and the gem is not added.
+- 2b. The favorite can't be saved (no connection, or a server error).
+  - 2b1. The app shows "Error:" and the reason (e.g. "Please check your network connection"), and the gem is not added.
+- 2c. The gem no longer exists.
+  - 2c1. The app shows "Error: No such Gem." and the gem is not added.
+- 4a. The User has no favorites yet.
+  - 4a1. The app shows "Your favorites:" with an empty list.
+- 4b. The favorites can't be loaded (no connection, or a server error).
+  - 4b1. The app shows "Error fetching gems" and the reason instead of the list.
+- 7a. The User taps Cancel.
+  - 7a1. The dialog closes, and the gem stays in the User's favorites.
+- 8a. The favorite can't be removed (no connection, or a server error).
+  - 8a1. The gem stays in the User's favorites, and its card stays on the screen.
 
 ### **3.6. Screen Mock-ups**
 
@@ -401,7 +429,7 @@ Excavator has one database, a MongoDB database, with the five collections below.
 
 A high-level view: boxes are the components of 4.1 and the external services of 4.3, and an arrow A → B means A uses B (the interfaces are listed in 4.1). The Frontend uses the Live Feed by subscribing to it over a WebSocket; the Live Feed's pushes (new and updated gems, new and deleted comments) are its replies on that connection, so they need no arrow of their own. Gems, Ratings and Social use the Live Feed to publish those changes. The six back-end components run in one server and share one MongoDB database, each using its own collections (4.2). The Frontend never talks to the database, and only the back end calls Google Places, so the API key stays on the server. Source: `documentation/diagrams/dependencies.mmd` (Mermaid).
 
-### **4.6. Use Case Sequence Diagram (5 Most Major Use Cases)**
+### **4.6. Use Case Sequence Diagram (6 Most Major Use Cases)**
 
 The lifelines are the actors of 3.3 and the components of the dependencies diagram (4.5); the user only talks to the Frontend. Messages between components are the interfaces of 4.1, by name (e.g. `reqJwt(req)`, `hasGem(name)`, `publishGemAdded(gem)`); database calls and steps inside one component are described in words, at the level of what is read or written. Notation:
 
@@ -418,7 +446,7 @@ Sources: `documentation/diagrams/` (Mermaid).
 ![Add a Gem: adding the place](images/uc1b_add_a_gem.png)
 2. [**View a Gem**](#use-case-2-view-a-gem)\
 ![View a Gem](images/uc2_view_a_gem.png)
-3. [**Contribute to GemScore**](#use-case-3-contribute-to-gemscore)\
+3. [**Contribute to GemScore**](#use-case-3-update-local-rating)\
 ![Contribute to GemScore](images/uc3_contribute_to_gemscore.png)
 4. [**View new Gems nearby**](#use-case-4-view-new-gems-nearby)\
 ![View new Gems nearby](images/uc4_view_new_gems_nearby.png)
