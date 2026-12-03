@@ -187,7 +187,10 @@ class GemViewModel @Inject constructor(
         // Gems near where the user was before may be far from them now.
         _newestGems.update { current -> current.copy(data = current.data.filter { it.isNear(at) }) }
 
-        val params = GetNewestGemsUseCase.Params(coordinates = LatLng(at.latitude, at.longitude))
+        val params = GetNewestGemsUseCase.Params(
+            coordinates = LatLng(at.latitude, at.longitude),
+            radiusM = DASHBOARD_RADIUS_M
+        )
         loadInto(_newestGems, getNewestGemsUseCase(params)) {
             _newestLoaded.value = true
         }
@@ -324,7 +327,7 @@ class GemViewModel @Inject constructor(
             coroutineScope {
                 // Keep the server's subscription centred on the user.
                 launch {
-                    latestGemsClient.followLocation(coordinates.filterNotNull(), LIVE_RADIUS_M)
+                    latestGemsClient.followLocation(coordinates.filterNotNull(), DASHBOARD_RADIUS_M)
                 }
                 // Fold incoming gems into the list.
                 launch {

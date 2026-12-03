@@ -74,11 +74,11 @@ abstract class BaseViewModel : ViewModel() {
 
     /** Whether the gem is near enough to [user] for the dashboard's lists. */
     protected fun Gem.isNear(user: Coordinates): Boolean =
-        user.distanceTo(Coordinates(coords.latitude, coords.longitude)) <= LIVE_RADIUS_M
+        user.distanceTo(Coordinates(coords.latitude, coords.longitude)) <= DASHBOARD_RADIUS_M
 
     protected companion object {
-        /** How far from the user the dashboard's gems and comments may be, in metres; the server's default. */
-        const val LIVE_RADIUS_M = 5_000
+        /** How far from the user the dashboard's gems and comments may be, in metres: walking distance. */
+        const val DASHBOARD_RADIUS_M = 2_000
 
         /** The dashboard's lists are loaded again once the user has moved this far, in metres. */
         const val RELOAD_MOVE_M = 500f

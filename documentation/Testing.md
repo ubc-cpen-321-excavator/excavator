@@ -260,7 +260,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | 4. (again, after the gem is added) The app lists only places that aren't gems yet. | Tap "Discovery" in the navigation bar.<br>Wait until the loading screen, if shown, is gone.<br>Tap the "Add gem" button (`ADD_GEM_BUTTON`).<br>Tap "Submit" (`SUBMIT_BUTTON`).<br>Check, within 15 s, that the list of places shows either "No gem candididates found! Check back later" (the app's spelling) or place cards (`CANDIDATE_CARD`) of which none, scrolling through the whole list, has the name of the added place. The sheet can first show the list from before, which still has the place, so the test waits for the new list. |
 
   - **Manual steps for User B (step 7):**
-    1. User B signs in on a second phone, within 5 km of User A's phone, and opens the Dashboard.
+    1. User B signs in on a second phone, within 2 km of User A's phone, and opens the Dashboard.
     2. User A runs `AddGemE2ETest#addNewGem`.
     3. User B checks, without refreshing, that the gem User A added appears first under "Latest Gems:".
 
@@ -368,7 +368,7 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
   - *Placeholder: log of the next run on the test phone.*
 
   - **Manual steps for User B (step 5):**
-    1. User B signs in on a second phone, within 5 km of User A's phone, opens the Dashboard and taps the same gem User A's tests use (the first card under "Latest Gems:" on User A's phone), so the gem's info sheet is open on the Discovery map. User B notes the Gem Score.
+    1. User B signs in on a second phone, within 2 km of User A's phone, opens the Dashboard and taps the same gem User A's tests use (the first card under "Latest Gems:" on User A's phone), so the gem's info sheet is open on the Discovery map. User B notes the Gem Score.
     2. User A runs `RateGemE2ETest#submittedRatingIsShown`. User A checks that the Gem Score bar on their info sheet changes right after Submit, without closing the gem.
     3. User B closes the gem's info sheet (the map then reloads its gems) and taps the gem's marker again, and checks that it shows the new Gem Score. By design, User B's open sheet does not change on its own (Use Case 3, step 5).
 

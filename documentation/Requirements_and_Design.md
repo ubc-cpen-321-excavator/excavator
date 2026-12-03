@@ -36,7 +36,7 @@
 | 2026-12-02 | 4.1 | Social: a comment's `dateAdded` is now only the date it was posted (`YYYY-MM-DD`, UTC), not the date and time. |
 | 2026-12-02 | 3.2 | Re-exported the use case diagram from `use_case_diagram.drawio`: no parentheses in the use case names, and the new *Delete a comment* and *View latest comments nearby* use cases, so it shows all 15 use cases of 3.4. |
 | 2026-12-02 | 3.4 | Sign out moved from a dashboard button to a sign-out icon in the navigation bar, on every screen. |
-| 2026-12-02 | 3.4 | View latest comments nearby: the list follows the User when they move, so it only shows comments on gems within 5 km of them. |
+| 2026-12-02 | 3.4, 3.5 | View new Gems nearby and View latest comments nearby: the dashboard's lists follow the User when they move, and only show gems, and comments on gems, within 2 km of them. |
 
 ---
 
@@ -79,7 +79,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 - Use cases for feature 3: Live feed
   6. **View newest Gems**: The User opens the dashboard and sees the most recently added gems near them, with their photos.
   7. **View new Gems nearby**: With the app open, gems added near the User, and gems whose Gem Score changed, appear without refreshing.
-  8. **View latest comments nearby**: The User opens the dashboard and sees the newest comments on gems near them, newest first, with the gem each is on; new comments appear and deleted ones disappear without refreshing. Near means within 5 km; the list follows the User when they move.
+  8. **View latest comments nearby**: The User opens the dashboard and sees the newest comments on gems near them, newest first, with the gem each is on; new comments appear and deleted ones disappear without refreshing. Near means within 2 km; the list follows the User when they move.
 - Use cases for feature 4: In-app ratings
   9. **Contribute to GemScore**: The User rates a gem from 1 to 5 stars; the gem's Gem Score is recomputed right away and shown on the gem's info sheet.
 - Use cases for feature 5: Comments
@@ -194,7 +194,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 **Main success scenario**:
 
 1. The User opens the Dashboard; the app asks for location permission if it hasn't been granted.
-2. The app shows the most recently added gems near the User.
+2. The app shows the most recently added gems near the User (within 2 km).
 3. The app starts receiving live updates for the area around the User.
 4. When another User adds a gem near the User, it appears at the top of the list.
 

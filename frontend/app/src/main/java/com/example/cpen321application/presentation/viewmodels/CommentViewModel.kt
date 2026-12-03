@@ -89,6 +89,10 @@ class CommentViewModel @Inject constructor(
     @Volatile
     private var openGemId: String? = null
 
+    // Where the user was when [latestComments] last loaded; null until then.
+    @Volatile
+    private var loadedAround: Coordinates? = null
+
     init {
         observeLiveComments()
     }
@@ -191,13 +195,14 @@ class CommentViewModel @Inject constructor(
     }
 
     private suspend fun loadLatestComments(at: Coordinates) {
+        loadedAround = at
         // Comments near where the user was before may be far from them now.
         _latestComments.update { current -> current.copy(data = current.data.filter { it.gem.isNear(at) }) }
         val shownBefore = _latestComments.value.data
 
         val params = GetNewestCommentsUseCase.Params(
             coordinates = LatLng(at.latitude, at.longitude),
-            radiusM = LIVE_RADIUS_M,
+            radiusM = DASHBOARD_RADIUS_M,
             limit = MAX_LATEST_COMMENTS
         )
         handle(getNewestCommentsUseCase(params), onError = { message -> _latestComments.update { getErrorState(message, it) } }) { snapshot ->
@@ -237,9 +242,13 @@ class CommentViewModel @Inject constructor(
             .getOrNull() ?: return
         val nearby = NearbyComment(gem, event.comment)
 
-        _latestComments.update { current ->
-            if (current.data.any { it.sameCommentAs(nearby) }) current
-            else current.copy(data = (listOf(nearby) + current.data).take(MAX_LATEST_COMMENTS))
+        // The feed reaches further than the dashboard. Before the first load there is nothing to add to:
+        // the load will include this comment.
+        if (loadedAround?.let { gem.isNear(it) } == true) {
+            _latestComments.update { current ->
+                if (current.data.any { it.sameCommentAs(nearby) }) current
+                else current.copy(data = (listOf(nearby) + current.data).take(MAX_LATEST_COMMENTS))
+            }
         }
 
         // Also onto the open Gem's list, unless it's already there (e.g. the user's own, from the POST).
@@ -271,6 +280,8 @@ class CommentViewModel @Inject constructor(
         const val TAG = "CommentViewModel"
         const val PLACES_PREFIX = "places/"
         const val STOP_TIMEOUT_MS = 5_000L
+        // The feed also keeps an open gem's comments live, so it reaches as far as the map's gems.
+        const val LIVE_RADIUS_M = 5_000
         const val MAX_LATEST_COMMENTS = 10   // server's COMMENT_LIST_MAX
         const val FEED_DOWN_MESSAGE = "Live comments are unavailable."
     }

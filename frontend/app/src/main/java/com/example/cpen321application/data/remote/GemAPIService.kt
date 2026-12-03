@@ -29,6 +29,7 @@ interface GemAPIService {
     suspend fun getNewestGems(
         @Query("lat") latitude: Double?,
         @Query("lng") longitude: Double?,
+        @Query("radius") radius: Int?,
         @Query("limit") limit: Int?
     ) : Response<List<GemDTO>>
 
