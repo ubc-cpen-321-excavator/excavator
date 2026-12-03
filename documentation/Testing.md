@@ -28,6 +28,7 @@
 | 2026-12-02 | 4.2 | Followed the error messages of the updated use cases: Add a Gem 4c now also covers server and network failures, Make comments 3a1 names the "Send Comment" button, and the Add a Gem test expects "No gem candidates found! Check back later" (the app's typo is fixed). |
 | 2026-12-02 | 2.1 | Comment tests expect `dateAdded` as a date only (`YYYY-MM-DD`); updated the comment test locations and the uncovered lines of `commentService.ts` (47–48, 219). |
 | 2026-12-02 | 4.1, 4.2 | Added the Delete a comment tests (Use Case 7): `deleteOwnComment` (steps 1–6) and `cancelDeleteKeepsComment` (5a), and the scenarios left out. The run order lists every test in each file. |
+| 2026-12-03 | 4.1, 4.2 | Front-end run on a physical phone (22 of 25 passed): removed `commentsNewestFirst` (team decision). `signOut` is now `signOutLast` and is the last of the 24 tests: the run scripts run `SignOutE2ETest` after every other file and its tests in name order, since signing out left the next test on the sign-in screen. The prerequisites and run instructions say to sign in again before each run. Opening the Dashboard now waits up to 30 s and, if it fails, says what is on screen. |
 
 ---
 
@@ -184,8 +185,8 @@ Run them with `./scripts/run-backend-nfr-tests.sh`, or `npm test -- tests/nfr/` 
 | [`CommentOnGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/CommentOnGemE2ETest.kt) | Use Case 5: Make comments: posting a comment, Send disabled on an empty field (3a), the empty-list message (2b) and the field's 256-character limit. Use Case 7: Delete a comment: deleting the user's own comment, and cancelling the deletion (5a). |
 | [`FavoriteGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/FavoriteGemE2ETest.kt) | Feature Favorites, Use Case 6: Manage favorites: marking a gem as a favorite, favorites newest first, removing a favorite from the gem's star (success scenario 2), and removing one by long-pressing its card, confirmed or cancelled (7a). |
 | [`GemPhotoE2ETest.kt`](../frontend/app/src/androidTest/e2e/GemPhotoE2ETest.kt) | Use Case 2: View a Gem, step 6 and failure 6a: the gem's photo, or the grey "No photo" box, on its Dashboard card and on its info sheet. |
-| [`SignOutE2ETest.kt`](../frontend/app/src/androidTest/e2e/SignOutE2ETest.kt) | Sign out: the sign-out icon is in the navigation bar of every screen, signing out, and cancelling it. |
-| [`E2ETestBase.kt`](../frontend/app/src/androidTest/e2e/E2ETestBase.kt) | Setup shared by every test (location on, location permission granted, app opened on the Dashboard) and the UI helpers (waiting for elements, opening and expanding a gem's info sheet, reading the star's colour). |
+| [`SignOutE2ETest.kt`](../frontend/app/src/androidTest/e2e/SignOutE2ETest.kt) | Sign out: cancelling it, the sign-out icon is in the navigation bar of every screen, and signing out (`signOutLast`, the last test of the run). |
+| [`E2ETestBase.kt`](../frontend/app/src/androidTest/e2e/E2ETestBase.kt) | Setup shared by every test (location on, location permission granted, app opened on the Dashboard, waiting up to 30 s and saying what is on screen if it doesn't appear) and the UI helpers (waiting for elements, opening and expanding a gem's info sheet, reading the star's colour). |
 | [`BackendClient.kt`](../frontend/app/src/androidTest/e2e/BackendClient.kt) | Calls the backend as the signed-in user. Only used to check that the newest gem fits the test (no comments for `showsNoCommentsMessage`, rated only by the test account for `ratingStaysAfterReopening`), to know whether a gem has a photo (`GemPhotoE2ETest`), to set up and clean up the favorites tests, and to wait until the server has saved that test's rating, never to check a result. |
 
 **Commit hash on main where the tests run:** `<to be filled in after the merge into main>`
@@ -200,6 +201,7 @@ The tests run the real app against the real backend, with no mocks, as the user 
 - Developer options → **Stay awake** is on, and the phone stays plugged in, so the screen doesn't turn off during the run.
 - There is no screen lock, or the phone stays unlocked for the whole run.
 - WiFi and location are on.
+- The test account is signed in to the app. The last test, `SignOutE2ETest.signOutLast`, signs it out, so after every run, sign in on the phone again before the next run.
 - Optional: in Developer options, set the window, transition and animator animation scales to off. The tests don't rely on it.
 
 **How to run the tests:**
@@ -212,6 +214,8 @@ The tests run the real app against the real backend, with no mocks, as the user 
 4. Sign in to the app on the device when asked. The script waits up to `E2E_SIGNIN_TIMEOUT` seconds (default 300).
 
 The script runs each test in its own instrumentation process, prints a pass/fail table, saves the full log in `frontend/app/build/e2e-logs/`, and exits non-zero unless every test passed. It never uninstalls the app or clears its data.
+
+The last test, `SignOutE2ETest.signOutLast`, signs the test account out, so the phone is left on the sign-in screen. Sign in again before the next run (step 4), and before rerunning any test on its own. If a test opens the app while the account is signed out, it fails after 30 s with "\"Dashboard\" was not displayed after 30 s. On screen: the sign-in screen (the test account is signed out: sign in on the phone, then rerun); …".
 
 **Rerunning one test:** after the script has installed the app and the test APK once, run a single test with:
 
@@ -234,10 +238,10 @@ Rerun them one test at a time like this, not as a whole class from Android Studi
 
 - *Add a Gem*: the device needs a location fix with at least one place within 200 m that is not a gem yet. Gems can't be deleted, so each run leaves one new gem behind.
 - *The newest gem*: `showsNoCommentsMessage`, `addGemAsFavorite`, `removeGemFromFavorites` and `ratingStaysAfterReopening` use the newest gem, the first card under "Latest Gems:" on the Dashboard, which `addNewGem` has just added: it has no comments, no ratings and isn't a favorite. They find it on the backend by its title among the newest gems (`GET /gem/newest`, asked without a location, so the tests need no location fix). So the suite must run in the script's order, and when rerunning one of these tests on its own, `AddGemE2ETest#addNewGem` must run first (see "Rerunning a test that uses the newest gem" above). If the newest gem doesn't fit, the test fails with "Setup: the newest Dashboard gem isn't fresh. Run AddGemE2ETest.addNewGem first (the run script does this)." No one else may add a gem near the phone during the run, since that gem would become the first card.
-- *Run order*: the script runs the test files in alphabetical order, and the tests in each file from top to bottom: `addNewGem`; `showsNoCommentsMessage`, `addCommentToExistingGem`, `postedCommentShowsAuthorOnTop`, `deleteOwnComment`, `cancelDeleteKeepsComment`, `commentsNewestFirst`, `sendDisabledWhenFieldEmpty`, `sendDisabledForSpacesOnly`, `commentStopsAt256Characters`; `addGemAsFavorite`, `removeGemFromFavorites`, `longPressRemoveConfirm`, `longPressRemoveCancel`, `favoritesNewestFirst`; `dashboardCardShowsPhoto`, `infoSheetShowsPhoto`; `ratingShowsSubmitAndCancel`, `submittedRatingIsShown`, `ratingStaysAfterReopening`, `cancelRestoresPreviousRating`, `cancelSendsNothing`; `signOutIconOnEveryScreen`, `signOut`, `cancelSignOut`. `showsNoCommentsMessage` comes first in its file because the comment tests after it comment on the same gem; `deleteOwnComment` and `cancelDeleteKeepsComment` delete the comments they post. The favorites tests leave no favorite behind, and the rating `submittedRatingIsShown` leaves is the test account's, which `ratingStaysAfterReopening` accepts.
+- *Run order*: the script runs the test files in alphabetical order, and the tests in each file from top to bottom: `addNewGem`; `showsNoCommentsMessage`, `addCommentToExistingGem`, `postedCommentShowsAuthorOnTop`, `deleteOwnComment`, `cancelDeleteKeepsComment`, `sendDisabledWhenFieldEmpty`, `sendDisabledForSpacesOnly`, `commentStopsAt256Characters`; `addGemAsFavorite`, `removeGemFromFavorites`, `longPressRemoveConfirm`, `longPressRemoveCancel`, `favoritesNewestFirst`; `dashboardCardShowsPhoto`, `infoSheetShowsPhoto`; `ratingShowsSubmitAndCancel`, `submittedRatingIsShown`, `ratingStaysAfterReopening`, `cancelRestoresPreviousRating`, `cancelSendsNothing`; `cancelSignOut`, `signOutIconOnEveryScreen`, `signOutLast` (24 tests). `SignOutE2ETest` is the exception to the alphabetical order: the scripts always run it after every other file, and its tests run in name order (`@FixMethodOrder`), so `signOutLast`, which signs the test account out, is the last test of the run. `showsNoCommentsMessage` comes first in its file because the comment tests after it comment on the same gem; `deleteOwnComment` and `cancelDeleteKeepsComment` delete the comments they post. The favorites tests leave no favorite behind, and the rating `submittedRatingIsShown` leaves is the test account's, which `ratingStaysAfterReopening` accepts.
 - *Make comments*: the Dashboard must list at least one gem. The tests don't delete comments (the app has no delete button yet), so each run leaves one comment starting with "UI test comment" (from `addCommentToExistingGem`, on the first gem on the Dashboard; the other comment tests post nothing). `showsNoCommentsMessage` uses the newest gem (see above), and never creates a gem.
 - *View a Gem (photos)*: the Dashboard must list at least one gem. Whether its place has a photo depends on Google Places, so before each test the backend is asked (`GET /gem/:pk/photo`) which of the photo and "No photo" the app should show; the server needs `GOOGLE_API_KEY` for any photo to show. The tests change nothing.
-- *Sign out*: each test saves the test account's login token first and stores it again afterwards, so the account is still signed in for the tests after it.
+- *Sign out*: each test saves the test account's login token first and stores it again afterwards. Even so, the app can open on the sign-in screen after `signOutLast`, so it runs last, and the test account must sign in again before the next run.
 - *Favorites*: the tests use the newest gem (see above). It is removed from the user's favorites through the backend before and after each test, so its star starts grey and no favorite is left behind.
 - *Contribute to GemScore*: the Dashboard must list at least one gem. `submittedRatingIsShown` submits a rating for the first gem on the Dashboard, the newest gem. `ratingStaysAfterReopening` uses the newest gem (see above), and also accepts one rating on it by the test account, such as the one `submittedRatingIsShown` just submitted. It never creates a gem. A new rating replaces the user's old one, so the runs leave at most one rating by the test account on each gem they rate. `ratingShowsSubmitAndCancel` and `cancelRestoresPreviousRating` submit nothing.
 
@@ -565,8 +569,22 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
 
 - **Use Case: Sign out**
 
-  - **Test:** `SignOutE2ETest.signOutIconOnEveryScreen`
+  The tests below are listed in the order they run: `signOutLast` signs the test account out, so it is the last test of the whole run (see "Run order" in 4.1), and the account must sign in again before the next run.
+
+  - **Test:** `SignOutE2ETest.cancelSignOut`
   - **Expected Behaviors:** An additional test: Sign out has no formal use case in 3.5 of the Requirements and Design document, so the scenario steps below are not numbered.
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | The User is signed in and on the dashboard. | Before the test, save the app's login token.<br>Open the app on the Dashboard. |
+    | The User taps the sign-out icon, then Cancel. | Tap the sign-out icon (`SIGN_OUT_BUTTON`) in the navigation bar.<br>Check that "Sign out?" is displayed.<br>Tap "Cancel". |
+    | The User is still signed in, on the dashboard. | Check that "Sign out?" is gone and "Dashboard" is displayed.<br>Check that the app still has the same login token. |
+
+  - **Test Logs:**
+  - *Placeholder: log of the next run on the test phone.*
+
+  - **Test:** `SignOutE2ETest.signOutIconOnEveryScreen`
+  - **Expected Behaviors:**
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
@@ -575,26 +593,14 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
   - **Test Logs:**
   - *Placeholder: log of the next run on the test phone.*
 
-  - **Test:** `SignOutE2ETest.signOut`
-  - **Expected Behaviors:**
+  - **Test:** `SignOutE2ETest.signOutLast`
+  - **Expected Behaviors:** This test really signs the test account out, so it runs last. Sign in on the phone again before the next run.
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
     | The User is signed in and on the dashboard. | Before the test, save the app's login token.<br>Open the app on the Dashboard. |
     | The User taps the sign-out icon and confirms. | Tap the sign-out icon (`SIGN_OUT_BUTTON`) in the navigation bar.<br>Check that "Sign out?" is displayed.<br>Tap "Confirm". |
-    | The app forgets the login and shows the sign-in screen. | Check that the "Sign in with Google" button (`SIGN_IN_BUTTON`) is displayed.<br>Check that the app no longer has a login token.<br>After the test, store the saved token again. |
-
-  - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
-
-  - **Test:** `SignOutE2ETest.cancelSignOut`
-  - **Expected Behaviors:**
-
-    | **Scenario Steps** | **Test Case Steps** |
-    | ------------------ | ------------------- |
-    | The User is signed in and on the dashboard. | Before the test, save the app's login token.<br>Open the app on the Dashboard. |
-    | The User taps the sign-out icon, then Cancel. | Tap the sign-out icon (`SIGN_OUT_BUTTON`) in the navigation bar.<br>Check that "Sign out?" is displayed.<br>Tap "Cancel". |
-    | The User is still signed in, on the dashboard. | Check that "Sign out?" is gone and "Dashboard" is displayed.<br>Check that the app still has the same login token. |
+    | The app forgets the login and shows the sign-in screen. | Check that the "Sign in with Google" button (`SIGN_IN_BUTTON`) is displayed.<br>Check that the app no longer has a login token.<br>After the test, store the saved token again (the account must still sign in again before the next run). |
 
   - **Test Logs:**
   - *Placeholder: log of the next run on the test phone.*
