@@ -1,13 +1,14 @@
 package com.example.cpen321application.data.remote.websocket
 
-import android.location.Location
 import android.util.Log
 import com.example.cpen321application.data.remote.websocket.FeedSocket.Companion.MIN_MOVE_M
 import com.example.cpen321application.data.remote.websocket.models.FeedSubscription
 import com.example.cpen321application.data.remote.websocket.models.SocketState
 import com.example.cpen321application.utils.location.Coordinates
+import com.example.cpen321application.utils.location.onMove
 import com.google.gson.Gson
 import com.google.gson.JsonObject
+import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
 import kotlinx.coroutines.channels.BufferOverflow
@@ -20,7 +21,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.distinctUntilChanged
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -110,7 +110,7 @@ internal class FeedSocket<E : Any>(
      */
     suspend fun followLocation(coordinates: Flow<Coordinates>, radiusM: Int) {
         coordinates
-            .distinctUntilChanged { old, new -> distanceM(old, new) < MIN_MOVE_M }
+            .onMove(MIN_MOVE_M)
             .conflate()
             .collect { c ->
                 subscribe(c.latitude, c.longitude, radiusM)
@@ -136,12 +136,26 @@ internal class FeedSocket<E : Any>(
         ws.send(gson.toJson(SubscribeMessage(sub.latitude, sub.longitude, sub.radius)))
     }
 
+    // A message that isn't the JSON the feed sends is dropped. Gson reports each way it can be wrong
+    // differently: not JSON, not an object, or a field of the wrong kind.
     private fun parse(text: String): E? = try {
         val message = JsonParser.parseString(text).asJsonObject
         parseEvent(message.get("type")?.asString, message)
-    } catch (e: Exception) {
+    } catch (e: JsonParseException) {
+        dropMessage(e)
+    } catch (e: IllegalStateException) {
+        dropMessage(e)
+    } catch (e: UnsupportedOperationException) {
+        dropMessage(e)
+    } catch (e: ClassCastException) {
+        dropMessage(e)
+    } catch (e: NumberFormatException) {
+        dropMessage(e)
+    }
+
+    private fun dropMessage(e: RuntimeException): E? {
         Log.w(tag, "Dropping unparseable feed message", e)
-        null
+        return null
     }
 
     private val listener = object : WebSocketListener() {
@@ -175,12 +189,6 @@ internal class FeedSocket<E : Any>(
         if (ws !== webSocket) return false
         webSocket = null
         return true
-    }
-
-    private fun distanceM(a: Coordinates, b: Coordinates): Float {
-        val out = FloatArray(1)
-        Location.distanceBetween(a.latitude, a.longitude, b.latitude, b.longitude, out)
-        return out[0]
     }
 
     private companion object {

@@ -95,7 +95,7 @@ class AddGemE2ETest : E2ETestBase() {
         /** Listing places waits for a location fix and for Google Places, so it gets longer. */
         const val CANDIDATES_TIMEOUT_MS = 30_000L
 
-        /** What NearbyGemsOptionsList shows when no place can be added (spelled as in the app). */
+        /** What GemCandidateList shows when no place can be added (spelled as in the app). */
         const val NO_PLACES_MESSAGE = "No gem candidates found! Check back later"
 
         /** The Discovery screen's loading screen, shown until the map has loaded. */

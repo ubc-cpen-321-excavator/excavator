@@ -1,5 +1,5 @@
-import type { Comment, CommentJson } from "./commentService";
-import type { Gem } from "./gemService";
+import type { Comment, CommentJson } from "../domain/comment";
+import type { Gem } from "../domain/gem";
 import { AreaFeed, gemLocation } from "./feedService";
 
 /**

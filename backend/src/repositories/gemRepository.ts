@@ -1,14 +1,12 @@
 import { GemModel, type GemDoc, type GemInput } from "../models/gemModel";
 import { definedOnly, nonEmpty, orUndefined } from "../utils/defined";
 import { type Bounds, type LatLng } from "../utils/geo";
-import { Gem, Place } from "./gem";
-import { GemExistsError } from "./gemErrors";
+import { Gem, Place } from "../domain/gem";
+import { isDuplicateKeyError } from "./mongoErrors";
+import { GemExistsError } from "../errors";
 
 /** Earth's radius in metres, as MongoDB uses to turn a `$centerSphere` radius into radians. */
 const EARTH_RADIUS_M = 6_378_100;
-
-/** MongoDB's error code for a unique index violation. */
-const MONGO_DUPLICATE_KEY = 11000;
 
 /**
  * Maps a Gem to the document stored in Mongo.
@@ -107,6 +105,9 @@ function storedFromDoc(doc: GemDoc): StoredGem {
   return { gem: fromDoc(doc), photoName: nonEmpty(doc.place.photoName) };
 }
 
+/** What MongoDB's `limit` takes for "all of them". */
+const NO_LIMIT = 0;
+
 /**
  * Mongo filter for Gems within a circle. `$centerSphere` rather than `$nearSphere`, which would
  * also sort by distance and so override any other sort.
@@ -127,7 +128,7 @@ function withinFilter(near: { center: LatLng; radius: number }): Record<string, 
 /**
  * Stores Gems in the `gems` collection. Does no validation; `GemService` does that.
  */
-export class GemRepo {
+export class GemRepository {
 
   /**
    * Stores a new Gem, never overwriting one.
@@ -141,8 +142,8 @@ export class GemRepo {
     try {
       await GemModel.create(toDoc(gem, photoName));
     } catch (err) {
-      if ((err as { code?: unknown } | null)?.code === MONGO_DUPLICATE_KEY) {
-        throw new GemExistsError('Gem already exists.');
+      if (isDuplicateKeyError(err)) {
+        throw new GemExistsError();
       }
       throw err;
     }
@@ -181,10 +182,10 @@ export class GemRepo {
   /**
    * @param center point to search around.
    * @param radius in metres.
-   * @param limit most Gems to return.
+   * @param limit most Gems to return; left out, all of them.
    * @returns Gems within `radius` of `center`, nearest first (uses the 2dsphere index).
    */
-  async nearby(center: LatLng, radius: number, limit: number): Promise<Gem[]> {
+  async nearby(center: LatLng, radius: number, limit?: number): Promise<Gem[]> {
     const docs = await GemModel.find({
       'place.location': {
         $nearSphere: {
@@ -192,7 +193,7 @@ export class GemRepo {
           $maxDistance: radius,
         },
       },
-    }).limit(limit).lean<GemDoc[]>();
+    }).limit(limit ?? NO_LIMIT).lean<GemDoc[]>();
 
     return docs.map(fromDoc);
   }
@@ -241,12 +242,11 @@ export class GemRepo {
 
   /**
    * @param name Gem name.
-   * @returns the stored Google Places photo name of the Gem, or `undefined` if none is stored (or there is no such Gem).
+   * @returns the stored Gem with its stored photo name, or `undefined` if there is no such Gem.
    */
-  async getPhotoName(name: string): Promise<string | undefined> {
-    const doc = await GemModel.findOne({ name }, { 'place.photoName': 1 })
-      .lean<{ place?: { photoName?: string | null } }>();
-    return nonEmpty(doc?.place?.photoName);
+  async getStored(name: string): Promise<StoredGem | undefined> {
+    const doc = await GemModel.findOne({ name }).lean<GemDoc>();
+    return doc ? storedFromDoc(doc) : undefined;
   }
 
   /**

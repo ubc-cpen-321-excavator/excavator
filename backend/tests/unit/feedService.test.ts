@@ -1,5 +1,5 @@
+import { Gem, Place } from '../../src/domain/gem';
 import FeedService, { type FeedClient } from '../../src/services/feedService';
-import { Gem, Place } from '../../src/services/gemService';
 
 /** A client that records what it receives. */
 function recordingClient(): FeedClient & { received: unknown[] } {

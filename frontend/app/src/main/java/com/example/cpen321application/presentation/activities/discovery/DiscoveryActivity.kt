@@ -17,7 +17,7 @@ import com.example.cpen321application.presentation.activities.GemExtras
 import com.example.cpen321application.presentation.activities.AppNavBar
 import com.example.cpen321application.presentation.activities.NavDestination
 import com.example.cpen321application.presentation.activities.discovery.composables.DiscoveryMap
-import com.example.cpen321application.presentation.activities.discovery.ui.theme.CPEN321ApplicationTheme
+import com.example.cpen321application.ui.theme.CPEN321ApplicationTheme
 import com.example.cpen321application.utils.auth.AuthenticatedActivity
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.AndroidEntryPoint
@@ -83,8 +83,8 @@ private fun parseGem(intent: Intent?): Gem? {
         ),
         placesName = placesName,
         score = score,
-        localRating = rating,
-        numRatings = ratingCount.toUInt()
+        ratingAverage = rating,
+        ratingCount = ratingCount.toUInt()
 
     )
 }

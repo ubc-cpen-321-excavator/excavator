@@ -1,5 +1,5 @@
-import type { WeightedRating } from "../utils/credibility";
-import { computeGemScore } from "../utils/gemScore";
+import type { WeightedRating } from "./credibility";
+import { computeGemScore } from "./gemScore";
 
 /**
  * Gem and Place, and the rules for Gem names and Google Places types.
@@ -152,14 +152,14 @@ export class Gem {
   }
 
   /**
-   * @returns nicheness from the nicheness API, if computed.
+   * @returns nicheness, 0–1, from the Google review count (see `gemScore.ts`), if computed.
    */
   getNicheness(): number | undefined {
     return this.nicheness;
   }
 
   /**
-   * @param nicheness from the nicheness API, or `undefined` to clear it.
+   * @param nicheness 0–1, or `undefined` to clear it.
    */
   setNicheness(nicheness: number | undefined): void {
     this.nicheness = nicheness;
@@ -225,7 +225,7 @@ export class Gem {
   }
 
   /**
-   * @param weighted the Excavator ratings weighted by credibility and age (see `utils/credibility.ts`);
+   * @param weighted the Excavator ratings weighted by credibility and age (see `domain/credibility.ts`);
    *   `undefined`, or a weight of 0, clears it.
    */
   setCredibleRating(weighted: WeightedRating | undefined): void {
@@ -236,7 +236,7 @@ export class Gem {
   /**
    * Computes the GemScore from the Google rating (`quality`) and review count and the Excavator
    * ratings, and sets it with its nicheness. The Excavator ratings count by their raters' credibility
-   * and their age when that weighting is set, and plainly otherwise. See `utils/gemScore.ts`.
+   * and their age when that weighting is set, and plainly otherwise. See `domain/gemScore.ts`.
    */
   rescore(): void {
     const credible = this.credibleRating;

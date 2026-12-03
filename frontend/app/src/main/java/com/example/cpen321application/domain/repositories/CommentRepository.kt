@@ -10,7 +10,6 @@ interface CommentRepository {
 
     suspend fun getComments(gemID: String): Resource<Flow<List<Comment>>>
 
-    // Do nothing with the returned new comment at the moment
     suspend fun addComment(gemID: String, newCommentBody: String) : Resource<Flow<Comment>>
 
     /** Deletes one of the signed-in user's own comments. */

@@ -1,5 +1,6 @@
 package com.example.cpen321application.presentation.activities.signin.composables
 
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -11,6 +12,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import com.example.cpen321application.R
+import com.example.cpen321application.data.repositories.Resource
 import com.example.cpen321application.presentation.TestTags
 import com.example.cpen321application.presentation.activities.NavDestination
 import com.example.cpen321application.presentation.activities.navigateTo
@@ -35,45 +37,21 @@ fun SignInButton(
     val coroutineScope = rememberCoroutineScope()
 
     val onClick: () -> Unit = {
-
-        val authUtil = AuthUtil()
-
         coroutineScope.launch {
-
+            val authUtil = AuthUtil()
             authUtil.signIn(context)
-
-            if (authUtil.idToken != null) {
-
-                var jwtToken: String
-
-                // TODO: The following block should be moved out into an OkHttp3 interceptor
-                // For more details see section 3.3 of: https://blog.codersee.com/retrofit-with-kotlin-the-ultimate-guide/
-                // Also note that the OKHttp3 Interceptor will have to be set up in the RetrofitModule singleton
-                try {
-                    val tokenResponse = authAPIService.googleSignin(
-                        GoogleSigninRequest(authUtil.idToken!!)
-                    )
-
-                    if (tokenResponse.isSuccessful) {
-                        // Can always expect a non-null body since server response is a placeholder value
-                        jwtToken = tokenResponse.body()!!.sessionId
-
-                        tokenStore.saveToken(jwtToken)
-                        sessionEventBus.clearPending()
-
-                        navigateTo(context, NavDestination.DASHBOARD)
-                        onFinish()
-                    }
-
-                }  catch (e: IOException) {
-                    Toast.makeText(context,
-                        "Failed to connect to server. Please try again later",
-                        Toast.LENGTH_SHORT)
-                        .show()
-                }
-            } // Signin error conditions are handled in AuthUtil
+            // If Google sign-in failed, AuthUtil has already said why.
+            val idToken = authUtil.idToken
+            val sessionId = if (idToken != null) exchangeIdTokenForSessionIdOrToastFailure(context, authAPIService, idToken) else null
+            if (sessionId != null) {
+                tokenStore.saveToken(sessionId)
+                sessionEventBus.clearPending()
+                navigateTo(context, NavDestination.DASHBOARD)
+                onFinish()
+            }
         }
     }
+
     Image(
         painter = painterResource(id = R.drawable.signin_pill),
         contentDescription = "Sign in with Google",
@@ -82,4 +60,18 @@ fun SignInButton(
             .testTag(TestTags.SIGN_IN_BUTTON)
             .clickable(enabled = true, onClick = onClick)
     )
+}
+
+private suspend fun exchangeIdTokenForSessionIdOrToastFailure(context: Context, authAPIService: AuthAPIService, idToken: String): String? {
+    val sessionId = try {
+        val response = authAPIService.googleSignin(GoogleSigninRequest(idToken))
+        if (response.isSuccessful) response.body()?.sessionId else null
+    } catch (e: IOException) {
+        Toast.makeText(context, Resource.NETWORK_ERROR_MESSAGE, Toast.LENGTH_SHORT).show()
+        return null
+    }
+    if (sessionId == null) {
+        Toast.makeText(context, AuthUtil.SIGN_IN_FAILED_MESSAGE, Toast.LENGTH_SHORT).show()
+    }
+    return sessionId
 }

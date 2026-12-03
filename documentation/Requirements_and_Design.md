@@ -37,6 +37,8 @@
 | 2026-12-02 | 3.2 | Re-exported the use case diagram from `use_case_diagram.drawio`: no parentheses in the use case names, and the new *Delete a comment* and *View latest comments nearby* use cases, so it shows all 15 use cases of 3.4. |
 | 2026-12-02 | 3.4 | Sign out moved from a dashboard button to a sign-out icon in the navigation bar, on every screen. |
 | 2026-12-02 | 3.5, 4.6 | Seven formal use cases instead of five (also in the 4.6 title). New Use Case 6 *Manage favorites* (mark, view newest first, remove from the gem or by long-pressing its card) and Use Case 7 *Delete a comment* (the delete button on the User's own comments, confirmed or cancelled; other users see it disappear live). |
+| 2026-12-02 | 3.4, 3.5 | View new Gems nearby and View latest comments nearby: the dashboard's lists follow the User when they move, and only show gems, and comments on gems, within 2 km of them. |
+| 2026-12-02 | 3.5, 4.1, 4.7 | View a Gem: the map shows every gem within 5 km instead of the 20 nearest (`GET /gem/nearby` has no default limit any more), and a gem opened from the Dashboard always has a marker. |
 
 ---
 
@@ -79,7 +81,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 - Use cases for feature 3: Live feed
   6. **View newest Gems**: The User opens the dashboard and sees the most recently added gems near them, with their photos.
   7. **View new Gems nearby**: With the app open, gems added near the User, and gems whose Gem Score changed, appear without refreshing.
-  8. **View latest comments nearby**: The User opens the dashboard and sees the newest comments on gems near them, newest first, with the gem each is on; new comments appear and deleted ones disappear without refreshing.
+  8. **View latest comments nearby**: The User opens the dashboard and sees the newest comments on gems near them, newest first, with the gem each is on; new comments appear and deleted ones disappear without refreshing. Near means within 2 km; the list follows the User when they move.
 - Use cases for feature 4: In-app ratings
   9. **Contribute to GemScore**: The User rates a gem from 1 to 5 stars; the gem's Gem Score is recomputed right away and shown on the gem's info sheet.
 - Use cases for feature 5: Comments
@@ -140,7 +142,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 **Main success scenario**:
 
 1. The User opens the Discovery screen.
-2. The app shows a marker for each of the 20 gems nearest the User (within 5 km), and for each of the User's favorites.
+2. The app shows a marker for every gem within 5 km of the User, and for each of the User's favorites. If the User came from a gem or comment on the Dashboard, that gem has a marker too.
 3. The User taps a gem's marker (or a gem card on the Dashboard, which opens the Discovery screen on that gem).
 4. A half-height panel appears with the gem's name and Gem Score.
 5. The User pulls up the panel to full screen.
@@ -194,7 +196,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 **Main success scenario**:
 
 1. The User opens the Dashboard; the app asks for location permission if it hasn't been granted.
-2. The app shows the most recently added gems near the User.
+2. The app shows the most recently added gems near the User (within 2 km).
 3. The app starts receiving live updates for the area around the User.
 4. When another User adds a gem near the User, it appears at the top of the list.
 
@@ -331,7 +333,7 @@ Excavator is an app designed to let you find niche, high quality locations in yo
         2. `POST /gem { name, latitude, longitude }` → 201 with the new gem (requires login)
             - **Purpose**: Adds a place as a gem, recording the signed-in user as `addedBy`. `latitude` / `longitude` are the user's location; the place must be within 200 m. The new gem is scored and pushed to nearby users through the Live Feed. Returns 400 if `name` or the location is malformed, 401 if not signed in, 409 if the gem already exists, 422 if the place doesn't exist or is too far away, and 502 if Google Places is unavailable.
         3. `GET /gem/nearby?lat&lng[&radius][&limit]` → gems, nearest first
-            - **Purpose**: Gems around the user, for the Discovery map (the app asks for the default 20 within 5 km). `radius` is in metres, 5000 by default and at most 50000; `limit` is 20 by default and at most 50. Returns 400 if the location is missing or out of range, or if `radius` or `limit` is not a whole number in range.
+            - **Purpose**: Gems around the user, for the Discovery map (the app asks for all of them within 5 km). `radius` is in metres, 5000 by default and at most 50000; `limit` is at most 50, and without it every gem in range is returned. Returns 400 if the location is missing or out of range, or if `radius` or `limit` is not a whole number in range.
         4. `GET /gem/within?south&west&north&east[&limit]` → gems, highest Gem Score first
             - **Purpose**: Gems inside a map area, for a map that follows what is on screen. The app doesn't call it yet: the Discovery map uses `GET /gem/nearby`. `limit` is 20 by default and at most 50. The area must not cross the antimeridian. Returns 400 if a bound is missing or out of range, south ≥ north, west ≥ east, or `limit` is invalid.
         5. `GET /gem/newest[?lat&lng[&radius]][&limit]` → gems, newest first
@@ -497,7 +499,7 @@ Sources: `documentation/diagrams/` (Mermaid).
 1. [**Live updates arrive within 1 second**](#37-non-functional-requirements)
     - **Implementation**: Updates are pushed over an open WebSocket rather than polled, so an update leaves the server as soon as the gem is stored. The feed keeps every connection's location in memory, and publishing is a single pass that checks each connection's distance to the gem and sends to those in range; it never touches the database. Publishing happens right after the write and never makes the request wait for or fail on it. Dead connections are dropped by a heartbeat so they don't slow publishing down. Verified by `backend/tests/nfr/feedLatency.test.ts` with 200 users in range and 50 out of range.
 2. [**The map stays fast with many gems**](#37-non-functional-requirements)
-    - **Implementation**: Gem locations are stored as GeoJSON points with a 2dsphere index, so MongoDB answers "gems near this point" (`$nearSphere`) and "gems inside this map area" (`$geoWithin`) from the index instead of scanning every gem; gems are also indexed by Gem Score for the "best first" order. Every map query has a result limit (at most 50), so responses stay small however many gems match. Verified by `backend/tests/nfr/mapQueryTime.test.ts` with 10,000 gems.
+    - **Implementation**: Gem locations are stored as GeoJSON points with a 2dsphere index, so MongoDB answers "gems near this point" (`$nearSphere`) and "gems inside this map area" (`$geoWithin`) from the index instead of scanning every gem; gems are also indexed by Gem Score for the "best first" order. The gems near a point are limited by distance (5 km for the app's map), and the gems inside a map area by number (at most 50). Verified by `backend/tests/nfr/mapQueryTime.test.ts` with 10,000 gems.
 
 ### **4.8. Main Project Complexity Design**
 

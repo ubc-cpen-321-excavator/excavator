@@ -8,7 +8,6 @@ import com.example.cpen321application.data.mappers.Mapper
 import com.example.cpen321application.data.remote.websocket.DashboardLatestCommentsClient
 import com.example.cpen321application.data.remote.websocket.models.CommentFeedEvent
 import com.example.cpen321application.data.remote.websocket.models.SocketState
-import com.example.cpen321application.data.repositories.Resource
 import com.example.cpen321application.di.InjectGemMapper
 import com.example.cpen321application.domain.models.Comment
 import com.example.cpen321application.domain.models.Gem
@@ -17,10 +16,10 @@ import com.example.cpen321application.domain.usecases.comment.AddCommentUseCase
 import com.example.cpen321application.domain.usecases.comment.DeleteCommentUseCase
 import com.example.cpen321application.domain.usecases.comment.GetCommentsUseCase
 import com.example.cpen321application.domain.usecases.comment.GetNewestCommentsUseCase
-import com.example.cpen321application.presentation.viewmodels.CommentViewModel.Companion.LIVE_RADIUS_M
 import com.example.cpen321application.presentation.viewmodels.CommentViewModel.Companion.MAX_LATEST_COMMENTS
 import com.example.cpen321application.utils.location.Coordinates
 import com.example.cpen321application.utils.location.LocationUtil
+import com.example.cpen321application.utils.location.onMove
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,7 +34,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
@@ -68,8 +66,9 @@ class CommentViewModel @Inject constructor(
 
     /**
      * The newest comments on any Gem near the user, newest first (at most [MAX_LATEST_COMMENTS]),
-     * for the dashboard. Loaded from `GET /comments/newest` when something starts collecting it,
-     * then kept current by the live comment feed: new comments are added, deleted ones removed.
+     * for the dashboard. Loaded from `GET /comments/newest` when something starts collecting it
+     * and again when the user moves ([RELOAD_MOVE_M]), and kept current by the live
+     * comment feed: new comments are added, deleted ones removed.
      * `errorMessage` is set if loading fails or while the feed is down.
      * Comments from the feed have `isCreator == null`; the dashboard doesn't use it.
      */
@@ -90,6 +89,10 @@ class CommentViewModel @Inject constructor(
     @Volatile
     private var openGemId: String? = null
 
+    // Where the user was when [latestComments] last loaded; null until then.
+    @Volatile
+    private var loadedAround: Coordinates? = null
+
     init {
         observeLiveComments()
     }
@@ -102,42 +105,19 @@ class CommentViewModel @Inject constructor(
             _commentState.value = UiState(emptyList())
         }
         launch {
-            when (val result = getCommentsUseCase(GetCommentsUseCase.Params(gemID))) {
-                is Resource.Error -> {
-                    _commentState.value = getErrorState(
-                        result.message,
-                        _commentState.value
-                    )
-                }
-                else -> {
-                    result.data?.collect {
-                        _commentState.value = _commentState.value.copy(
-                            data = it,
-                            errorMessage = null
-                        )
-                    }
-                }
-            }
+            loadInto(_commentState, getCommentsUseCase(GetCommentsUseCase.Params(gemID)))
         }
     }
 
     fun addComment(gemID: String, commentBody: String) {
         launch {
-            when (val result = addCommentUseCase(AddCommentUseCase.Params(gemID, commentBody))) {
-                is Resource.Error -> {
-                    _postError.value = result.message ?: "Something went wrong"
-                }
-                else -> {
-                    result.data?.collect { newComment ->
-                        // Newest first. The feed may have delivered it already, without
-                        // isCreator: this copy, from the POST, replaces it.
-                        _commentState.update { current ->
-                            current.copy(data = listOf(newComment) + current.data.filter { it.id != newComment.id })
-                        }
-                    }
+            handle(addCommentUseCase(AddCommentUseCase.Params(gemID, commentBody)), onError = { _postError.value = it }) { newComment ->
+                // Newest first. The feed may have delivered it already, without
+                // isCreator: this copy, from the POST, replaces it.
+                _commentState.update { current ->
+                    current.copy(data = listOf(newComment) + current.data.filter { it.id != newComment.id })
                 }
             }
-
         }
     }
 
@@ -150,12 +130,13 @@ class CommentViewModel @Inject constructor(
      */
     fun deleteComment(gemID: String, commentID: String) {
         launch {
-            when (val result = deleteCommentUseCase(DeleteCommentUseCase.Params(gemID, commentID))) {
-                is Resource.Error -> _deleteError.value = result.message ?: "Couldn't delete the comment."
-                else -> {
-                    _deleteError.value = null
-                    removeComment("$PLACES_PREFIX$gemID", commentID)
-                }
+            handleDone(
+                deleteCommentUseCase(DeleteCommentUseCase.Params(gemID, commentID)),
+                onError = { _deleteError.value = it },
+                fallback = "Couldn't delete the comment.",
+            ) {
+                _deleteError.value = null
+                removeComment("$PLACES_PREFIX$gemID", commentID)
             }
         }
     }
@@ -194,7 +175,7 @@ class CommentViewModel @Inject constructor(
         latestCommentsClient.connect()
         try {
             coroutineScope {
-                // One location stream for both the first load and the subscription. Without
+                // One location stream for both loading the comments and the subscription. Without
                 // location permission it ends, so nothing loads or subscribes; it starts
                 // again the next time a composable observes the comments.
                 val location = locationUtil.locationUpdates()
@@ -204,8 +185,8 @@ class CommentViewModel @Inject constructor(
                 launch { latestCommentsClient.followLocation(location, LIVE_RADIUS_M) }
                 launch { latestCommentsClient.state.collect { onSocketState(it) } }
                 launch { latestCommentsClient.events.collect { onFeedEvent(it) } }
-                // The HTTP snapshot, around the first fix. Feed events that arrive first are kept.
-                launch { loadLatestComments(location.first()) }
+                // The HTTP snapshot, around the user. A move cancels a load that is still running.
+                launch { location.onMove(RELOAD_MOVE_M).collectLatest { loadLatestComments(it) } }
                 awaitCancellation()
             }
         } finally {
@@ -214,19 +195,21 @@ class CommentViewModel @Inject constructor(
     }
 
     private suspend fun loadLatestComments(at: Coordinates) {
+        loadedAround = at
+        // Comments near where the user was before may be far from them now.
+        _latestComments.update { current -> current.copy(data = current.data.filter { it.gem.isNear(at) }) }
+        val shownBefore = _latestComments.value.data
+
         val params = GetNewestCommentsUseCase.Params(
             coordinates = LatLng(at.latitude, at.longitude),
-            radiusM = LIVE_RADIUS_M,
+            radiusM = DASHBOARD_RADIUS_M,
             limit = MAX_LATEST_COMMENTS
         )
-        when (val result = getNewestCommentsUseCase(params)) {
-            is Resource.Error -> _latestComments.update { getErrorState(result.message, it) }
-            else -> result.data?.collect { snapshot ->
-                _latestComments.update { current ->
-                    // Anything already in the list came from the feed, so is newer than the snapshot.
-                    val live = current.data.filter { item -> snapshot.none { it.sameCommentAs(item) } }
-                    current.copy(data = (live + snapshot).take(MAX_LATEST_COMMENTS), errorMessage = null)
-                }
+        handle(getNewestCommentsUseCase(params), onError = { message -> _latestComments.update { getErrorState(message, it) } }) { snapshot ->
+            _latestComments.update { current ->
+                // Only what the feed added during the load can be newer than the snapshot.
+                val live = current.data.filter { item -> (snapshot + shownBefore).none { it.sameCommentAs(item) } }
+                current.copy(data = (live + snapshot).take(MAX_LATEST_COMMENTS), errorMessage = null)
             }
         }
     }
@@ -259,9 +242,13 @@ class CommentViewModel @Inject constructor(
             .getOrNull() ?: return
         val nearby = NearbyComment(gem, event.comment)
 
-        _latestComments.update { current ->
-            if (current.data.any { it.sameCommentAs(nearby) }) current
-            else current.copy(data = (listOf(nearby) + current.data).take(MAX_LATEST_COMMENTS))
+        // The feed reaches further than the dashboard. Before the first load there is nothing to add to:
+        // the load will include this comment.
+        if (loadedAround?.let { gem.isNear(it) } == true) {
+            _latestComments.update { current ->
+                if (current.data.any { it.sameCommentAs(nearby) }) current
+                else current.copy(data = (listOf(nearby) + current.data).take(MAX_LATEST_COMMENTS))
+            }
         }
 
         // Also onto the open Gem's list, unless it's already there (e.g. the user's own, from the POST).
@@ -293,7 +280,8 @@ class CommentViewModel @Inject constructor(
         const val TAG = "CommentViewModel"
         const val PLACES_PREFIX = "places/"
         const val STOP_TIMEOUT_MS = 5_000L
-        const val LIVE_RADIUS_M = 5_000      // matches the server default
+        // The feed also keeps an open gem's comments live, so it reaches as far as the map's gems.
+        const val LIVE_RADIUS_M = 5_000
         const val MAX_LATEST_COMMENTS = 10   // server's COMMENT_LIST_MAX
         const val FEED_DOWN_MESSAGE = "Live comments are unavailable."
     }

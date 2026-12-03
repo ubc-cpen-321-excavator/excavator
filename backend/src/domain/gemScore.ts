@@ -1,3 +1,5 @@
+import { MAX_STARS, MIN_STARS } from "./rating";
+
 /**
  * GemScore: how much of a hidden gem a place is, from 0 to 100.
  * A gem must be both good (quality) and little known (nicheness), so the two are multiplied.
@@ -14,6 +16,10 @@
 
 /** C: rating assumed for a place with no reviews; skeptical, so unknown places don't score high. */
 export const PRIOR_RATING = 3.0;
+/** Highest GemScore. */
+export const MAX_SCORE = 100;
+/** GemScores are rounded to one decimal: multiplied by this, rounded, then divided by it. */
+const SCORE_PRECISION = 10;
 /** m: how many reviews the prior counts as. */
 export const PRIOR_WEIGHT = 15;
 /** k: review count at which nicheness is 0.5. */
@@ -50,7 +56,7 @@ export interface ScoreResult {
  * @returns `true` if it is a usable 1–5 rating.
  */
 function isRating(rating: number | undefined): rating is number {
-  return typeof rating === 'number' && rating >= 1 && rating <= 5;
+  return typeof rating === 'number' && rating >= MIN_STARS && rating <= MAX_STARS;
 }
 
 /**
@@ -65,9 +71,9 @@ export function computeGemScore({ rating, reviewCount, appRating, appRatingCount
 
   const ratingSum = vRated * (rating ?? 0) + u * (appRating ?? 0);
   const adjusted = (ratingSum + PRIOR_WEIGHT * PRIOR_RATING) / (vRated + u + PRIOR_WEIGHT);
-  const quality = (adjusted - 1) / 4;
+  const quality = (adjusted - MIN_STARS) / (MAX_STARS - MIN_STARS);
   const nicheness = 1 / (1 + v / NICHENESS_HALF_COUNT);
-  const score = 100 * quality ** QUALITY_EXPONENT * nicheness ** NICHENESS_EXPONENT;
+  const score = MAX_SCORE * quality ** QUALITY_EXPONENT * nicheness ** NICHENESS_EXPONENT;
 
-  return { score: Math.round(score * 10) / 10, quality, nicheness };
+  return { score: Math.round(score * SCORE_PRECISION) / SCORE_PRECISION, quality, nicheness };
 }

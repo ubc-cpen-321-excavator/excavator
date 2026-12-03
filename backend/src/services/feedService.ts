@@ -1,5 +1,6 @@
-import type { Gem } from "./gemService";
+import type { Gem } from "../domain/gem";
 import { distanceMeters, type LatLng } from "../utils/geo";
+import { logError } from "../utils/log";
 
 /** Default and largest radius a client can subscribe to, in metres. */
 export const FEED_RADIUS_DEFAULT_M = 5_000;
@@ -82,8 +83,9 @@ export class AreaFeed {
       try {
         client.send(data);
         sent++;
-      } catch {
-        // A broken connection shouldn't stop the others from getting the message.
+      } catch (err) {
+        // Whatever a broken socket throws, it shouldn't stop the others from getting the message.
+        logError('Live feed send failed, dropping the client', err);
         this.subscriptions.delete(client);
       }
     }

@@ -12,7 +12,7 @@ import com.example.cpen321application.data.dto.GemCandidate
 import com.example.cpen321application.presentation.TestTags
 
 @Composable
-fun NearbyGemOptionCard(
+fun GemCandidateCard(
     gemCandidate: GemCandidate,
     onOptionSelect: (GemCandidate) -> Unit
 ) {

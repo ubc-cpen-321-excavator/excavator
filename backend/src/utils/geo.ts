@@ -15,6 +15,10 @@ export interface Bounds {
 /** Mean Earth radius, in metres. */
 const EARTH_RADIUS_M = 6_371_000;
 
+/** Largest latitude and longitude, in degrees (either sign). */
+const MAX_LATITUDE = 90;
+const MAX_LONGITUDE = 180;
+
 /**
  * A plain decimal number, e.g. `49`, `49.26` or `-123.25`; no exponents, spaces or hex.
  * Two patterns rather than one with an optional `(\.\d+)?` group, which ReDoS checkers flag as a nested quantifier.
@@ -67,7 +71,7 @@ export function toLatLng(latitude: unknown, longitude: unknown): LatLng | undefi
   const lat = toNumber(latitude);
   const lng = toNumber(longitude);
 
-  if (lat === undefined || lng === undefined || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+  if (lat === undefined || lng === undefined || Math.abs(lat) > MAX_LATITUDE || Math.abs(lng) > MAX_LONGITUDE) {
     return undefined;
   }
 

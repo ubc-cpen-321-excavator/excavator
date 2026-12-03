@@ -1,5 +1,6 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 import type { ParamsDictionary } from "express-serve-static-core";
+import { HttpError, ServerError } from "../errors";
 
 /**
  * Makes a handler that answers 405 Method Not Allowed, with the `Allow` header listing the methods the path supports.
@@ -17,18 +18,20 @@ export function methodNotAllowed(allowed: string[]): RequestHandler {
 }
 
 /**
- * Wraps an `async` route handler so Express gets a plain (void) handler.
- * If the handler's promise rejects, the error goes to `next`, so the app's error handler answers 500.
+ * Wraps an `async` route handler so its errors reach the app's error handler (`app.ts`): an `HttpError` as
+ * it is, and anything else as a 500 `ServerError` with `failure` as its message (e.g. "Add Gem failed.").
  *
- * @param handler the `async` handler. It should answer the request itself, including its own errors.
+ * @param handler the `async` handler; it throws instead of answering errors itself.
+ * @param failure the 500 message for this route.
  * @returns the handler to register on the router.
  */
 export function asyncHandler<P = ParamsDictionary>(
   handler: (req: Request<P>, res: Response) => Promise<void>,
+  failure: string,
 ): RequestHandler<P> {
   return (req: Request<P>, res: Response, next: NextFunction) => {
     handler(req, res).catch((err: unknown) => {
-      next(err);
+      next(err instanceof HttpError ? err : new ServerError(failure, { cause: err }));
     });
   };
 }
