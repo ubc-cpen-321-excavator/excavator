@@ -177,3 +177,4 @@ Or, from the project root: `./scripts/run-backend-interface-tests.sh` (API tests
 ## Deployment
 
 Pushing to `main` or `develop` deploys the backend through GitHub Actions (`.github/workflows/deploy.yml`): it copies the repository to the server VM over SSH, writes `backend/.env` from repository secrets, rebuilds the containers with Docker Compose, and seeds the demo data. The VM's address, user and SSH key are repository secrets too.
+ # test
