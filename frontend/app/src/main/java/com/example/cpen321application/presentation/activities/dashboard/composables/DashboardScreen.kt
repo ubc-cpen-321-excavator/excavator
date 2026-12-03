@@ -29,7 +29,7 @@ fun DashboardScreen(
 
     Column(modifier = modifier) {
 
-        Text("Dashboard", fontSize = 30.sp, modifier = Modifier.weight(1f))
+        Text("Dashboard", fontSize = 30.sp)
 
         LatestGemsGrid(
             modifier = Modifier.padding(8.dp),
