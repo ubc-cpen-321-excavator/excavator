@@ -101,19 +101,20 @@ class UserService {
       throw new InvalidTokenError({ cause: err });
     }
 
-    const payload = ticket.getPayload();
-    if (!payload?.sub) { // requires 'openid' in client req. scope
+    // Every field comes from Google, so each is read as `unknown` and kept only if it is a non-empty string.
+    const payload: unknown = ticket.getPayload();
+    const fields = (payload ?? {}) as { sub?: unknown; given_name?: unknown; family_name?: unknown; name?: unknown };
+    // The account ID needs 'openid' in the app's sign-in scope; the names need 'profile'.
+    const id = nonEmpty(fields.sub);
+    if (id === undefined) {
       throw new InvalidTokenError();
     }
 
-    // Names require 'profile' in client req. scope. Read as `unknown` since they come from Google;
-    // `nonEmpty` keeps only non-empty strings.
-    const names = payload as { given_name?: unknown; family_name?: unknown; name?: unknown };
-    const given = nonEmpty(names.given_name);
-    const family = nonEmpty(names.family_name);
-    const full = nonEmpty(names.name) ?? nonEmpty([given, family].filter(Boolean).join(' ')) ?? FALLBACK_FULL_NAME;
+    const given = nonEmpty(fields.given_name);
+    const family = nonEmpty(fields.family_name);
+    const full = nonEmpty(fields.name) ?? nonEmpty([given, family].filter(Boolean).join(' ')) ?? FALLBACK_FULL_NAME;
 
-    return new User(payload.sub, { full, family, given });
+    return new User(id, { full, family, given });
   }
 
   /**
