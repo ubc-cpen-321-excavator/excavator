@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.cpen321application.data.dto.GemCandidate
-import com.example.cpen321application.data.remote.NewGemRequestBody
 import com.example.cpen321application.presentation.TestTags
 
 @Composable

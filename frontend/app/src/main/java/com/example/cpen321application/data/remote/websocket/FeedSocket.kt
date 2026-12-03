@@ -2,6 +2,7 @@ package com.example.cpen321application.data.remote.websocket
 
 import android.location.Location
 import android.util.Log
+import com.example.cpen321application.data.remote.websocket.FeedSocket.Companion.MIN_MOVE_M
 import com.example.cpen321application.data.remote.websocket.models.FeedSubscription
 import com.example.cpen321application.data.remote.websocket.models.SocketState
 import com.example.cpen321application.utils.location.Coordinates

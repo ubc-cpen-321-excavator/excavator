@@ -19,7 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cpen321application.domain.models.Gem
 import com.example.cpen321application.presentation.activities.AppNavBar
 import com.example.cpen321application.presentation.activities.NavDestination
-import com.example.cpen321application.presentation.activities.dashboard.composables.GemCardGrid
+import com.example.cpen321application.presentation.activities.dashboard.composables.gems.GemCardGrid
 import com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.favorite.FavoriteActionErrorToast
 import com.example.cpen321application.presentation.viewmodels.GemViewModel
 

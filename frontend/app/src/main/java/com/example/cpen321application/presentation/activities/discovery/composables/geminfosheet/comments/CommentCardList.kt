@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.cpen321application.domain.models.Comment
 import com.example.cpen321application.presentation.viewmodels.CommentViewModel
 import com.example.cpen321application.utils.confirmation.ConfirmationDialog
 
