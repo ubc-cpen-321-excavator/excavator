@@ -926,8 +926,8 @@ components:
         body: { type: string }
         author: { type: string, description: User ID (Google account `sub`) of who wrote it; absent on older comments. }
         authorName: { type: string, description: Their name when they wrote it; absent on older comments. }
-        dateAdded: { type: string, format: date-time, description: 'When it was posted, ISO 8601 in UTC.' }
-      example: { id: 3f2b8c1e-6a4d-4f0e-9b7a-2d5c8e1f4a90, body: Great view at sunset!, author: '104837261938475610293', authorName: mermaid, dateAdded: '2026-12-01T18:39:00.000Z' }
+        dateAdded: { type: string, format: date, description: 'The date it was posted, YYYY-MM-DD in UTC (no time).' }
+      example: { id: 3f2b8c1e-6a4d-4f0e-9b7a-2d5c8e1f4a90, body: Great view at sunset!, author: '104837261938475610293', authorName: mermaid, dateAdded: '2026-12-01' }
     CommentForUser:
       description: A comment as the REST API returns it to the signed-in user.
       allOf:

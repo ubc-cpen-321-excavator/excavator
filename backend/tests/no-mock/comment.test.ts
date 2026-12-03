@@ -27,7 +27,10 @@ describe('Unmocked: POST /gem/:pk/comments', () => {
       id: expect.any(String), body: 'Great view!', author: TEST_USER_ID, authorName: 'mermaid', dateAdded: expect.any(String), isCreator: true,
     });
     const { dateAdded } = response.body as { dateAdded: string };
-    expect(Math.abs(Date.parse(dateAdded) - Date.now())).toBeLessThan(60_000);
+    // Today's date in UTC (or yesterday's, if the test ran across midnight).
+    const today = new Date().toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    expect([today, yesterday]).toContain(dateAdded);
     expect(await CommentModel.findOne({ gem: 'places/cafe', commentId: response.body.id }).lean())
       .toMatchObject({ body: 'Great view!', author: TEST_USER_ID, authorName: 'mermaid' });
   });
@@ -89,7 +92,7 @@ describe('Unmocked: GET /gem/:pk/comments', () => {
 
   // Input: one comment by the signed-in user and one by another user, read by the signed-in user
   // Expected status code: 200
-  // Expected behavior: isCreator tells the two apart; both have an ISO dateAdded
+  // Expected behavior: isCreator tells the two apart; both have a dateAdded that is a date only (YYYY-MM-DD)
   // Expected output: [{ ...other, isCreator: false }, { ...mine, isCreator: true }]
   test('isCreator and dateAdded', async () => {
     await seedUser('google-sub-other', 'kyoko');
@@ -104,7 +107,8 @@ describe('Unmocked: GET /gem/:pk/comments', () => {
       expect.objectContaining({ body: 'mine', author: TEST_USER_ID, isCreator: true }),
     ]);
     for (const comment of response.body as { dateAdded: string }[]) {
-      expect(new Date(comment.dateAdded).toISOString()).toBe(comment.dateAdded);
+      expect(comment.dateAdded).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(new Date(comment.dateAdded).toISOString().slice(0, 10)).toBe(comment.dateAdded);
     }
   });
 

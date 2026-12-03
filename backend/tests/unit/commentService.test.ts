@@ -65,7 +65,7 @@ describe('Mocked: CommentService.addComment', () => {
     expect(comment.id).toEqual(expect.any(String));
     expect(mockedCommentModel.create).toHaveBeenCalledTimes(1);
     expect(mockedCommentModel.create).toHaveBeenCalledWith({ gem: 'places/abc', commentId: comment.id, body: 'Great view!', createdAt: comment.createdAt });
-    expect(JSON.parse(JSON.stringify(comment))).toEqual({ id: comment.id, body: 'Great view!', dateAdded: comment.createdAt.toISOString() });
+    expect(JSON.parse(JSON.stringify(comment))).toEqual({ id: comment.id, body: 'Great view!', dateAdded: comment.createdAt.toISOString().slice(0, 10) });
   });
 
   // Mocked behavior: the Gem exists; CommentModel.create succeeds

@@ -67,7 +67,7 @@ export function createCommentRouter(gemService: GemService, feed: CommentFeedSer
    *
    * Gets every comment on the Gem whose place ID is `pk`, newest first.
    * - 200 `[{ id, body, author, authorName, dateAdded, isCreator }, ...]`: the comments; `[]` if there are none.
-   *   `dateAdded` is ISO 8601 in UTC; `isCreator` is whether the signed-in user wrote it (so may delete it).
+   *   `dateAdded` is the date it was posted, `YYYY-MM-DD` in UTC; `isCreator` is whether the signed-in user wrote it (so may delete it).
    *   `author` / `authorName` are absent on comments written before authors were recorded.
    * - 400 `{ message: 'Invalid Gem ID.' }`: `pk` is not a place ID; the DB is not queried.
    * - 401 `{ message }`: not signed in (see `AuthService.reqJwt`).
