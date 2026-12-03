@@ -1,100 +1,18 @@
-import { CommentModel, COMMENT_BODY_MAX_LENGTH, type CommentDoc, type CommentInput } from "../models/commentModel";
-import { definedOnly } from "../utils/defined";
-import { NoSuchGemError } from "./gemService";
+import { Comment, isValidCommentBody, type CommentAuthor, type GemComment } from "../domain/comment";
+import { CommentRepository } from "../repositories/commentRepository";
+import type { LatLng } from "../utils/geo";
+import { InvalidCommentError, NoSuchCommentError, NoSuchGemError, NotCommentAuthorError } from "../errors";
 import type GemService from "./gemService";
 
-/** Control characters other than tab, line feed and carriage return; newlines are fine in a comment. */
-const DISALLOWED_CONTROL_CHARS = /[^\P{Cc}\t\n\r]/u;
-
-/**
- * Checks a comment body a user wants to post.
- *
- * @param body value to check, usually taken straight from a request.
- * @returns `true` if it is a string that, once trimmed, is 1–1000 characters with no control
- *          characters other than tabs and newlines.
- */
-export function isValidCommentBody(body: unknown): body is string {
-  if (typeof body !== 'string') {
-    return false;
-  }
-
-  const trimmed = body.trim();
-  return trimmed.length > 0
-    && trimmed.length <= COMMENT_BODY_MAX_LENGTH
-    && !DISALLOWED_CONTROL_CHARS.test(trimmed);
-}
-
-/** Thrown when a comment body fails `isValidCommentBody`. The client's fault (400). */
-export class InvalidCommentError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'InvalidCommentError';
-  }
-}
-
-// Re-exported so comment code can keep importing it from here.
-export { NoSuchGemError };
-
-/** Who wrote a comment. */
-export interface CommentAuthor {
-  /** User ID (Google `sub`). */
-  id: string;
-  /** Their display name when they wrote it. */
-  name: string;
-}
-
-/** A comment as the API returns it. The Gem is already in the URL, so it is left out. */
-export interface CommentJson {
-  id: string;
-  body: string;
-  /** Absent on comments written before authors were recorded. */
-  author?: string;
-  authorName?: string;
-}
-
-/**
- * A comment on a Gem. A weak entity: identified by `gem` and `id` together.
- */
-class Comment {
-  /** Owning Gem's name, `places/<place ID>`. */
-  readonly gem: string;
-  /** Comment ID, unique within its Gem. */
-  readonly id: string;
-  readonly body: string;
-  readonly author?: CommentAuthor | undefined;
-
-  /**
-   * Does not validate the comment! Use `CommentService.addComment` to add a validated comment.
-   *
-   * @param gem owning Gem's name.
-   * @param id comment ID, unique within the Gem.
-   * @param body the comment text.
-   * @param author who wrote it.
-   */
-  constructor(gem: string, id: string, body: string, author?: CommentAuthor) {
-    this.gem = gem;
-    this.id = id;
-    this.body = body;
-    this.author = author;
-  }
-
-  /**
-   * @returns what the API returns for a comment: its `id`, `body`, and author's ID and name.
-   */
-  toJSON(): CommentJson {
-    return {
-      id: this.id,
-      body: this.body,
-      ...definedOnly({ author: this.author?.id, authorName: this.author?.name }),
-    };
-  }
-}
+/** Default and largest number of comments `GET /comments/newest` returns. */
+export const COMMENT_LIST_DEFAULT = 20;
+export const COMMENT_LIST_MAX = 50;
 
 /**
  * Adds and lists the comments of Gems.
  */
 class CommentService {
-  private repo: CommentRepo = new CommentRepo();
+  private repo: CommentRepository = new CommentRepository();
   private gemService: GemService;
 
   /**
@@ -114,12 +32,12 @@ class CommentService {
    */
   private async requireGem(gem: string): Promise<void> {
     if (!(await this.gemService.hasGem(gem))) {
-      throw new NoSuchGemError('No such Gem.');
+      throw new NoSuchGemError();
     }
   }
 
   /**
-   * Gets every comment on a Gem, oldest first.
+   * Gets every comment on a Gem, newest first.
    *
    * @param gem Gem name, `places/<place ID>`.
    * @returns the comments; empty if the Gem has none.
@@ -127,8 +45,8 @@ class CommentService {
    * @throws the database error for anything else.
    */
   async getComments(gem: string): Promise<Comment[]> {
+    // The Gem is checked first, so a missing Gem is always a 404 and costs no comment query.
     await this.requireGem(gem);
-
     return this.repo.listByGem(gem);
   }
 
@@ -146,7 +64,7 @@ class CommentService {
    */
   async addComment(gem: string, body: string, author?: CommentAuthor): Promise<Comment> {
     if (!isValidCommentBody(body)) {
-      throw new InvalidCommentError('Invalid comment body.');
+      throw new InvalidCommentError();
     }
 
     await this.requireGem(gem);
@@ -156,59 +74,63 @@ class CommentService {
 
     return comment;
   }
-}
-
-/**
- * Maps a Comment to the document stored in Mongo.
- *
- * @param comment the Comment to store.
- * @returns the document; the comment ID goes in `commentId`.
- */
-function toDoc(comment: Comment): CommentInput {
-  return {
-    gem: comment.gem,
-    commentId: comment.id,
-    body: comment.body,
-    ...definedOnly({ author: comment.author?.id, authorName: comment.author?.name }),
-  };
-}
-
-/**
- * Maps a stored Mongo document back to a Comment.
- *
- * @param doc the stored document.
- * @returns the Comment.
- */
-function fromDoc(doc: CommentDoc): Comment {
-  const author = doc.author ? { id: doc.author, name: doc.authorName ?? '' } : undefined;
-  return new Comment(doc.gem, doc.commentId, doc.body, author);
-}
-
-/**
- * Stores Comments in the `comments` collection. Does no validation; `CommentService` does that.
- */
-class CommentRepo {
 
   /**
-   * Stores a new comment. Fails if its Gem already has a comment with the same ID (unique index).
+   * Deletes a comment. Only the user who wrote it may.
    *
-   * @param comment the Comment to store.
+   * @param gem Gem name, `places/<place ID>`.
+   * @param commentId the comment's ID within the Gem.
+   * @param userId the signed-in user asking.
+   * @returns the deleted comment.
+   * @throws `NoSuchGemError` if no Gem has that name.
+   * @throws `NoSuchCommentError` if the Gem has no such comment (including one deleted meanwhile).
+   * @throws `NotCommentAuthorError` if someone else wrote it (or no author was recorded); nothing is deleted.
+   * @throws the database error for anything else.
    */
-  async create(comment: Comment): Promise<void> {
-    await CommentModel.create(toDoc(comment));
+  async deleteComment(gem: string, commentId: string, userId: string): Promise<Comment> {
+    await this.requireGem(gem);
+    const comment = await this.repo.get(gem, commentId);
+    if (!comment) {
+      throw new NoSuchCommentError();
+    }
+    if (!comment.isWrittenBy(userId)) {
+      throw new NotCommentAuthorError();
+    }
+
+    // Two deletes at once: only one removes it; the other gets 404, as if it came second.
+    if (!(await this.repo.delete(gem, commentId, userId))) {
+      throw new NoSuchCommentError();
+    }
+
+    return comment;
   }
 
   /**
-   * @param gem Gem name, `places/<place ID>`.
-   * @returns the Gem's comments, oldest first (ties broken by insertion order).
+   * Gets the most recent comments, on any Gem, each with its Gem. For the dashboard.
+   *
+   * @param limit most comments to return.
+   * @param near if given, only comments on Gems within `near.radius` metres of `near.center`.
+   * @returns the comments, newest first. Comments whose Gem is gone are left out.
+   * @throws the database error.
    */
-  async listByGem(gem: string): Promise<Comment[]> {
-    const docs = await CommentModel.find({ gem }).sort({ createdAt: 1, _id: 1 }).lean<CommentDoc[]>();
-    return docs.map(fromDoc);
+  async getNewestComments(limit: number, near?: { center: LatLng; radius: number }): Promise<GemComment[]> {
+    let gemNames: string[] | undefined;
+    if (near) {
+      gemNames = await this.gemService.getGemNamesNear(near.center, near.radius);
+      if (gemNames.length === 0) {
+        return [];
+      }
+    }
+
+    const comments = await this.repo.newest(limit, gemNames);
+    const gems = await this.gemService.getGems([...new Set(comments.map(c => c.gem))]);
+    const gemsByName = new Map(gems.map(g => [g.name, g]));
+
+    return comments.flatMap(comment => {
+      const gem = gemsByName.get(comment.gem);
+      return gem ? [{ gem, comment }] : [];
+    });
   }
-
 }
-
-export { Comment };
 
 export default CommentService

@@ -1,8 +1,8 @@
 import type { protos } from "@googlemaps/places";
 import { nonEmpty } from "../utils/defined";
 import { distanceMeters, type LatLng } from "../utils/geo";
-import { Place, isValidGemName, type PlaceCandidate } from "./gem";
-import { InvalidPlaceError } from "./gemErrors";
+import { Place, isValidGemName, type PlaceCandidate } from "../domain/gem";
+import { NoSuchPlaceError } from "../errors";
 
 /**
  * What `GemService` asks Google Places for, and how Google's answers map to Excavator's types.
@@ -27,9 +27,23 @@ export const PHOTO_SEARCH_FIELD_MASK = 'places.photos';
  */
 export const PHOTO_SEARCH_RADIUS_M = 500;
 
-/** Default and largest width of a Gem photo, in pixels (Google allows up to 4800). */
-export const GEM_PHOTO_WIDTH_DEFAULT_PX = 800;
-export const GEM_PHOTO_WIDTH_MAX_PX = 4800;
+/** Hosts Google Places serves photos from, e.g. `lh3.googleusercontent.com`. */
+const GOOGLE_PHOTO_HOST_SUFFIX = '.googleusercontent.com';
+
+/**
+ * @param uri an image URL from Google Places.
+ * @returns the parsed URL if it is `https` on a Google photo host, else `undefined`.
+ */
+export function toGooglePhotoUrl(uri: string): URL | undefined {
+  let url: URL;
+  try {
+    url = new URL(uri);
+  } catch {
+    return undefined;
+  }
+
+  return url.protocol === 'https:' && url.hostname.endsWith(GOOGLE_PHOTO_HOST_SUFFIX) ? url : undefined;
+}
 
 /** Google Places fields requested for each nearby place. */
 export const NEARBY_FIELD_MASK = 'places.name,places.displayName,places.location,places.primaryType,places.formattedAddress';
@@ -100,13 +114,13 @@ export function isNoSuchPlaceError(err: unknown): boolean {
  *
  * @param gPlace the place from Google Places.
  * @returns the place (with display name, primary type and description when Google has them) and its rating.
- * @throws `InvalidPlaceError` if Google returned it without a name or location.
+ * @throws `NoSuchPlaceError` if Google returned it without a name or location.
  */
 export function lookupFromGoogle(gPlace: GooglePlace): PlaceLookup {
   const location = locationFromGoogle(gPlace);
   const name = nonEmpty(gPlace.name);
   if (name === undefined || location === undefined) {
-    throw new InvalidPlaceError('Invalid response from Google Map.');
+    throw new NoSuchPlaceError();
   }
 
   const place = new Place(name, location.latitude, location.longitude);

@@ -3,15 +3,24 @@ import request from 'supertest';
 import { DEMO_COMMENTS, DEMO_GEMS } from '../../scripts/demoData';
 import { reset, seed } from '../../scripts/seed';
 import { createApp } from '../../src/app';
+import { env } from '../../src/config/env';
 import { CommentModel } from '../../src/models/commentModel';
 import { GemModel } from '../../src/models/gemModel';
 import { UserModel } from '../../src/models/userModel';
-import { TEST_USER_ID } from '../helpers/auth';
+import { TEST_USER_ID, bearer } from '../helpers/auth';
 import { DB_START_TIMEOUT_MS, UBC, clearDb, seedGem, seedUser, startDb, stopDb } from '../helpers/db';
 
 beforeAll(startDb, DB_START_TIMEOUT_MS);
 afterAll(stopDb);
-beforeEach(clearDb);
+// The demo Gems are fake, so Google can't find them and its text-search fallback is slow and costs quota.
+// Turn the Google API key off so thumbnails are skipped (imageUrl: null); real photos are tested with Google Sydney.
+beforeEach(async () => {
+  jest.replaceProperty(env, 'google_api_key', undefined);
+  await clearDb();
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 /** @returns the place ID in a Gem name, for `/gem/:pk/...` routes. */
 function pk(gemName: string): string {
@@ -31,17 +40,20 @@ describe('Demo data seeding', () => {
     expect(newest.status).toBe(200);
     expect(names).toEqual(DEMO_GEMS.map(g => g.name).reverse().slice(0, 6));
 
+    // Reading comments requires login.
+    await seedUser();
     const counts: number[] = [];
     for (const name of names) {
-      const comments = await request(app).get(`/gem/${pk(name)}/comments`);
+      const comments = await request(app).get(`/gem/${pk(name)}/comments`).set('Authorization', bearer());
       expect(comments.status).toBe(200);
       counts.push((comments.body as unknown[]).length);
     }
     expect(counts).toEqual([9, 1, 0, 0, 0, 0]);
 
-    const many = await request(app).get(`/gem/${pk(names[0] ?? '')}/comments`);
+    // Demo comments are written in list order, so the API (newest first) returns them reversed.
+    const many = await request(app).get(`/gem/${pk(names[0] ?? '')}/comments`).set('Authorization', bearer());
     expect((many.body as { body: string }[]).map(c => c.body))
-      .toEqual(DEMO_COMMENTS.filter(c => c.gem === names[0]).map(c => c.body));
+      .toEqual(DEMO_COMMENTS.filter(c => c.gem === names[0]).map(c => c.body).reverse());
     expect(many.body).toContainEqual(expect.objectContaining({ author: 'seed-user-2', authorName: 'priya.explores' }));
   });
 

@@ -3,85 +3,70 @@ package com.example.cpen321application.data.repositories
 import com.example.cpen321application.data.mappers.Mapper
 import com.example.cpen321application.data.remote.error.APIErrorResponse
 import com.google.gson.Gson
+import com.google.gson.JsonParseException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody
-import retrofit2.HttpException
 import retrofit2.Response
 import java.io.IOException
 
-abstract class BaseRemoteRepo() {
+/**
+ * Calls the backend for the repositories and turns every outcome into a [Resource]: the mapped body on
+ * success, and on failure the server's own message, or [Resource.NETWORK_ERROR_MESSAGE] /
+ * [Resource.GENERIC_ERROR_MESSAGE].
+ */
+abstract class BaseRemoteRepo {
 
-    // we'll use this function in all
-    // repos to handle api errors.
-    suspend fun <D,T> safeApiCall(mapper: Mapper<D,T>? = null, apiToBeCalled: suspend () -> Response<T>): Resource<Flow<D>> {
-
-        // Returning api response
-        // wrapped in Resource class
+    /**
+     * Runs [apiToBeCalled] on the IO dispatcher and maps a successful body with [mapper].
+     * A body always needs a mapper; a call that answers without a body (e.g. 204) may pass none.
+     */
+    suspend fun <D, T> safeApiCall(mapper: Mapper<D, T>? = null, apiToBeCalled: suspend () -> Response<T>): Resource<Flow<D>> {
         return withContext(Dispatchers.IO) {
             callAndCatch(mapper, apiToBeCalled)
         }
     }
 
-    // If you don't wanna handle api's own
-    // custom error response then ignore this function
+    /** The server's `{ message }`, or null if the error body is missing or isn't that JSON. */
     protected fun convertErrorBody(errorBody: ResponseBody?): APIErrorResponse? {
         return try {
             errorBody?.charStream()?.use { reader ->
                 Gson().fromJson(reader, APIErrorResponse::class.java)
             }
-        } catch (exception: Exception) {
+        } catch (exception: JsonParseException) {
+            null
+        } catch (exception: IOException) {
             null
         }
     }
 
-    protected suspend fun <D,T> callAndCatch(mapper: Mapper<D,T>?,apiToBeCalled: suspend () -> Response<T>): Resource<Flow<D>> {
-
+    protected suspend fun <D, T> callAndCatch(mapper: Mapper<D, T>?, apiToBeCalled: suspend () -> Response<T>): Resource<Flow<D>> {
         return try {
             makeApiCall(mapper, apiToBeCalled)
-        } catch (e: HttpException) {
-            // Returning HttpException's message
-            // wrapped in Resource.Error
-            Resource.Error(errorMessage = e.message ?: "Something went wrong")
         } catch (e: IOException) {
-            // Returning no internet message
-            // wrapped in Resource.Error
-            Resource.Error("Please check your network connection")
-        } catch (e: Exception) {
-            // Returning 'Something went wrong' in case
-            // of unknown error wrapped in Resource.Error
-            Resource.Error(errorMessage = "Something went wrong")
+            // No connection, a timeout, or the connection dropped.
+            Resource.Error(Resource.NETWORK_ERROR_MESSAGE)
+        } catch (e: JsonParseException) {
+            // The body isn't the JSON the app expects.
+            Resource.Error(Resource.GENERIC_ERROR_MESSAGE)
         }
-
     }
 
-    protected open suspend fun <D,T> makeApiCall(mapper: Mapper<D,T>?, apiToBeCalled: suspend () -> Response<T>): Resource<Flow<D>> {
-        // Here we are calling api lambda
-        // function that will return response
-        // wrapped in Retrofit's Response class
-        val response: Response<T> = apiToBeCalled()
-        var returnedResource: Resource<Flow<D>>
+    protected open suspend fun <D, T> makeApiCall(mapper: Mapper<D, T>?, apiToBeCalled: suspend () -> Response<T>): Resource<Flow<D>> {
+        val response = apiToBeCalled()
+        if (!response.isSuccessful) {
+            val message = convertErrorBody(response.errorBody())?.message
+            return Resource.Error(message ?: Resource.GENERIC_ERROR_MESSAGE)
+        }
 
-        if (response.isSuccessful) {
-
-            // Design choice: If there is a response body, it MUST have a mapper
-            val responseData = if (response.body() != null ){
-                MutableStateFlow(mapper!!.toDomain(response.body()!!))
-            } else {null}
-
-            returnedResource = Resource.Success(
-                data = responseData
-            )
-
+        val body = response.body()
+        val data = if (body != null) {
+            MutableStateFlow(requireNotNull(mapper) { "A response with a body needs a mapper." }.toDomain(body))
         } else {
-            val errorResponse: APIErrorResponse? = convertErrorBody(response.errorBody())
-            // Simply returning api's own failure message
-            returnedResource = Resource.Error(errorMessage = errorResponse?.message ?: "Something went wrong")
+            null
         }
-
-        return returnedResource
+        return Resource.Success(data)
     }
-
 }

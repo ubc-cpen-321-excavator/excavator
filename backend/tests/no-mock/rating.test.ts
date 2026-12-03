@@ -4,9 +4,17 @@ import { createApp } from '../../src/app';
 import { gemService } from '../../src/controllers/gemController';
 import { GemModel } from '../../src/models/gemModel';
 import { RatingModel } from '../../src/models/ratingModel';
-import { computeGemScore } from '../../src/utils/gemScore';
+import { UserModel } from '../../src/models/userModel';
+import RatingService from '../../src/services/ratingService';
 import { TEST_USER_ID, bearer } from '../helpers/auth';
 import { DB_START_TIMEOUT_MS, UBC, clearDb, seedGem, seedUser, startDb, stopDb } from '../helpers/db';
+
+/**
+ * GemScore of a Gem with no Google reviews and 2 Excavator ratings averaging 3, computed by hand:
+ * R_adj = (2·3 + 15·3) / (2 + 15) = 3, Q = (3 − 1) / 4 = 0.5, N = 1 / (1 + 0/200) = 1,
+ * score = 100 · 0.5^0.6 · 1^0.4 = 65.98 → 66.
+ */
+const SCORE_TWO_RATINGS_AVERAGING_3 = 66;
 
 beforeAll(startDb, DB_START_TIMEOUT_MS);
 afterAll(stopDb);
@@ -19,6 +27,40 @@ beforeEach(async () => {
 
 // Interface PUT /gem/:pk/rating
 describe('Unmocked: PUT /gem/:pk/rating', () => {
+  // Input: the user and kyoko rate cafe 4 and a third user rates it 1; then raters' credibility is recomputed
+  //        (as the server does every hour); then the user rates cafe 4 again
+  // Expected status code: 200 for each rating
+  // Expected behavior: the third user is the outlier: compared with the other two (consensus 4), their error is
+  //                    (3² + 4) / 5 = 13/5, so their credibility is 5/13 = 0.3846; the user and kyoko settle at
+  //                    1.0826 (see tests/unit/credibility.test.ts). The credibilities are stored on the users; cafe
+  //                    is rescored with them, and so is every later rating
+  // Expected output: plain totals stay (3, 3) throughout; the GemScore goes from 66 (all raters equal: like two
+  //                  ratings averaging 3, three give R_adj = 3) to 67.5,
+  //                  computed by hand: weighted average (2·1.0826·4 + 0.3846·1) / 2.5498 = 3.5475 over a weight of
+  //                  2.5498, R_adj = (2.5498·3.5475 + 15·3) / (2.5498 + 15) = 3.0795, Q = 0.5199, score = 100 · 0.5199^0.6 = 67.5
+  test('Credibility weighs down an outlier', async () => {
+    await seedUser('google-sub-third', 'madoka');
+    const put = (stars: number, userId = TEST_USER_ID): request.Test =>
+      request(createApp()).put('/gem/cafe/rating').set('Authorization', bearer(userId)).send({ stars });
+
+    await put(4);
+    await put(4, 'google-sub-other');
+    const before = await put(1, 'google-sub-third');
+    const update = await new RatingService(gemService).updateCredibility(new Date());
+    const after = await put(4);
+
+    expect(before.body.gem).toMatchObject({ ratingCount: 3, ratingAverage: 3, score: SCORE_TWO_RATINGS_AVERAGING_3 });
+    expect(update).toMatchObject({ users: 3, gems: 1, converged: true });
+    const users = await UserModel.find({}, { googleId: 1, credibility: 1 }).lean<{ googleId: string; credibility: number }[]>();
+    const credibility = new Map(users.map(u => [u.googleId, u.credibility]));
+    expect(credibility.get('google-sub-third')).toBeCloseTo(5 / 13, 6);
+    expect(credibility.get(TEST_USER_ID)).toBeCloseTo(1.0826, 3);
+    expect(credibility.get('google-sub-other')).toBeCloseTo(1.0826, 3);
+    expect(after.status).toBe(200);
+    expect(after.body.gem).toMatchObject({ ratingCount: 3, ratingAverage: 3, score: 67.5 });
+    expect(await GemModel.findOne({ name: 'places/cafe' }).lean()).toMatchObject({ score: 67.5, credibleRatingWeight: expect.closeTo(2.5498, 3) as unknown });
+  });
+
   // Input: the user rates cafe 5, another user rates it 2, then the user changes theirs to 4
   // Expected status code: 200 each time
   // Expected behavior: one rating per user is stored; the Gem's totals are recounted by MongoDB after each,
@@ -36,7 +78,7 @@ describe('Unmocked: PUT /gem/:pk/rating', () => {
     expect(first.body).toMatchObject({ stars: 5, gem: { ratingCount: 1, ratingAverage: 5 } });
     expect(second.body.gem).toMatchObject({ ratingCount: 2, ratingAverage: 3.5 });
     expect(third.body.gem).toMatchObject({ ratingCount: 2, ratingAverage: 3 });
-    expect(third.body.gem.score).toBe(computeGemScore({ appRating: 3, appRatingCount: 2 }).score);
+    expect(third.body.gem.score).toBe(SCORE_TWO_RATINGS_AVERAGING_3);
 
     expect(await RatingModel.countDocuments({ gem: 'places/cafe' })).toBe(2);
     expect(await GemModel.findOne({ name: 'places/cafe' }).lean())
@@ -69,7 +111,7 @@ describe('Unmocked: PUT /gem/:pk/rating', () => {
       resume();
       const firstResponse = await first;
 
-      const expectedScore = computeGemScore({ appRating: 3, appRatingCount: 2 }).score;
+      const expectedScore = SCORE_TWO_RATINGS_AVERAGING_3;
       expect(firstResponse.status).toBe(200);
       expect(second.status).toBe(200);
       expect(second.body.gem).toMatchObject({ ratingCount: 2, ratingAverage: 3, score: expectedScore });

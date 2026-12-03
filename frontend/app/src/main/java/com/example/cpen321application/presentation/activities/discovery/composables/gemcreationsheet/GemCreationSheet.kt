@@ -11,8 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.cpen321application.presentation.activities.discovery.composables.gemcreationsheet.nearbygemcandidates.NearbyGemsOptionsList
+import com.example.cpen321application.presentation.activities.discovery.composables.gemcreationsheet.nearbygemcandidates.GemCandidateList
 import com.example.cpen321application.presentation.activities.discovery.composables.gemcreationsheet.newgemfilters.NewGemFiltersForm
 import com.example.cpen321application.presentation.activities.discovery.composables.gemcreationsheet.newgemfilters.convertToApiFilters
 
@@ -25,7 +24,8 @@ fun GemCreationSheet(onShowChange: (Boolean)-> Unit, showBottomSheet: Boolean) {
         skipPartiallyExpanded = true
     )
 
-    val filterList = MutableObjectList<String>()
+    // Remembered: pressing Submit recomposes this sheet, which would otherwise drop the selected filters.
+    val filterList = remember { MutableObjectList<String>() }
 
     var showNearbyGems by remember { mutableStateOf(false) }
 
@@ -41,7 +41,7 @@ fun GemCreationSheet(onShowChange: (Boolean)-> Unit, showBottomSheet: Boolean) {
             if (!showNearbyGems) {
                 NewGemFiltersForm(filterList) { showNearbyGems = it }
             } else {
-                NearbyGemsOptionsList(
+                GemCandidateList(
                     filters = convertToApiFilters(filterList).joinToString(",").let {
                         it.ifEmpty {
                             null

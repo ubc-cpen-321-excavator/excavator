@@ -29,8 +29,9 @@ if (localPropertiesFile.exists()) {
     localPropertiesFile.reader().use { localProperties.load(it) }
 }
 
-fun localProperty(name: String, default: String = ""): String =
-    localProperties.getProperty(name)?.trim()?.removeSurrounding("\"") ?: default
+fun localProperty(name: String, default: String = ""): String {
+    return localProperties.getProperty(name)?.trim()?.removeSurrounding("\"") ?: default
+}
 
 android {
     namespace = "com.example.cpen321application"
@@ -96,6 +97,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
@@ -127,7 +129,10 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.gson)
 
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+
     // Source: https://mvnrepository.com/artifact/com.squareup.okhttp3/logging-interceptor
-    implementation("com.squareup.okhttp3:logging-interceptor:5.1.0")
+    implementation(libs.logging.interceptor)
 
 }

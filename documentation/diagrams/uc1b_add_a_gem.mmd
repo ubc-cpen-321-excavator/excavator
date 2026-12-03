@@ -11,9 +11,11 @@ sequenceDiagram
   Note over U,F: Starts with the place places/{id} picked in the first diagram
   U->>F: confirm adding places/{id}
   F->>+G: POST /gem { name: places/{id}, user's location } + login token
-  G->>+US: check the login token
-  US-->>-G: the user, or invalid
-  opt token valid
+  G->>+US: reqJwt(req)
+  US-->>-G: req.user (token valid and the user exists), or 401
+  opt signed in
+    G->>+US: currentUser(req)
+    US-->>-G: the user
     G->>+DB: is places/{id} already a gem
     DB-->>-G: yes or no
     opt not a gem yet
@@ -24,9 +26,9 @@ sequenceDiagram
         G->>+DB: insert the gem, added by the user
         DB-->>-G: inserted, duplicate, or an error
         opt inserted
-          G->>+LF: publish the new gem
+          G->>+LF: publishGemAdded(gem)
           LF-)OF: gem.added (to each app whose area contains it)
-          LF-->>-G: done
+          LF-->>-G: number of apps it was sent to
         end
       end
     end
@@ -37,12 +39,12 @@ sequenceDiagram
   else 401 login expired
     F-->>U: back to the sign-in screen
   else 409 already a gem (or added by someone else at the same moment)
-    F-->>U: "This place is already a gem", map updated
+    F-->>U: "Error: Gem already exists.", nothing added
   else 422 too far
-    F-->>U: "Move closer to the place to add it"
+    F-->>U: "Error: Too far from place."
   else 422 no such place
-    F-->>U: "This place can't be added"
+    F-->>U: "Error: Place does not exist."
   else 502 or 500
-    F-->>U: "Couldn't add the gem, try again"
+    F-->>U: "Error: Google Places unavailable." or "Error: Add Gem failed."
   end
-  Note over U,OF: If the server can't be reached, the Frontend shows "No connection, try again"
+  Note over U,OF: If the server can't be reached, the Frontend shows "Please check your network connection" in place of the server's message

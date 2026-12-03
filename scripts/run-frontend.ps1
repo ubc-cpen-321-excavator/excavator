@@ -23,8 +23,12 @@ Set-Location $Root
 $FrontendDir = if ($env:FRONTEND_DIR) { $env:FRONTEND_DIR } else { 'frontend' }
 $AvdName     = if ($env:AVD_NAME)     { $env:AVD_NAME }     else { 'Pixel_9' }
 
-function Info($msg) { Write-Host "==> $msg" -ForegroundColor Blue }
-function Die($msg)  { Write-Host "ERROR: $msg" -ForegroundColor Red; exit 1 }
+# Show- verb: these print status lines for the person running the script, in colour, so they go to the host (Write-Host), not the output stream.
+function Show-Message([string]$Text, [string]$Color) {
+    if ($Color) { Write-Host $Text -ForegroundColor $Color } else { Write-Host $Text }
+}
+function Info($msg) { Show-Message -Text "==> $msg" -Color Blue }
+function Die($msg)  { Show-Message -Text "ERROR: $msg" -Color Red; exit 1 }
 
 # ---------------------------------------------------------------------------
 # Prerequisites
@@ -142,5 +146,5 @@ if (-not $ApplicationId) { Die "Could not determine applicationId from $buildFil
 Info "Launching app..."
 & $Adb shell monkey -p $ApplicationId -c android.intent.category.LAUNCHER 1 | Out-Null
 
-Write-Host ""
+Show-Message -Text ''
 Info "Done. Sign in on the emulator to verify."

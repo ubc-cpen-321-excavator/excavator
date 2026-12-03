@@ -10,6 +10,7 @@ info:
 
     All errors are JSON. Every path below answers **405** for methods it does not list,
     with an `Allow` header naming the supported ones. Malformed JSON bodies get **400** `{ message: "Invalid JSON." }`,
+    other rejected bodies (e.g. too large) get their 4xx status with `{ message: "Invalid request." }`,
     and unexpected server errors get **500** `{ message: "Internal error." }`. Unknown paths get **404** `{ message: "Not Found" }`.
 
     **Login.** Sign-in (`POST /user/auth/google`) returns a JWT in `sessionId`, valid for 7 days. Routes marked with a
@@ -22,8 +23,16 @@ info:
     (radius optional, metres, max 50000; at most once a second) and gets `{ "type": "subscribed", ... }`, then
     `{ "type": "gem.added", "gem": <Gem> }` for every Gem added within that radius, and
     `{ "type": "gem.updated", "gem": <Gem> }` whenever a Gem within it changes (e.g. its GemScore after a rating). Invalid messages get
-    `{ "type": "error", "message": "..." }`. Messages over 1 KB close the connection; clients that stop answering
+    `{ "type": "error", "message": "..." }`, where the message is `Invalid JSON.` (not JSON, or binary), `Unknown message type.`,
+    `Invalid location.`, `Invalid radius.` or `Too many subscriptions.` (more than one subscribe a second). Messages over 1 KB close the connection; clients that stop answering
     pings are dropped within 30–60 s. The feed needs no login. See Requirements_and_Design.md section 4.1.
+
+    **Live comment feed.** New comments on *any* Gem near the user are pushed over a second WebSocket at
+    `ws://<server>/feed/comments` (same port). It takes the same `subscribe` message and has the same limits and errors
+    as `/feed`, and sends `{ "type": "comment.added", "gem": <Gem>, "comment": <Comment> }` whenever a comment is posted
+    (`POST /gem/{pk}/comments`) on a Gem within the subscribed radius, and `{ "type": "comment.deleted", "gem": <Gem>, "commentId": "..." }`
+    whenever one is deleted (`DELETE /gem/{pk}/comments/{commentId}`). `comment` is the same JSON that POST returns, without
+    `isCreator` (the feed doesn't know who is listening). Load `GET /comments/newest` first, then apply these on top.
 servers:
   - url: http://localhost:3000
     description: Local development (PORT defaults to 3000)
@@ -144,7 +153,9 @@ paths:
       tags: [Gems]
       operationId: getNearbyGems
       summary: Gems around a point, nearest first
-      description: For the dashboard and the discovery map.
+      description: >-
+        For the dashboard and the discovery map. Gems come without `imageUrl`, to keep map queries
+        fast and off the Google photo quota; use `GET /gem/{pk}/photo` for one Gem's photo.
       parameters:
         - { $ref: '#/components/parameters/Lat' }
         - { $ref: '#/components/parameters/Lng' }
@@ -152,7 +163,10 @@ paths:
           in: query
           description: Search radius in metres.
           schema: { type: integer, minimum: 1, maximum: 50000, default: 5000 }
-        - { $ref: '#/components/parameters/Limit' }
+        - name: limit
+          in: query
+          description: Most Gems to return. Left out, all of them are returned.
+          schema: { type: integer, minimum: 1, maximum: 50 }
       responses:
         '200': { $ref: '#/components/responses/GemList' }
         '400':
@@ -199,7 +213,8 @@ paths:
       summary: The most recently added Gems, newest first
       description: >-
         For the dashboard. With `lat` and `lng`, only the Gems within `radius` of that point;
-        without them, Gems anywhere. Give both or neither.
+        without them, Gems anywhere. Give both or neither. Each Gem comes with `imageUrl`, a
+        short-lived 400 px thumbnail (see `GemWithImage`).
       parameters:
         - name: lat
           in: query
@@ -215,7 +230,7 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 50000, default: 5000 }
         - { $ref: '#/components/parameters/Limit' }
       responses:
-        '200': { $ref: '#/components/responses/GemList' }
+        '200': { $ref: '#/components/responses/GemWithImageList' }
         '400':
           description: Only one of `lat` / `lng` given, or an invalid location, radius or limit.
           content:
@@ -238,22 +253,27 @@ paths:
     get:
       tags: [Gems]
       operationId: getGemPhoto
-      summary: Redirects to a photo of the Gem, from Google Places
+      summary: A URL of a photo of the Gem, from Google Places
       description: >-
-        Use the Gem's `photoUrl` as an image source. The image URL Google gives is short-lived,
-        so request this path again rather than storing the redirect target.
+        Answers with JSON, never a redirect. The image URL is short-lived and the response is sent
+        with `Cache-Control: no-store`, so request this path again rather than storing the URL.
       parameters:
         - name: maxWidth
           in: query
           description: Largest width of the image, in pixels.
           schema: { type: integer, minimum: 1, maximum: 4800, default: 800 }
       responses:
-        '302':
-          description: Redirect to the image.
+        '200':
+          description: The photo URL, or `null` if Google has no photo of the place.
           headers:
-            Location:
-              description: Short-lived URL of the image.
-              schema: { type: string, format: uri }
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GemPhoto' }
+              examples:
+                photo: { value: { imageUrl: 'https://lh3.googleusercontent.com/places/ANXAkqF…=s400-w800' } }
+                none: { value: { imageUrl: null } }
         '400':
           description: "`pk` is not a place ID, or `maxWidth` is invalid."
           content:
@@ -263,13 +283,11 @@ paths:
                 pk: { value: { message: Invalid Gem ID. } }
                 width: { value: { message: Invalid width. } }
         '404':
-          description: No Gem has that place ID, or Google has no photo of the place.
+          description: No Gem has that place ID.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              examples:
-                gem: { value: { message: No such Gem. } }
-                photo: { value: { message: No photo. } }
+              example: { message: No such Gem. }
         '405': { $ref: '#/components/responses/MethodNotAllowed' }
         '500':
           description: Database error.
@@ -289,7 +307,8 @@ paths:
     get:
       tags: [Comments]
       operationId: getComments
-      summary: All comments on a Gem, oldest first
+      summary: All comments on a Gem, newest first
+      security: [{ bearerAuth: [] }]
       responses:
         '200':
           description: The comments; empty if there are none.
@@ -297,8 +316,9 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/Comment' }
+                items: { $ref: '#/components/schemas/CommentForUser' }
         '400': { $ref: '#/components/responses/InvalidGemId' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NoSuchGem' }
         '405': { $ref: '#/components/responses/MethodNotAllowed' }
         '500':
@@ -323,16 +343,16 @@ paths:
               properties:
                 body:
                   type: string
-                  description: Stored trimmed. 1–1000 characters after trimming; newlines and tabs allowed, other control characters not.
+                  description: Stored trimmed. 1–256 characters after trimming; newlines and tabs allowed, other control characters not.
                   minLength: 1
-                  maxLength: 1000
+                  maxLength: 256
             example: { body: Great view at sunset! }
       responses:
         '201':
-          description: The new comment.
+          description: The new comment (`isCreator` is always true). Also pushed to `/feed/comments` clients near the Gem.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Comment' }
+              schema: { $ref: '#/components/schemas/CommentForUser' }
         '400':
           description: Invalid place ID or comment body, or the body is not valid JSON.
           content:
@@ -350,6 +370,117 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { message: Add comment failed. }
+
+  /gem/{pk}/comments/{commentId}:
+    parameters:
+      - name: pk
+        in: path
+        required: true
+        description: The Gem's place ID (its name without `places/`).
+        schema: { $ref: '#/components/schemas/PlaceId' }
+      - name: commentId
+        in: path
+        required: true
+        description: The comment's ID, unique within the Gem.
+        schema: { type: string, pattern: '^[A-Za-z0-9_-]{1,100}$' }
+    delete:
+      tags: [Comments]
+      operationId: deleteComment
+      summary: Delete one of your own comments
+      description: >-
+        Only the comment's author may delete it. Clients of the `/feed/comments` WebSocket near the
+        Gem are sent `{ type: "comment.deleted", gem, commentId }`.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Deleted. }
+        '400':
+          description: Invalid place ID or comment ID.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                gemId: { value: { message: Invalid Gem ID. } }
+                commentId: { value: { message: Invalid comment ID. } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Someone else wrote the comment; nothing is deleted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Not your comment. }
+        '404':
+          description: No Gem has that place ID, or it has no comment with that ID.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                gem: { value: { message: No such Gem. } }
+                comment: { value: { message: No such comment. } }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Delete comment failed. }
+
+  /comments/newest:
+    get:
+      tags: [Comments]
+      operationId: getNewestComments
+      summary: The most recent comments on any Gem, newest first
+      description: >-
+        For the dashboard: load this first, then apply the `/feed/comments` WebSocket's messages on top.
+        With `lat` and `lng`, only comments on Gems within `radius` of that point; without them,
+        comments anywhere. Give both or neither.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: lat
+          in: query
+          description: Latitude in degrees, as a plain decimal (e.g. `49.26`). Required with `lng`.
+          schema: { $ref: '#/components/schemas/Latitude' }
+        - name: lng
+          in: query
+          description: Longitude in degrees, as a plain decimal (e.g. `-123.25`). Required with `lat`.
+          schema: { $ref: '#/components/schemas/Longitude' }
+        - name: radius
+          in: query
+          description: Search radius in metres. Ignored without `lat` / `lng`.
+          schema: { type: integer, minimum: 1, maximum: 50000, default: 5000 }
+        - name: limit
+          in: query
+          description: Most comments to return.
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: The comments, each with the Gem it is on; empty if there are none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [gem, comment]
+                  properties:
+                    gem: { $ref: '#/components/schemas/Gem' }
+                    comment: { $ref: '#/components/schemas/CommentForUser' }
+        '400':
+          description: Only one of `lat` / `lng` given, or an invalid location, radius or limit.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                location: { value: { message: Invalid location. } }
+                radius: { value: { message: Invalid radius. } }
+                limit: { value: { message: Invalid limit. } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Get comments failed. }
 
   /gem/{pk}/rating:
     parameters:
@@ -420,7 +551,7 @@ paths:
                   stars: { $ref: '#/components/schemas/Stars' }
                   gem: { $ref: '#/components/schemas/Gem' }
         '400':
-          description: Invalid place ID, or `stars` is not a whole number from 1 to 5.
+          description: Invalid place ID, or `stars` is not a number divisible by 0.5 between 1 and 5.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -550,15 +681,52 @@ paths:
               schema: { $ref: '#/components/schemas/Profile' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '405': { $ref: '#/components/responses/MethodNotAllowed' }
+    patch:
+      tags: [Users]
+      operationId: updateProfile
+      summary: Set the signed-in user's display name
+      description: The name shown to other users, e.g. on their comments. It is trimmed before it is stored.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName]
+              properties:
+                displayName: { type: string, minLength: 1, maxLength: 50, description: 'Not blank, at most 50 characters after trimming, no control characters.' }
+            example: { displayName: Sacha }
+      responses:
+        '200':
+          description: The updated profile, as `GET /user/me` returns it.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Profile' }
+        '400':
+          description: '`displayName` is missing, not a string, blank, over 50 characters after trimming, or has control characters.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Invalid display name. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '500':
+          description: Database error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { message: Update profile failed. }
 
   /user/favorites:
     get:
       tags: [Favorites]
       operationId: getFavorites
       summary: The signed-in user's favorite Gems, most recently added first
+      description: Each Gem comes with `imageUrl`, a short-lived 400 px thumbnail (see `GemWithImage`).
       security: [{ bearerAuth: [] }]
       responses:
-        '200': { $ref: '#/components/responses/GemList' }
+        '200': { $ref: '#/components/responses/GemWithImageList' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '405': { $ref: '#/components/responses/MethodNotAllowed' }
         '500':
@@ -705,8 +873,8 @@ components:
         photoUrl:
           type: string
           description: >-
-            Path of the Gem's photo on this server, relative to the API base URL. Redirects to the image,
-            or answers 404 if Google has no photo of the place. See `GET /gem/{pk}/photo`.
+            Path on this server, relative to the API base URL, that answers with a URL of the Gem's photo
+            as JSON `{ imageUrl }`. Not an image source itself. See `GET /gem/{pk}/photo`.
         score: { type: number, minimum: 0, maximum: 100, description: 'GemScore: high when well rated and little known.' }
         scoreTime: { type: integer, description: 'When the score was computed, ms since epoch.' }
         nicheness: { type: number, minimum: 0, maximum: 1, description: Fewer Google reviews means more niche. }
@@ -732,15 +900,45 @@ components:
         reviewCount: 60
         ratingCount: 3
         ratingAverage: 4.7
-    Comment:
+    ImageUrl:
+      type: string
+      format: uri
+      nullable: true
+      description: >-
+        Short-lived `https` URL of the image on Google's photo host (`*.googleusercontent.com`), or `null`
+        if Google has no photo of the place or getting it failed. Load it soon; don't store or cache it.
+    GemPhoto:
       type: object
-      required: [id, body]
+      required: [imageUrl]
+      properties:
+        imageUrl: { $ref: '#/components/schemas/ImageUrl' }
+    GemWithImage:
+      description: A Gem plus a 400 px thumbnail of it, as Gem lists other than nearby send it.
+      allOf:
+        - { $ref: '#/components/schemas/Gem' }
+        - type: object
+          required: [imageUrl]
+          properties:
+            imageUrl: { $ref: '#/components/schemas/ImageUrl' }
+    Comment:
+      description: A comment as the live comment feed sends it, to anyone.
+      type: object
+      required: [id, body, dateAdded]
       properties:
         id: { type: string, description: 'Comment ID, unique within its Gem.' }
         body: { type: string }
         author: { type: string, description: User ID (Google account `sub`) of who wrote it; absent on older comments. }
         authorName: { type: string, description: Their name when they wrote it; absent on older comments. }
-      example: { id: 3f2b8c1e-6a4d-4f0e-9b7a-2d5c8e1f4a90, body: Great view at sunset!, author: '104837261938475610293', authorName: mermaid }
+        dateAdded: { type: string, format: date, description: 'The date it was posted, YYYY-MM-DD in UTC (no time).' }
+      example: { id: 3f2b8c1e-6a4d-4f0e-9b7a-2d5c8e1f4a90, body: Great view at sunset!, author: '104837261938475610293', authorName: mermaid, dateAdded: '2026-12-01' }
+    CommentForUser:
+      description: A comment as the REST API returns it to the signed-in user.
+      allOf:
+        - { $ref: '#/components/schemas/Comment' }
+        - type: object
+          required: [isCreator]
+          properties:
+            isCreator: { type: boolean, description: 'Whether the signed-in user wrote it, so may delete it.' }
     Stars:
       type: integer
       minimum: 1
@@ -808,7 +1006,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
-          example: { message: Unauthorized request. }
+          examples:
+            noToken: { value: { message: Unauthorized request. } }
+            badToken: { value: { message: Invalid token. } }
+            noUserId: { value: { message: Invalid user ID. } }
+            noUser: { value: { message: Nonexistent user. } }
     GemList:
       description: The Gems; empty if there are none.
       content:
@@ -816,6 +1018,17 @@ components:
           schema:
             type: array
             items: { $ref: '#/components/schemas/Gem' }
+    GemWithImageList:
+      description: The Gems, each with a thumbnail URL; empty if there are none.
+      headers:
+        Cache-Control:
+          description: The image URLs expire, so the list must not be cached.
+          schema: { type: string, enum: [no-store] }
+      content:
+        application/json:
+          schema:
+            type: array
+            items: { $ref: '#/components/schemas/GemWithImage' }
     BadRequest:
       description: Invalid input.
       content:

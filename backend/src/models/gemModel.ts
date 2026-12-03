@@ -26,7 +26,7 @@ const gemSchema = new Schema({
   description: { type: String },
   type: { type: String }, // Google Places primary type, e.g. "cafe"
 
-  // GemScore, 0–100, computed from quality and reviewCount (see utils/gemScore.ts)
+  // GemScore, 0–100, computed from quality and reviewCount (see domain/gemScore.ts)
   score: { type: Number },
   scoreTime: { type: Number }, // ms since epoch, same as Date.now()
   nicheness: { type: Number }, // 0–1, from reviewCount; fewer reviews = more niche
@@ -34,6 +34,10 @@ const gemSchema = new Schema({
   reviewCount: { type: Number }, // Google Places review count (userRatingCount)
   ratingCount: { type: Number }, // Number of Excavator users' ratings (see ratingModel.ts)
   ratingAverage: { type: Number }, // Average of the Excavator users' ratings, 1–5
+  // What the GemScore uses instead: the same ratings weighted by their raters' credibility and their age
+  // (see domain/credibility.ts). ratingCount and ratingAverage stay as plain values, for display.
+  credibleRatingAverage: { type: Number }, // Weighted average, 1–5
+  credibleRatingWeight: { type: Number }, // Total weight: the ratings counted by credibility and age
   // Concurrent ratings: each rating takes the next ratingSeq after it is stored, and its totals are only
   // saved if no later rating's totals already were (ratingSeqApplied), so an older recount can't overwrite a newer one.
   ratingSeq: { type: Number }, // Ratings stored so far, counting changed ones
@@ -48,9 +52,6 @@ gemSchema.index({ 'place.location': '2dsphere' });
 // For filters and recommendations (sort by GemScore).
 gemSchema.index({ type: 1 });
 gemSchema.index({ score: -1 });
-
-// Comments are in their own collection (commentModel.ts), keyed by gem name.
-// TODO User photos and notes go in their own collections too, keyed by gem name.
 
 /** A stored Gem document, as read back from Mongo. */
 export type GemDoc = InferSchemaType<typeof gemSchema>;

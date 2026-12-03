@@ -1,17 +1,21 @@
 import { PlacesClient } from "@googlemaps/places";
 import { env } from "../config/env";
 import { nonEmpty } from "../utils/defined";
+import { logError } from "../utils/log";
+import type { WeightedRating } from "../domain/credibility";
+import { mapInBatches } from "../utils/async";
 import { distanceMeters, type Bounds, type LatLng } from "../utils/geo";
-import { Gem, MAX_PLACE_TYPES, isValidGemName, isValidPlaceType, type PlaceCandidate } from "./gem";
+import { Gem, MAX_PLACE_TYPES, isValidGemName, isValidPlaceType, type PlaceCandidate } from "../domain/gem";
 import {
+  BadRequestError,
   GemExistsError,
-  InvalidPlaceError,
   InvalidPlaceTypeError,
   NoSuchGemError,
+  NoSuchPlaceError,
   PlacesUnavailableError,
   TooFarError,
-} from "./gemErrors";
-import { GemRepo } from "./gemRepo";
+} from "../errors";
+import { GemRepository, type StoredGem } from "../repositories/gemRepository";
 import {
   GRPC_INVALID_ARGUMENT,
   NEARBY_FIELD_MASK,
@@ -24,32 +28,26 @@ import {
   firstPhotoName,
   isNoSuchPlaceError,
   lookupFromGoogle,
+  toGooglePhotoUrl,
   type PlaceLookup,
 } from "./googlePlaces";
 
-// Gems are split over a few files; everything other components use is re-exported from here.
-export {
-  Gem,
-  MAX_PLACE_TYPES,
-  Place,
-  gemNameFromPlaceId,
-  isValidGemName,
-  isValidPlaceType,
-  parsePlaceTypes,
-  type PlaceCandidate,
-} from "./gem";
-export {
-  GemExistsError,
-  InvalidPlaceError,
-  InvalidPlaceTypeError,
-  NoSuchGemError,
-  PlacesUnavailableError,
-  TooFarError,
-} from "./gemErrors";
 
 /** Default and largest width of a Gem photo, in pixels (Google allows up to 4800). */
 export const GEM_PHOTO_WIDTH_DEFAULT_PX = 800;
 export const GEM_PHOTO_WIDTH_MAX_PX = 4800;
+
+/** Width of the thumbnails sent with Gem lists (`imageUrl`), in pixels: enough for a card, cheap to load. */
+export const GEM_THUMBNAIL_WIDTH_PX = 400;
+
+/** Most Google photo lookups one Gem list runs at once, so a long favorites list doesn't burst Google's quota. */
+export const PHOTO_FETCH_CONCURRENCY = 10;
+
+/**
+ * A Gem as Gem lists send it: the Gem plus a short-lived URL of its thumbnail.
+ * `imageUrl` is `null` if the Gem has no photo or getting it failed; it is never stored or cached.
+ */
+export type GemWithImage = Gem & { imageUrl: string | null };
 
 /**
  * How close a user must be to a place to add it as a Gem, in metres.
@@ -69,7 +67,7 @@ export const GEM_NEARBY_RADIUS_MAX_M = 50_000;
  * Gets, validates and adds Gems.
  */
 class GemService {
-  private repo: GemRepo = new GemRepo();
+  private repo: GemRepository = new GemRepository();
   private gpClient: PlacesClient = new PlacesClient(
     env.google_api_key ? { apiKey: env.google_api_key } : {},
   );
@@ -79,7 +77,7 @@ class GemService {
    *
    * @param name Google Places resource name, `places/<place ID>`.
    * @returns the place (with display name, primary type and description when Google has them) and its rating.
-   * @throws `InvalidPlaceError` if Google has no such place, or returns it without a name or location.
+   * @throws `NoSuchPlaceError` if Google has no such place, or returns it without a name or location.
    * @throws `PlacesUnavailableError` for anything else (network, quota, credentials).
    */
   private async getPlace(name: string): Promise<PlaceLookup> {
@@ -91,7 +89,7 @@ class GemService {
       );
     } catch (err) {
       if (isNoSuchPlaceError(err)) {
-        throw new InvalidPlaceError('No such place.');
+        throw new NoSuchPlaceError();
       }
       throw new PlacesUnavailableError('Place lookup failed.', { cause: err });
     }
@@ -107,19 +105,19 @@ class GemService {
    * @param userLocation where the user is; the place must be within `MAX_ADD_DISTANCE_M` of it.
    * @returns the new Gem, with `quality` (Google rating), `reviewCount`, nicheness and GemScore set,
    *   and the name of the place's first photo, if it has one.
-   * @throws `InvalidPlaceError` if `name` is malformed or not a real place.
+   * @throws `BadRequestError` if `name` is malformed; `NoSuchPlaceError` if it is not a real place.
    * @throws `TooFarError` if the place is too far from the user.
    * @constructs `Gem`
    */
   private async newGem(name: string, addedBy: string, userLocation: LatLng): Promise<{ gem: Gem; photoName: string | undefined }> {
     if (!isValidGemName(name)) {
-      throw new InvalidPlaceError('Invalid place name.');
+      throw new BadRequestError('Invalid place name.');
     }
 
     const { place, rating, reviewCount, photoName } = await this.getPlace(name);
 
     if (distanceMeters(userLocation, place) > MAX_ADD_DISTANCE_M) {
-      throw new TooFarError('Too far from place.');
+      throw new TooFarError();
     }
 
     const gem = new Gem(name, place, addedBy);
@@ -166,43 +164,25 @@ class GemService {
    * @param userLocation where the user is; the place must be within `MAX_ADD_DISTANCE_M` of it.
    * @returns the new, scored Gem.
    * @throws `GemExistsError` if a Gem with that name already exists (also when two users add it at once); nothing changes.
-   * @throws `InvalidPlaceError` if `name` is malformed or not a real place; nothing is stored.
+   * @throws `BadRequestError` if `name` is malformed; `NoSuchPlaceError` if it is not a real place; nothing is stored.
    * @throws `TooFarError` if the place is too far from the user; nothing is stored.
    * @throws `PlacesUnavailableError` if Google Places fails; nothing is stored.
    * @throws the database error for anything else.
    */
   async addGem(name: string, addedBy: string, userLocation: LatLng): Promise<Gem> {
     if (!isValidGemName(name)) {
-      throw new InvalidPlaceError('Invalid place name.');
+      throw new BadRequestError('Invalid place name.');
     }
 
     // Checked first to skip the Google lookup; the unique index in `insert` settles races.
     if (await this.repo.has(name)) {
-      throw new GemExistsError('Gem already exists.');
+      throw new GemExistsError();
     }
 
     const { gem, photoName } = await this.newGem(name, addedBy, userLocation);
     await this.repo.insert(gem, photoName);
 
     return gem;
-  }
-
-  /**
-   * Recomputes and stores a Gem's GemScore from its stored inputs.
-   *
-   * @param name Gem name, `places/<place ID>`.
-   * @returns the new GemScore, or `undefined` if there is no such Gem (nothing is stored).
-   */
-  async scoreGem(name: string): Promise<number | undefined> {
-    const gem = await this.getGem(name);
-    if (!gem) {
-      return undefined;
-    }
-
-    gem.rescore();
-    await this.repo.saveScore(gem);
-
-    return gem.getScore();
   }
 
   /**
@@ -216,7 +196,7 @@ class GemService {
   async nextRatingSeq(name: string): Promise<number> {
     const seq = await this.repo.nextRatingSeq(name);
     if (seq === undefined) {
-      throw new NoSuchGemError('No such Gem.');
+      throw new NoSuchGemError();
     }
 
     return seq;
@@ -231,16 +211,21 @@ class GemService {
    * @param count number of Excavator users' ratings.
    * @param average their average, 1–5.
    * @param ratingSeq the rating's sequence number, from `nextRatingSeq`.
+   * @param credible the same ratings weighted by credibility and age, which the GemScore uses; without
+   *   it, the GemScore uses `count` and `average`.
    * @returns the Gem as stored: rescored with these totals, or with a later rating's.
    * @throws `NoSuchGemError` if there is no such Gem; nothing is stored.
    */
-  async applyAppRatings(name: string, count: number, average: number | undefined, ratingSeq: number): Promise<Gem> {
+  async applyAppRatings(
+    name: string, count: number, average: number | undefined, ratingSeq: number, credible?: WeightedRating,
+  ): Promise<Gem> {
     const gem = await this.getGem(name);
     if (!gem) {
-      throw new NoSuchGemError('No such Gem.');
+      throw new NoSuchGemError();
     }
 
     gem.setAppRatings(count, average);
+    gem.setCredibleRating(credible);
     gem.rescore();
     if (await this.repo.saveScore(gem, ratingSeq)) {
       return gem;
@@ -248,7 +233,7 @@ class GemService {
 
     const current = await this.getGem(name);
     if (!current) {
-      throw new NoSuchGemError('No such Gem.');
+      throw new NoSuchGemError();
     }
     return current;
   }
@@ -260,8 +245,27 @@ class GemService {
    * @returns the stored Gems, in the order of `names`; names with no Gem are left out.
    */
   async getGems(names: string[]): Promise<Gem[]> {
-    const gems = await this.repo.getMany(names);
-    const byName = new Map(gems.map(g => [g.name, g]));
+    return (await this.getStoredGems(names)).map(s => s.gem);
+  }
+
+  /**
+   * Same as `getGems`, with each Gem's thumbnail URL (see `GemWithImage`). For the favorites list.
+   *
+   * @param names Gem names, `places/<place ID>`.
+   * @returns the stored Gems, in the order of `names`, each with `imageUrl`; names with no Gem are left out.
+   * @throws the database error if loading the Gems fails (a failed photo only gives `imageUrl: null`).
+   */
+  async getGemsWithImages(names: string[]): Promise<GemWithImage[]> {
+    return this.withImageUrls(await this.getStoredGems(names));
+  }
+
+  /**
+   * @param names Gem names.
+   * @returns the stored Gems and their photo names, in the order of `names`; names with no Gem are left out.
+   */
+  private async getStoredGems(names: string[]): Promise<StoredGem[]> {
+    const stored = await this.repo.getMany(names);
+    const byName = new Map(stored.map(s => [s.gem.name, s]));
 
     return names.flatMap(name => byName.get(name) ?? []);
   }
@@ -281,7 +285,7 @@ class GemService {
    */
   async findNearbyPlaces(location: LatLng, types: string[] = []): Promise<PlaceCandidate[]> {
     if (types.length > MAX_PLACE_TYPES || !types.every(isValidPlaceType)) {
-      throw new InvalidPlaceTypeError('Invalid place type.');
+      throw new InvalidPlaceTypeError();
     }
 
     let res;
@@ -297,7 +301,7 @@ class GemService {
       );
     } catch (err) {
       if ((err as { code?: unknown } | null)?.code === GRPC_INVALID_ARGUMENT) {
-        throw new InvalidPlaceTypeError('Unknown place type.');
+        throw new InvalidPlaceTypeError();
       }
       throw new PlacesUnavailableError('Nearby search failed.', { cause: err });
     }
@@ -314,11 +318,20 @@ class GemService {
   /**
    * @param center point to search around.
    * @param radius in metres.
-   * @param limit most Gems to return.
+   * @param limit most Gems to return; left out, all of them.
    * @returns Gems within `radius` of `center`, nearest first.
    */
-  async getNearbyGems(center: LatLng, radius: number, limit: number): Promise<Gem[]> {
+  async getNearbyGems(center: LatLng, radius: number, limit?: number): Promise<Gem[]> {
     return this.repo.nearby(center, radius, limit);
+  }
+
+  /**
+   * @param center point to search around.
+   * @param radius in metres.
+   * @returns the names of every Gem within `radius` of `center`, e.g. to find the comments near a user.
+   */
+  async getGemNamesNear(center: LatLng, radius: number): Promise<string[]> {
+    return this.repo.namesNear(center, radius);
   }
 
   /**
@@ -331,12 +344,49 @@ class GemService {
   }
 
   /**
+   * The most recently added Gems, newest first, each with its thumbnail URL (see `GemWithImage`). For the dashboard.
+   *
    * @param limit most Gems to return.
    * @param near if given, only Gems within `near.radius` metres of `near.center`.
-   * @returns the most recently added Gems, newest first.
+   * @returns the most recently added Gems, newest first, each with `imageUrl`.
+   * @throws the database error if loading the Gems fails (a failed photo only gives `imageUrl: null`).
    */
-  async getNewestGems(limit: number, near?: { center: LatLng; radius: number }): Promise<Gem[]> {
-    return this.repo.newest(limit, near);
+  async getNewestGemsWithImages(limit: number, near?: { center: LatLng; radius: number }): Promise<GemWithImage[]> {
+    return this.withImageUrls(await this.repo.newest(limit, near));
+  }
+
+  /**
+   * Gets the thumbnails of several Gems from Google, in parallel (at most `PHOTO_FETCH_CONCURRENCY` at once).
+   *
+   * @param stored the Gems and their stored photo names.
+   * @returns the Gems, in the same order, each with `imageUrl` set (`null` if it has no photo or getting it failed).
+   */
+  private async withImageUrls(stored: StoredGem[]): Promise<GemWithImage[]> {
+    return mapInBatches(stored, PHOTO_FETCH_CONCURRENCY, async ({ gem, photoName }) =>
+      Object.assign(gem, { imageUrl: await this.imageUrlOrNull(gem, photoName) }));
+  }
+
+  /**
+   * @param gem a stored Gem.
+   * @param stored its stored photo name, if any.
+   * @returns a short-lived thumbnail URL, or `null` if the Gem has no photo, no Google API key is set,
+   *   or anything failed (logged).
+   */
+  private async imageUrlOrNull(gem: Gem, stored: string | undefined): Promise<string | null> {
+    // Without an API key the Places client falls back to Application Default Credentials, which a dev
+    // machine or test run usually lacks; skip Google rather than fail every thumbnail. Deploys set the key.
+    if (!env.google_api_key) {
+      return null;
+    }
+
+    try {
+      return (await this.photoUriFrom(gem, stored, GEM_THUMBNAIL_WIDTH_PX)) ?? null;
+    } catch (err) {
+      // A list still loads without one Gem's photo; any other error fails the list.
+      if (!(err instanceof PlacesUnavailableError)) throw err;
+      logError(`Get Gem thumbnail failed for ${gem.name}`, err.cause ?? err);
+      return null;
+    }
   }
 
   /**
@@ -344,14 +394,29 @@ class GemService {
    * Uses the photo name stored with the Gem; if there is none, or Google no longer knows it,
    * finds the Gem's first photo on Google Places and stores its name for next time.
    *
-   * @param gem a stored Gem.
+   * @param name Gem name, `places/<place ID>`.
    * @param maxWidthPx largest width of the image, 1–`GEM_PHOTO_WIDTH_MAX_PX`.
-   * @returns the image URL, or `undefined` if Google has no photo of the place.
-   * @throws `PlacesUnavailableError` if Google Places fails.
+   * @returns the image URL (always `https` on a Google photo host), or `undefined` if Google has no photo of the place.
+   * @throws `NoSuchGemError` if there is no such Gem.
+   * @throws `PlacesUnavailableError` if Google Places fails, or gives a URL that is not on a Google photo host.
    * @throws the database error if reading or storing the photo name fails.
    */
-  async getPhotoUri(gem: Gem, maxWidthPx: number): Promise<string | undefined> {
-    const stored = await this.repo.getPhotoName(gem.name);
+  async getPhotoUri(name: string, maxWidthPx: number): Promise<string | undefined> {
+    const stored = await this.repo.getStored(name);
+    if (!stored) {
+      throw new NoSuchGemError();
+    }
+    return this.photoUriFrom(stored.gem, stored.photoName, maxWidthPx);
+  }
+
+  /**
+   * `getPhotoUri`, given the photo name already stored with the Gem.
+   *
+   * @param gem a stored Gem.
+   * @param stored its stored photo name, if any.
+   * @param maxWidthPx largest width of the image.
+   */
+  private async photoUriFrom(gem: Gem, stored: string | undefined, maxWidthPx: number): Promise<string | undefined> {
     if (stored !== undefined) {
       const uri = await this.photoMediaUri(stored, maxWidthPx);
       if (uri !== undefined) {
@@ -410,22 +475,34 @@ class GemService {
    * @param photoName Google Places photo resource name.
    * @param maxWidthPx largest width of the image.
    * @returns a short-lived URL of the image, or `undefined` if Google no longer knows the photo.
-   * @throws `PlacesUnavailableError` if Google Places fails.
+   * @throws `PlacesUnavailableError` if Google Places fails, or gives a URL that is not on a Google photo host.
    */
   private async photoMediaUri(photoName: string, maxWidthPx: number): Promise<string | undefined> {
+    let uri: string | undefined;
     try {
+      // skipHttpRedirect: Google answers with the image URL as JSON instead of redirecting to the bytes.
       const [media] = await this.gpClient.getPhotoMedia({
         name: `${photoName}/media`,
         maxWidthPx,
         skipHttpRedirect: true,
       });
-      return nonEmpty(media.photoUri);
+      uri = nonEmpty(media.photoUri);
     } catch (err) {
       if (isNoSuchPlaceError(err)) {
         return undefined;
       }
       throw new PlacesUnavailableError('Photo download failed.', { cause: err });
     }
+
+    if (uri === undefined) {
+      return undefined;
+    }
+    // Only ever hand clients Google's own image host, never an arbitrary URL.
+    const url = toGooglePhotoUrl(uri);
+    if (!url) {
+      throw new PlacesUnavailableError('Unexpected photo URL.', { cause: new Error(`Unexpected photo URL from Google Places: ${uri}`) });
+    }
+    return url.href;
   }
 }
 

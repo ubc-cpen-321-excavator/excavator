@@ -1,18 +1,7 @@
-import GemService, {
-  GemExistsError,
-  InvalidPlaceError,
-  InvalidPlaceTypeError,
-  MAX_ADD_DISTANCE_M,
-  MAX_PLACE_TYPES,
-  NoSuchGemError,
-  PlacesUnavailableError,
-  TooFarError,
-  gemNameFromPlaceId,
-  isValidGemName,
-  parsePlaceTypes,
-} from '../../src/services/gemService';
+import { MAX_PLACE_TYPES, gemNameFromPlaceId, isValidGemName, parsePlaceTypes } from '../../src/domain/gem';
+import { BadRequestError, GemExistsError, InvalidPlaceTypeError, NoSuchPlaceError, NoSuchGemError, PlacesUnavailableError, TooFarError } from '../../src/errors';
+import GemService, { MAX_ADD_DISTANCE_M } from '../../src/services/gemService';
 import { GemModel } from '../../src/models/gemModel';
-import { computeGemScore } from '../../src/utils/gemScore';
 
 jest.mock('../../src/models/gemModel', () => ({
   GemModel: {
@@ -96,7 +85,9 @@ describe('Mocked: GemService.addGem', () => {
     }]);
 
     const gem = await new GemService().addGem('places/abc', 'google-sub-123', AT_PLACE);
-    const expected = computeGemScore({ rating: 4.6, reviewCount: 120 });
+    // Computed by hand: R_adj = (120·4.6 + 15·3) / (120 + 15) = 4.4222, Q = 0.8556, N = 1 / (1 + 120/200) = 0.625,
+    // score = 100 · 0.8556^0.6 · 0.625^0.4 = 75.46 → 75.5
+    const expected = { score: 75.5, nicheness: 0.625 };
 
     expect(gem.name).toBe('places/abc');
     expect(gem.getScore()).toBe(expected.score);
@@ -146,7 +137,8 @@ describe('Mocked: GemService.addGem', () => {
     const doc = mockedGemModel.create.mock.calls[0][0] as Record<string, unknown>;
     expect(Object.values(doc)).not.toContain(undefined);
     expect(Object.keys(doc).sort()).toEqual(['addedBy', 'name', 'nicheness', 'place', 'score', 'scoreTime']);
-    expect(doc.score).toBe(computeGemScore({}).score);
+    // No reviews: R_adj = C = 3, Q = 0.5, N = 1, score = 100 · 0.5^0.6 = 65.98 → 66
+    expect(doc.score).toBe(66);
     expect(doc.place).toEqual({
       name: 'places/bare',
       displayName: 'places/bare',
@@ -196,9 +188,9 @@ describe('Mocked: GemService.addGem', () => {
   // Mocked behavior: none
   // Input: a name that is not `places/<place ID>`
   // Expected behavior: neither the DB nor Google Places is called
-  // Expected output: rejects with InvalidPlaceError
+  // Expected output: rejects with BadRequestError
   test('Malformed name', async () => {
-    await expect(new GemService().addGem('not a place', 'google-sub-123', AT_PLACE)).rejects.toBeInstanceOf(InvalidPlaceError);
+    await expect(new GemService().addGem('not a place', 'google-sub-123', AT_PLACE)).rejects.toBeInstanceOf(BadRequestError);
 
     expect(mockedGemModel.exists).not.toHaveBeenCalled();
     expect(mockGetPlace).not.toHaveBeenCalled();
@@ -208,12 +200,12 @@ describe('Mocked: GemService.addGem', () => {
   // Mocked behavior: GemModel.exists finds no gem; Google Places rejects with NOT_FOUND (5) or INVALID_ARGUMENT (3)
   // Input: a well-formed name of a place that does not exist
   // Expected behavior: nothing is written
-  // Expected output: rejects with InvalidPlaceError
+  // Expected output: rejects with NoSuchPlaceError
   test.each([5, 3])('Place does not exist (gRPC code %i)', async (code) => {
     mockedGemModel.exists.mockResolvedValue(null);
     mockGetPlace.mockRejectedValue(placesError(code));
 
-    await expect(new GemService().addGem('places/unknown', 'google-sub-123', AT_PLACE)).rejects.toBeInstanceOf(InvalidPlaceError);
+    await expect(new GemService().addGem('places/unknown', 'google-sub-123', AT_PLACE)).rejects.toBeInstanceOf(NoSuchPlaceError);
 
     expect(mockedGemModel.create).not.toHaveBeenCalled();
   });
@@ -221,12 +213,12 @@ describe('Mocked: GemService.addGem', () => {
   // Mocked behavior: GemModel.exists finds no gem; Google Places returns a place with no location
   // Input: a valid place name
   // Expected behavior: nothing is written
-  // Expected output: rejects with InvalidPlaceError
+  // Expected output: rejects with NoSuchPlaceError
   test('Google Places returns no location', async () => {
     mockedGemModel.exists.mockResolvedValue(null);
     mockGetPlace.mockResolvedValue([{ name: 'places/abc', location: null }]);
 
-    await expect(new GemService().addGem('places/abc', 'google-sub-123', AT_PLACE)).rejects.toBeInstanceOf(InvalidPlaceError);
+    await expect(new GemService().addGem('places/abc', 'google-sub-123', AT_PLACE)).rejects.toBeInstanceOf(NoSuchPlaceError);
 
     expect(mockedGemModel.create).not.toHaveBeenCalled();
   });
@@ -234,7 +226,7 @@ describe('Mocked: GemService.addGem', () => {
   // Mocked behavior: GemModel.exists finds no gem; Google Places rejects with UNAVAILABLE (14)
   // Input: a valid place name
   // Expected behavior: nothing is written; the error is not mistaken for a missing place
-  // Expected output: rejects with PlacesUnavailableError carrying the Places error, not InvalidPlaceError
+  // Expected output: rejects with PlacesUnavailableError carrying the Places error, not NoSuchPlaceError
   test('Google Places unavailable', async () => {
     mockedGemModel.exists.mockResolvedValue(null);
     const err = placesError(14);
@@ -435,61 +427,28 @@ const STORED_FOR_SCORING = {
   score: 1,
 };
 
-// Interface GemService.scoreGem
-describe('Mocked: GemService.scoreGem', () => {
-  // Mocked behavior: GemModel.findOne returns a stored gem with a rating and review count but an old score; updateOne succeeds
-  // Input: the gem's name
-  // Expected behavior: the score is recomputed from the stored inputs and only the score fields are written back
-  //                    with $set (no replace, so createdAt is kept); fields with no value are $unset
-  // Expected output: the new score
-  test('Stored gem', async () => {
-    mockedGemModel.findOne.mockReturnValue({ lean: () => Promise.resolve(STORED_FOR_SCORING) });
-    mockedGemModel.updateOne.mockResolvedValue({ acknowledged: true });
-    const expected = computeGemScore({ rating: 4.8, reviewCount: 60 });
-
-    await expect(new GemService().scoreGem('places/abc')).resolves.toBe(expected.score);
-
-    expect(mockedGemModel.replaceOne).not.toHaveBeenCalled();
-    expect(mockedGemModel.updateOne).toHaveBeenCalledWith(
-      { name: 'places/abc' },
-      {
-        $set: { score: expected.score, scoreTime: expect.any(Number), nicheness: expected.nicheness },
-        $unset: { ratingCount: 1, ratingAverage: 1 },
-      },
-    );
-  });
-
-  // Mocked behavior: GemModel.findOne finds nothing
-  // Input: an unknown gem's name
-  // Expected behavior: nothing is written
-  // Expected output: undefined
-  test('No such gem', async () => {
-    mockedGemModel.findOne.mockReturnValue({ lean: () => Promise.resolve(null) });
-
-    await expect(new GemService().scoreGem('places/unknown')).resolves.toBeUndefined();
-
-    expect(mockedGemModel.updateOne).not.toHaveBeenCalled();
-  });
-});
-
 // Interface GemService.applyAppRatings
 describe('Mocked: GemService.applyAppRatings', () => {
   // Mocked behavior: GemModel.findOne returns the stored gem; updateOne matches it
   // Input: 3 Excavator ratings averaging 5, from the rating with sequence number 4
   // Expected behavior: the totals, the score computed with them and the sequence number are stored with $set,
-  //                    only if no later rating's totals are stored; nothing $unset
+  //                    only if no later rating's totals are stored; no credibility weighting was given, so the
+  //                    stored one is $unset
   // Expected output: the Gem, with ratingCount 3, ratingAverage 5 and a higher score than without them
   test('New totals', async () => {
     mockedGemModel.findOne.mockReturnValue({ lean: () => Promise.resolve(STORED_FOR_SCORING) });
     mockedGemModel.updateOne.mockResolvedValue({ acknowledged: true, matchedCount: 1 });
-    const expected = computeGemScore({ rating: 4.8, reviewCount: 60, appRating: 5, appRatingCount: 3 });
+    // Computed by hand: R_adj = (60·4.8 + 3·5 + 15·3) / (60 + 3 + 15) = 348/78 = 4.4615, Q = 0.8654,
+    // N = 1 / (1 + 60/200) = 1/1.3 = 0.7692, score = 100 · 0.8654^0.6 · 0.7692^0.4 = 82.55 → 82.6.
+    // Without the Excavator ratings: R_adj = (288 + 45) / 75 = 4.44, Q = 0.86, score = 82.25 → 82.2.
+    const expected = { score: 82.6, nicheness: 1 / 1.3 };
 
     const gem = await new GemService().applyAppRatings('places/abc', 3, 5, 4);
 
     expect(gem.getRatingCount()).toBe(3);
     expect(gem.getRatingAverage()).toBe(5);
     expect(gem.getScore()).toBe(expected.score);
-    expect(expected.score).toBeGreaterThan(computeGemScore({ rating: 4.8, reviewCount: 60 }).score);
+    expect(expected.score).toBeGreaterThan(82.2);
     expect(mockedGemModel.updateOne).toHaveBeenCalledWith(
       { name: 'places/abc', $or: [{ ratingSeqApplied: { $lt: 4 } }, { ratingSeqApplied: { $exists: false } }] },
       {
@@ -497,8 +456,46 @@ describe('Mocked: GemService.applyAppRatings', () => {
           score: expected.score, scoreTime: expect.any(Number), nicheness: expected.nicheness,
           ratingCount: 3, ratingAverage: 5, ratingSeqApplied: 4,
         },
+        // No credibility weighting was given, so any stored one is removed: the score used the plain totals.
+        $unset: { credibleRatingAverage: 1, credibleRatingWeight: 1 },
       },
     );
+  });
+
+  // Mocked behavior: GemModel.findOne returns the stored gem; updateOne matches it
+  // Input: the same 3 ratings averaging 5, but their raters have low credibility: weighted, they count as 0.3
+  // Expected behavior: the score uses the weighted ratings; the plain totals are stored for display, and the
+  //                    weighted ones with them
+  // Expected output: ratingCount 3 and ratingAverage 5, but a score of 82.3 instead of 82.6
+  test('Credibility-weighted totals', async () => {
+    mockedGemModel.findOne.mockReturnValue({ lean: () => Promise.resolve(STORED_FOR_SCORING) });
+    mockedGemModel.updateOne.mockResolvedValue({ acknowledged: true, matchedCount: 1 });
+    // Computed by hand: R_adj = (60·4.8 + 0.3·5 + 15·3) / (60 + 0.3 + 15) = 334.5/75.3 = 4.4422, Q = 0.8606,
+    // N = 0.7692, score = 100 · 0.8606^0.6 · 0.7692^0.4 = 82.28 → 82.3 (82.6 with the plain 3 ratings).
+    const expected = { score: 82.3 };
+
+    const gem = await new GemService().applyAppRatings('places/abc', 3, 5, 4, { average: 5, weight: 0.3 });
+
+    expect(gem.getRatingCount()).toBe(3);
+    expect(gem.getRatingAverage()).toBe(5);
+    expect(gem.getCredibleRating()).toEqual({ average: 5, weight: 0.3 });
+    expect(gem.getScore()).toBe(expected.score);
+    expect(mockedGemModel.updateOne.mock.calls[0][1]).toEqual({
+      $set: expect.objectContaining({
+        score: expected.score, ratingCount: 3, ratingAverage: 5, credibleRatingAverage: 5, credibleRatingWeight: 0.3,
+      }) as unknown,
+    });
+  });
+
+  // Mocked behavior: a stored Gem has credibility-weighted totals
+  // Input: GemService.getGem
+  // Expected output: the Gem carries them
+  test('Weighted totals read back', async () => {
+    mockedGemModel.findOne.mockReturnValue({ lean: () => Promise.resolve({ ...STORED_FOR_SCORING, credibleRatingAverage: 4, credibleRatingWeight: 2.5 }) });
+
+    const gem = await new GemService().getGem('places/abc');
+
+    expect(gem?.getCredibleRating()).toEqual({ average: 4, weight: 2.5 });
   });
 
   // Mocked behavior: a later rating's totals (2 ratings averaging 3) are already stored, so updateOne matches nothing
@@ -660,7 +657,7 @@ describe('Mocked: GemService list queries', () => {
   test('Newest gems', async () => {
     const { sort, limit } = mockFindChain();
 
-    await new GemService().getNewestGems(3);
+    await new GemService().getNewestGemsWithImages(3);
 
     expect(mockedGemModel.find).toHaveBeenCalledWith({});
     expect(sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
@@ -674,7 +671,7 @@ describe('Mocked: GemService list queries', () => {
   test('Newest gems near a point', async () => {
     const { sort } = mockFindChain();
 
-    await new GemService().getNewestGems(3, { center: { latitude: 49.26, longitude: -123.25 }, radius: 6378.1 });
+    await new GemService().getNewestGemsWithImages(3, { center: { latitude: 49.26, longitude: -123.25 }, radius: 6378.1 });
 
     expect(mockedGemModel.find).toHaveBeenCalledWith({
       'place.location': { $geoWithin: { $centerSphere: [[-123.25, 49.26], 0.001] } },

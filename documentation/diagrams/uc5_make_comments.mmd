@@ -1,57 +1,83 @@
 sequenceDiagram
   actor U as User
   participant F as :Frontend
-  participant G as :Gems
+  participant S as :Social
   participant US as :Users
+  participant G as :Gems
   participant DB as :Database
+  participant LF as :Live Feed
+  participant OF as :Frontend (other users)
 
   U->>F: open the comments of gem places/{pk}
-  F->>+G: GET /gem/{pk}/comments
-  G->>+DB: does gem places/{pk} exist
-  DB-->>-G: yes, no, or an error
-  opt gem exists
-    G->>+DB: find the gem's comments, oldest first
-    DB-->>-G: comments, or an error
+  F->>+S: GET /gem/{pk}/comments + login token
+  S->>+US: reqJwt(req)
+  US-->>-S: req.user (token valid and the user exists), or 401
+  opt signed in
+    S->>+US: currentUser(req)
+    US-->>-S: the user (to mark which comments they wrote)
+    S->>+G: hasGem(places/{pk})
+    G->>+DB: does gem places/{pk} exist
+    DB-->>-G: yes, no, or an error
+    G-->>-S: true, false, or an error
+    opt true
+      S->>+DB: find the gem's comments, newest first
+      DB-->>-S: comments, or an error
+    end
   end
-  G-->>-F: 200 [comments], 404 "No such Gem.", or 500 "Get comments failed."
+  S-->>-F: 200 [comments], 401 (login invalid or expired), 404 "No such Gem.", or 500 "Get comments failed."
   alt 200 with comments
-    F-->>U: the comments, oldest first
+    F-->>U: the comments, newest first
   else 200 with no comments
-    F-->>U: "No comments yet, be the first"
+    F-->>U: "No comments yet!"
+  else 401 login expired
+    F-->>U: back to the sign-in screen
   else 404 gem deleted
-    F-->>U: "This gem is no longer available"
+    F-->>U: "Error fetching comments" and "No such Gem.", in place of the comments
   else 500 database error
-    F-->>U: "Couldn't load comments", with a retry option
+    F-->>U: "Error fetching comments" and "Get comments failed.", in place of the comments
   end
 
   U->>F: type comment C
   F->>F: check C
   alt C is empty or only spaces
-    F-->>U: the "Post" button stays disabled
-  else C is longer than 1000 characters
-    F-->>U: "Comments can be at most 1000 characters", text kept
+    F-->>U: the "Send Comment" button stays disabled
+  else C is longer than 256 characters
+    F-->>U: the comment field stops at 256 characters
   else C is valid
     U->>F: tap "Post"
-    F->>+G: POST /gem/{pk}/comments { body: C } + login token
-    G->>+US: check the login token
-    US-->>-G: the user, or invalid
-    opt token valid
+    F->>+S: POST /gem/{pk}/comments { body: C } + login token
+    S->>+US: reqJwt(req)
+    US-->>-S: req.user (token valid and the user exists), or 401
+    opt signed in
+      S->>+US: currentUser(req)
+      US-->>-S: the user and their display name
+      S->>+G: hasGem(places/{pk})
       G->>+DB: does gem places/{pk} exist
       DB-->>-G: yes, no, or an error
-      opt gem exists
-        G->>+DB: store the comment C, with the user and their name
-        DB-->>-G: stored comment, or an error
+      G-->>-S: true, false, or an error
+      opt true
+        S->>+DB: store the comment C, with the user and their name
+        DB-->>-S: stored comment, or an error
+        opt stored
+          S->>+G: getGem(places/{pk})
+          G->>+DB: find gem places/{pk}
+          DB-->>-G: the gem
+          G-->>-S: the gem (with its location)
+          S->>+LF: publishCommentAdded(gem, comment)
+          LF-)OF: comment.added (to each app whose area contains the gem)
+          LF-->>-S: number of apps it was sent to
+        end
       end
     end
-    G-->>-F: 201 comment, 401 (login invalid or expired), 404 "No such Gem.", or 500 "Add comment failed."
+    S-->>-F: 201 comment, 401 (login invalid or expired), 404 "No such Gem.", or 500 "Add comment failed."
     alt 201 comment
-      F-->>U: the comment at the bottom of the list, with the user's name
+      F-->>U: the comment at the top of the list, with the user's name
     else 401 login expired
       F-->>U: back to the sign-in screen
     else 404 gem deleted
-      F-->>U: "This gem is no longer available", the comment is not posted
+      F-->>U: "Error: No such Gem.", the comment is not posted
     else 500 database error
-      F-->>U: "Couldn't post your comment, try again", text kept
+      F-->>U: "Error: Add comment failed.", the comment is not posted
     end
   end
-  Note over U,DB: If the server can't be reached, the Frontend shows "No connection, try again"
+  Note over U,OF: If the server can't be reached, the Frontend shows "Please check your network connection" in place of the server's message

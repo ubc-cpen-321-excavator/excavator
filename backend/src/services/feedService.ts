@@ -1,5 +1,6 @@
-import type { Gem } from "./gemService";
+import type { Gem } from "../domain/gem";
 import { distanceMeters, type LatLng } from "../utils/geo";
+import { logError } from "../utils/log";
 
 /** Default and largest radius a client can subscribe to, in metres. */
 export const FEED_RADIUS_DEFAULT_M = 5_000;
@@ -11,7 +12,7 @@ export interface FeedClient {
   send(data: string): void;
 }
 
-/** Where a client wants to hear about new Gems. */
+/** Where a client wants to hear about. */
 export interface FeedSubscription {
   center: LatLng;
   /** In metres. */
@@ -28,10 +29,11 @@ export interface GemMessage {
 }
 
 /**
- * The live feed: keeps who is listening where, and pushes new and changed Gems to everyone in range.
- * Knows nothing about WebSockets or the database, so it can be tested on its own.
+ * Keeps who is listening where, and pushes a message to every client whose area contains a point.
+ * Each live feed (new Gems, new comments) is one of these; it knows nothing about WebSockets or the
+ * database, so it can be tested on its own.
  */
-class FeedService {
+export class AreaFeed {
   private subscriptions: Map<FeedClient, FeedSubscription> = new Map<FeedClient, FeedSubscription>();
 
   /**
@@ -62,6 +64,49 @@ class FeedService {
   }
 
   /**
+   * Sends a message to every client whose subscription contains `location`.
+   * A client that fails to receive it is unsubscribed; the others still get it.
+   *
+   * @param location where the message is about, e.g. a Gem's place.
+   * @param message sent as JSON.
+   * @returns how many clients it was sent to.
+   */
+  protected publishAt(location: LatLng, message: object): number {
+    const data = JSON.stringify(message);
+
+    let sent = 0;
+    for (const [client, { center, radius }] of [...this.subscriptions]) {
+      if (distanceMeters(center, location) > radius) {
+        continue;
+      }
+
+      try {
+        client.send(data);
+        sent++;
+      } catch (err) {
+        // Whatever a broken socket throws, it shouldn't stop the others from getting the message.
+        logError('Live feed send failed, dropping the client', err);
+        this.subscriptions.delete(client);
+      }
+    }
+
+    return sent;
+  }
+}
+
+/**
+ * @param gem a Gem.
+ * @returns where its place is.
+ */
+export function gemLocation(gem: Gem): LatLng {
+  return { latitude: gem.place.latitude, longitude: gem.place.longitude };
+}
+
+/**
+ * The live feed of Gems: pushes new and changed Gems to everyone in range.
+ */
+class FeedService extends AreaFeed {
+  /**
    * Pushes a new Gem to every client whose subscription contains it.
    * A client that fails to receive it is unsubscribed; the others still get it.
    *
@@ -84,32 +129,11 @@ class FeedService {
   }
 
   /**
-   * Sends a message about a Gem to every client in range of it.
-   *
    * @param message the message; its Gem's location decides who gets it.
    * @returns how many clients it was sent to.
    */
   private publish(message: GemMessage): number {
-    const { gem } = message;
-    const data = JSON.stringify(message);
-    const location = { latitude: gem.place.latitude, longitude: gem.place.longitude };
-
-    let sent = 0;
-    for (const [client, { center, radius }] of [...this.subscriptions]) {
-      if (distanceMeters(center, location) > radius) {
-        continue;
-      }
-
-      try {
-        client.send(data);
-        sent++;
-      } catch {
-        // A broken connection shouldn't stop the others from getting the Gem.
-        this.subscriptions.delete(client);
-      }
-    }
-
-    return sent;
+    return this.publishAt(gemLocation(message.gem), message);
   }
 }
 

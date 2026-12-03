@@ -1,12 +1,14 @@
+import { isValidStars } from "../domain/rating";
 import express, { type Request, type Response } from "express";
-import { currentUser } from "../services/authService";
-import GemService, { NoSuchGemError, gemNameFromPlaceId } from "../services/gemService";
-import RatingService, { isValidStars } from "../services/ratingService";
+import { currentUser } from "../services/userService";
+import type GemService from "../services/gemService";
+import RatingService from "../services/ratingService";
 import type { ParamsDictionary } from "express-serve-static-core";
+import { InvalidStarsError, NotFoundError } from "../errors";
 import { asyncHandler, methodNotAllowed } from "../utils/http";
-import { logError } from "../utils/log";
-import { authService } from "./authController";
-import { feedService } from "./feedController";
+import { userService } from "./userController";
+import { feedService, publishSafely } from "./feedController";
+import { bodyOf, gemNameParam } from "./requestParams";
 
 /** Route parameters inherited from the parent route `/gem/:pk`; `pk` is the Gem's place ID. */
 interface GemParams extends ParamsDictionary {
@@ -24,7 +26,7 @@ export function createRatingRouter(gemService: GemService): express.Router {
   const ratingRouter = express.Router({ mergeParams: true });
   const ratingService = new RatingService(gemService);
 
-  ratingRouter.use(authService.reqJwt);
+  ratingRouter.use(userService.reqJwt);
 
   /**
    * GET /gem/:pk/rating
@@ -37,29 +39,11 @@ export function createRatingRouter(gemService: GemService): express.Router {
    * - 500 `{ message: 'Get rating failed.' }`: database error.
    */
   ratingRouter.get('/', asyncHandler(async (req: Request<GemParams>, res: Response) => {
-    const gem = gemNameFromPlaceId(req.params.pk);
-    if (!gem) {
-      res.status(400).json({ message: 'Invalid Gem ID.' });
-      return;
-    }
-
-    try {
-      const stars = await ratingService.getRating(currentUser(req).id, gem);
-      if (stars === undefined) {
-        res.status(404).json({ message: 'No rating.' });
-        return;
-      }
-      res.json({ stars });
-    } catch (err) {
-      if (err instanceof NoSuchGemError) {
-        res.status(404).json({ message: 'No such Gem.' });
-        return;
-      }
-
-      logError('Get rating failed', err);
-      res.status(500).json({ message: 'Get rating failed.' });
-    }
-  }));
+    const gem = gemNameParam(req.params.pk);
+    const stars = await ratingService.getRating(currentUser(req).id, gem);
+    if (stars === undefined) throw new NotFoundError('No rating.');
+    res.json({ stars });
+  }, 'Get rating failed.'));
 
   /**
    * PUT /gem/:pk/rating with JSON body `{ stars }`
@@ -68,45 +52,20 @@ export function createRatingRouter(gemService: GemService): express.Router {
    * earlier one. The Gem's GemScore is recomputed, and the updated Gem is pushed to live-feed
    * clients near it as `{ type: 'gem.updated', gem }`.
    * - 200 `{ stars, gem }`: `gem` with its new `ratingCount`, `ratingAverage` and `score`.
-   * - 400 `{ message: 'Invalid Gem ID.' }` or `{ message: 'Invalid stars.' }`: `stars` is not a whole number from 1 to 5.
+   * - 400 `{ message: 'Invalid Gem ID.' }` or `{ message: 'Invalid stars.' }`: `stars` is not a number divisible by 0.5 between 1 and 5.
    * - 401 `{ message }`: not signed in.
    * - 404 `{ message: 'No such Gem.' }`: nothing is stored.
    * - 500 `{ message: 'Rate Gem failed.' }`: database error.
    */
   ratingRouter.put('/', asyncHandler(async (req: Request<GemParams>, res: Response) => {
-    const gem = gemNameFromPlaceId(req.params.pk);
-    if (!gem) {
-      res.status(400).json({ message: 'Invalid Gem ID.' });
-      return;
-    }
+    const gem = gemNameParam(req.params.pk);
+    const { stars } = bodyOf(req);
+    if (!isValidStars(stars)) throw new InvalidStarsError();
 
-    const { stars } = (req.body ?? {}) as { stars?: unknown };
-    if (!isValidStars(stars)) {
-      res.status(400).json({ message: 'Invalid stars.' });
-      return;
-    }
-
-    try {
-      const updated = await ratingService.rate(currentUser(req).id, gem, stars);
-
-      // The rating is stored either way, so a feed failure must not fail the request.
-      try {
-        feedService.publishGemUpdated(updated);
-      } catch (err) {
-        logError('Live feed publish failed', err);
-      }
-
-      res.json({ stars, gem: updated });
-    } catch (err) {
-      if (err instanceof NoSuchGemError) {
-        res.status(404).json({ message: 'No such Gem.' });
-        return;
-      }
-
-      logError('Rate Gem failed', err);
-      res.status(500).json({ message: 'Rate Gem failed.' });
-    }
-  }));
+    const updated = await ratingService.rate(currentUser(req).id, gem, stars);
+    publishSafely(() => { feedService.publishGemUpdated(updated); });
+    res.json({ stars, gem: updated });
+  }, 'Rate Gem failed.'));
 
   ratingRouter.all('/', methodNotAllowed(['GET', 'PUT']));
 

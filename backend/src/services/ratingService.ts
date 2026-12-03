@@ -1,36 +1,31 @@
-import { MAX_STARS, MIN_STARS, RatingModel } from "../models/ratingModel";
-import GemService, { NoSuchGemError, type Gem } from "./gemService";
+import { type Gem } from "../domain/gem";
+import { isValidStars } from "../domain/rating";
+import { RatingRepository } from "../repositories/ratingRepository";
+import { computeCredibility, weightedRating } from "../domain/credibility";
+import { mapInBatches } from "../utils/async";
+import { InvalidStarsError, NoSuchGemError } from "../errors";
+import GemService from "./gemService";
 
-/**
- * Checks a rating a user wants to give.
- *
- * @param stars value to check, usually taken straight from a request.
- * @returns `true` if it is a whole number from 1 to 5.
- */
-export function isValidStars(stars: unknown): stars is number {
-  return typeof stars === 'number' && Number.isInteger(stars) && stars >= MIN_STARS && stars <= MAX_STARS;
-}
+/** Most Gems `updateCredibility` rescores at once. */
+const RESCORE_CONCURRENCY = 10;
 
-/** Thrown when `stars` fails `isValidStars`. The client's fault (400). */
-export class InvalidStarsError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'InvalidStarsError';
-  }
-}
-
-/** A Gem's Excavator ratings, summed up. */
-export interface RatingTotals {
-  count: number;
-  /** 1–5; `undefined` when `count` is 0. */
-  average: number | undefined;
+/** What `RatingService.updateCredibility` did. */
+export interface CredibilityUpdate {
+  /** Raters whose credibility was computed. */
+  users: number;
+  /** Gems rescored. */
+  gems: number;
+  /** Iterations the credibility computation took. */
+  iterations: number;
+  /** `false` if it stopped at the iteration limit before settling. */
+  converged: boolean;
 }
 
 /**
  * Gives and reads users' ratings of Gems, and keeps each Gem's GemScore up to date with them.
  */
 class RatingService {
-  private repo: RatingRepo = new RatingRepo();
+  private repo: RatingRepository = new RatingRepository();
   private gemService: GemService;
 
   /**
@@ -57,18 +52,67 @@ class RatingService {
    */
   async rate(userId: string, gem: string, stars: number): Promise<Gem> {
     if (!isValidStars(stars)) {
-      throw new InvalidStarsError('Invalid stars.');
+      throw new InvalidStarsError();
     }
     if (!(await this.gemService.hasGem(gem))) {
-      throw new NoSuchGemError('No such Gem.');
+      throw new NoSuchGemError();
     }
 
     await this.repo.set(gem, userId, stars);
-    // Must come after the rating is stored and before the recount; see GemService.applyAppRatings.
-    const ratingSeq = await this.gemService.nextRatingSeq(gem);
-    const { count, average } = await this.repo.totals(gem);
+    return this.rescore(gem, new Date());
+  }
 
-    return this.gemService.applyAppRatings(gem, count, average, ratingSeq);
+  /**
+   * Recounts a Gem's ratings and stores its new totals and GemScore. The GemScore counts each rating by
+   * its rater's stored credibility and its age (see `domain/credibility.ts`); the totals it stores for
+   * display (`ratingCount`, `ratingAverage`) are plain.
+   *
+   * @param gem Gem name, `places/<place ID>`.
+   * @param now the current time, for the ratings' time decay.
+   * @returns the Gem as stored.
+   * @throws `NoSuchGemError` if there is no such Gem.
+   * @throws the database error.
+   */
+  async rescore(gem: string, now: Date): Promise<Gem> {
+    // Must come before the recount; see GemService.applyAppRatings.
+    const ratingSeq = await this.gemService.nextRatingSeq(gem);
+    const ratings = await this.repo.ratingsOf(gem);
+    const credibility = await this.repo.credibilityOf(ratings.map(r => r.user));
+
+    const count = ratings.length;
+    const average = count > 0 ? ratings.reduce((sum, r) => sum + r.stars, 0) / count : undefined;
+    const credible = weightedRating(ratings, credibility, now);
+
+    return this.gemService.applyAppRatings(gem, count, average, ratingSeq, credible);
+  }
+
+  /**
+   * Recomputes every rater's credibility from all ratings (see `domain/credibility.ts`), stores it, then
+   * rescores every rated Gem with the new credibilities. Run periodically: a rating changes the credibility
+   * of everyone who rated the same Gems, so it isn't recomputed on each rating.
+   *
+   * @param now the current time, for the ratings' time decay.
+   * @returns how many users and Gems were updated, and how the iteration went.
+   * @throws the database error.
+   */
+  async updateCredibility(now: Date): Promise<CredibilityUpdate> {
+    const ratings = await this.repo.allRatings();
+    const { credibility, iterations, converged } = computeCredibility(ratings, now);
+    await this.repo.saveCredibility(credibility);
+
+    // Rescored a batch at a time, in parallel, without flooding the database.
+    const rescored = await mapInBatches([...new Set(ratings.map(r => r.gem))], RESCORE_CONCURRENCY, async gem => {
+      try {
+        await this.rescore(gem, now);
+        return true;
+      } catch (err) {
+        // A Gem deleted since its ratings were read has nothing to rescore.
+        if (!(err instanceof NoSuchGemError)) throw err;
+        return false;
+      }
+    });
+
+    return { users: credibility.size, gems: rescored.filter(Boolean).length, iterations, converged };
   }
 
   /**
@@ -82,43 +126,9 @@ class RatingService {
    */
   async getRating(userId: string, gem: string): Promise<number | undefined> {
     if (!(await this.gemService.hasGem(gem))) {
-      throw new NoSuchGemError('No such Gem.');
+      throw new NoSuchGemError();
     }
-
     return this.repo.get(gem, userId);
-  }
-}
-
-/**
- * Stores ratings in the `ratings` collection. Does no validation; `RatingService` does that.
- */
-class RatingRepo {
-
-  /**
-   * Stores a user's rating of a Gem, replacing their earlier one. Atomic, so it never makes two.
-   */
-  async set(gem: string, userId: string, stars: number): Promise<void> {
-    await RatingModel.updateOne({ gem, user: userId }, { $set: { stars } }, { upsert: true });
-  }
-
-  /**
-   * @returns the user's stars for the Gem, or `undefined` if they haven't rated it.
-   */
-  async get(gem: string, userId: string): Promise<number | undefined> {
-    const doc = await RatingModel.findOne({ gem, user: userId }).lean<{ stars: number }>();
-    return doc?.stars;
-  }
-
-  /**
-   * @returns how many ratings the Gem has and their average, computed by MongoDB from all of them.
-   */
-  async totals(gem: string): Promise<RatingTotals> {
-    const [row] = await RatingModel.aggregate<{ count: number; average: number }>([
-      { $match: { gem } },
-      { $group: { _id: null, count: { $sum: 1 }, average: { $avg: '$stars' } } },
-    ]);
-
-    return row ? { count: row.count, average: row.average } : { count: 0, average: undefined };
   }
 }
 

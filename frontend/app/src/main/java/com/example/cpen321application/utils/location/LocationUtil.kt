@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Location
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.example.cpen321application.utils.permissions.LocationAccess
@@ -18,6 +19,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -41,6 +43,17 @@ data class Coordinates(
     val latitude: Double,
     val longitude: Double
 )
+
+/** The distance to [other] in metres. */
+fun Coordinates.distanceTo(other: Coordinates): Float {
+    val out = FloatArray(1)
+    Location.distanceBetween(latitude, longitude, other.latitude, other.longitude, out)
+    return out[0]
+}
+
+/** The first location, then only those at least [minMoveM] metres from the last one passed on. */
+fun Flow<Coordinates>.onMove(minMoveM: Float): Flow<Coordinates> =
+    distinctUntilChanged { old, new -> old.distanceTo(new) < minMoveM }
 
 /**
  * Hilt-provided singleton that streams the user's coordinates.

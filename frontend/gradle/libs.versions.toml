@@ -17,6 +17,7 @@ ksp = "2.1.21-2.0.2"
 hilt = "2.58"
 kotlin = "2.1.21"
 hiltNavigationCompose = "1.2.0"
+loggingInterceptor = "5.1.0"
 mapsCompose = "6.7.2"
 
 
@@ -44,6 +45,8 @@ appcompat = "1.6.1"
 material = "1.10.0"
 material3 = "1.4.0"
 playServicesLocation = "21.3.0"
+coil = "3.3.0"
+animation = "1.10.0"
 
 
 [libraries]
@@ -64,6 +67,7 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+logging-interceptor = { module = "com.squareup.okhttp3:logging-interceptor", version.ref = "loggingInterceptor" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 hilt-compiler = { group = "com.google.dagger", name = "hilt-compiler", version.ref = "hilt" }
 hilt-android = { group = "com.google.dagger", name="hilt-android", version.ref = "hilt" }
@@ -74,6 +78,9 @@ retrofit = { group = "com.squareup.retrofit2",name = "retrofit", version.ref = "
 retrofit-gson = {group = "com.squareup.retrofit2", name="converter-gson", version.ref = "retrofit"}
 androidx-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
+coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
+coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
+androidx-compose-animation = { group = "androidx.compose.animation", name = "animation", version.ref = "animation" }
 
 
 

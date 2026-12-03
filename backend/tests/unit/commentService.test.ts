@@ -1,4 +1,6 @@
-import CommentService, { InvalidCommentError, NoSuchGemError, isValidCommentBody } from '../../src/services/commentService';
+import { isValidCommentBody } from '../../src/domain/comment';
+import { InvalidCommentError, NoSuchGemError } from '../../src/errors';
+import CommentService from '../../src/services/commentService';
 import type GemService from '../../src/services/gemService';
 import { CommentModel } from '../../src/models/commentModel';
 
@@ -34,15 +36,15 @@ beforeEach(() => {
 
 // Interface isValidCommentBody
 describe('isValidCommentBody', () => {
-  // Input: bodies of 1–1000 characters after trimming, incl. newlines, tabs, non-ASCII and emoji
+  // Input: bodies of 1–256 characters after trimming, incl. newlines, tabs, non-ASCII and emoji
   // Expected output: true
-  test.each(['Great view!', '  padded  ', 'x', 'a'.repeat(1000), 'line one\nline two', 'tab\there', '景色がいい 💎'])('Valid: %p', (body) => {
+  test.each(['Great view!', '  padded  ', 'x', 'a'.repeat(256), 'line one\nline two', 'tab\there', '景色がいい 💎'])('Valid: %p', (body) => {
     expect(isValidCommentBody(body)).toBe(true);
   });
 
   // Input: non-strings, empty or whitespace-only, too long, or with other control characters
   // Expected output: false
-  test.each([undefined, null, 37, {}, ['hi'], '', '  \n\t ', 'a'.repeat(1001), 'bell\u0007', 'nul\u0000'])('Invalid: %p', (body) => {
+  test.each([undefined, null, 37, {}, ['hi'], '', '  \n\t ', 'a'.repeat(257), 'bell\u0007', 'nul\u0000'])('Invalid: %p', (body) => {
     expect(isValidCommentBody(body)).toBe(false);
   });
 });
@@ -64,8 +66,8 @@ describe('Mocked: CommentService.addComment', () => {
     expect(comment.body).toBe('Great view!');
     expect(comment.id).toEqual(expect.any(String));
     expect(mockedCommentModel.create).toHaveBeenCalledTimes(1);
-    expect(mockedCommentModel.create).toHaveBeenCalledWith({ gem: 'places/abc', commentId: comment.id, body: 'Great view!' });
-    expect(JSON.parse(JSON.stringify(comment))).toEqual({ id: comment.id, body: 'Great view!' });
+    expect(mockedCommentModel.create).toHaveBeenCalledWith({ gem: 'places/abc', commentId: comment.id, body: 'Great view!', createdAt: comment.createdAt });
+    expect(JSON.parse(JSON.stringify(comment))).toEqual({ id: comment.id, body: 'Great view!', dateAdded: comment.createdAt.toISOString().slice(0, 10) });
   });
 
   // Mocked behavior: the Gem exists; CommentModel.create succeeds
@@ -123,22 +125,22 @@ describe('Mocked: CommentService.addComment', () => {
 describe('Mocked: CommentService.getComments', () => {
   // Mocked behavior: the Gem exists; CommentModel.find returns two stored comments
   // Input: a stored Gem's name
-  // Expected behavior: only that Gem's comments are queried, oldest first
-  // Expected output: the Comments, in the order stored
+  // Expected behavior: only that Gem's comments are queried, newest first
+  // Expected output: the Comments, in the order read, with their dates
   test('Gem with comments', async () => {
     const { service } = serviceWithGem(true);
     const sort = mockFind(Promise.resolve([
-      { gem: 'places/abc', commentId: 'c1', body: 'first' },
-      { gem: 'places/abc', commentId: 'c2', body: 'second' },
+      { gem: 'places/abc', commentId: 'c2', body: 'second', createdAt: new Date('2026-12-01T11:00:00Z') },
+      { gem: 'places/abc', commentId: 'c1', body: 'first', createdAt: new Date('2026-12-01T10:00:00Z') },
     ]));
 
     const comments = await service.getComments('places/abc');
 
     expect(mockedCommentModel.find).toHaveBeenCalledWith({ gem: 'places/abc' });
-    expect(sort).toHaveBeenCalledWith({ createdAt: 1, _id: 1 });
-    expect(comments.map(c => [c.gem, c.id, c.body])).toEqual([
-      ['places/abc', 'c1', 'first'],
-      ['places/abc', 'c2', 'second'],
+    expect(sort).toHaveBeenCalledWith({ createdAt: -1, _id: -1 });
+    expect(comments.map(c => [c.gem, c.id, c.body, c.createdAt.toISOString()])).toEqual([
+      ['places/abc', 'c2', 'second', '2026-12-01T11:00:00.000Z'],
+      ['places/abc', 'c1', 'first', '2026-12-01T10:00:00.000Z'],
     ]);
   });
 

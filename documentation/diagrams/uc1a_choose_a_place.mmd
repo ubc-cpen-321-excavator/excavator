@@ -8,7 +8,7 @@ sequenceDiagram
   U->>F: tap "Add gem"
   F->>F: get the device's location (asks for permission if needed)
   alt location permission denied
-    F-->>U: dialog: location is needed to add a gem
+    F-->>U: dialog "Location is required", with "Try again" and "Close app"
   else location available
     U->>F: select type filters T (optional)
     F->>+G: GET /place/nearby (location, types T)
@@ -24,13 +24,13 @@ sequenceDiagram
       U->>F: pick place places/{id}
       Note over U,F: continues in the second diagram with places/{id}
     else 200 with no places
-      F-->>U: "No places found within 200 m"
+      F-->>U: "No gem candidates found! Check back later", with "Ok"
     else 400 unknown type
-      F-->>U: "Unknown filter, try another"
+      F-->>U: "Invalid place type.", with "Ok"
     else 502 Google unavailable
-      F-->>U: "Can't reach Google right now, try again later"
+      F-->>U: "Google Places unavailable.", with "Ok"
     else 500 database error
-      F-->>U: "Couldn't load nearby places, try again"
+      F-->>U: "Nearby search failed.", with "Ok"
     end
   end
-  Note over U,DB: If the server can't be reached, the Frontend shows "No connection, try again"
+  Note over U,DB: If the server can't be reached, the Frontend shows "Please check your network connection" in place of the server's message

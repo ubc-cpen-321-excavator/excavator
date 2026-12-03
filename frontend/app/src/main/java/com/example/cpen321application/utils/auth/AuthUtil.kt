@@ -7,9 +7,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.credentials.exceptions.GetCredentialCustomException
 import androidx.credentials.exceptions.GetCredentialException
-import androidx.credentials.exceptions.NoCredentialException
 import com.example.cpen321application.BuildConfig
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -47,62 +45,51 @@ class AuthUtil {
 
     }
 
+    /**
+     * Asks Credential Manager for the user's Google account and keeps its ID token in [idToken].
+     * On failure, tells the user why with a Toast and leaves [idToken] null.
+     *
+     * @return the failure, or null if signed in with Google.
+     */
     suspend fun signIn(context: Context): Exception? {
         val credentialManager = CredentialManager.create(context)
-        val failureMessage = "Sign in failed!"
 
-        val TAG = "SIGNIN ACTIVITY:"
-
-        //using delay() here helps prevent NoCredentialException when the BottomSheet Flow is triggered
-        //on the initial running of our app
-        delay(250.milliseconds)
+        // Asking straight away on the first launch can fail with NoCredentialException before the
+        // bottom sheet is ready.
+        delay(FIRST_REQUEST_DELAY)
 
         return try {
-            // The getCredential is called to request a credential from Credential Manager.
-            val result = credentialManager.getCredential(
-                request = credentialRequest,
-                context = context,
-            )
-            Log.i(TAG, result.toString())
-
-            val credential = result.credential
-            if (credential is CustomCredential &&
-                credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credential.data)
-
-                idToken =  googleIdTokenCredential.idToken
-
-                Log.i(TAG, "Signed in as: ${googleIdTokenCredential.id}")
-                Toast.makeText(context, "Sign in successful!", Toast.LENGTH_SHORT).show()
+            val credential = credentialManager.getCredential(request = credentialRequest, context = context).credential
+            if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                null
             } else {
-                Toast.makeText(context, "Invalid Credential type", Toast.LENGTH_SHORT).show()
+                fail(context, "Unexpected credential type: ${credential.type}", IllegalStateException(credential.type))
             }
-
-            Log.i(TAG, "(☞ﾟヮﾟ)☞  Sign in Successful!  ☜(ﾟヮﾟ☜)")
-            null
-        } catch (e: GoogleIdTokenParsingException) {
-            Toast.makeText(context, failureMessage, Toast.LENGTH_SHORT).show()
-            Log.e(TAG, failureMessage + ": Issue with parsing received GoogleIdToken", e)
-            e
-        } catch (e: NoCredentialException) {
-            Toast.makeText(context, failureMessage, Toast.LENGTH_SHORT).show()
-            Log.e(TAG, failureMessage + ": No credentials found", e)
-            e
         } catch (e: GetCredentialCancellationException) {
+            Log.i(TAG, "Sign-in cancelled", e)
             Toast.makeText(context, "Sign-in cancelled", Toast.LENGTH_SHORT).show()
-            Log.e(TAG, failureMessage + ": Sign-in was cancelled", e)
             e
-        } catch (e: GetCredentialCustomException) {
-            Toast.makeText(context, failureMessage, Toast.LENGTH_SHORT).show()
-            Log.e(TAG, failureMessage + ": Issue with custom credential request", e)
-            e
+        } catch (e: GoogleIdTokenParsingException) {
+            fail(context, "Couldn't read the Google ID token", e)
         } catch (e: GetCredentialException) {
-            Toast.makeText(context, failureMessage, Toast.LENGTH_SHORT).show()
-            Log.e(TAG, failureMessage + ": Failure getting credentials", e)
-            e
+            // No account, a custom-credential issue, or any other Credential Manager failure.
+            fail(context, "Couldn't get a credential (${e.type})", e)
         }
     }
 
+    private fun fail(context: Context, detail: String, e: Exception): Exception {
+        Log.e(TAG, "$SIGN_IN_FAILED_MESSAGE $detail", e)
+        Toast.makeText(context, SIGN_IN_FAILED_MESSAGE, Toast.LENGTH_SHORT).show()
+        return e
+    }
 
+    companion object {
+        private const val TAG = "AuthUtil"
 
+        /** Shown whenever signing in fails, with Google or with our server. */
+        const val SIGN_IN_FAILED_MESSAGE = "Sign in failed!"
+
+        private val FIRST_REQUEST_DELAY = 250.milliseconds
+    }
 }

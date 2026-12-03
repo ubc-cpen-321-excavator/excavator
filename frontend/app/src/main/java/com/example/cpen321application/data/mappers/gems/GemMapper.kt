@@ -28,7 +28,10 @@ class GemMapper : Mapper<Gem, GemDTO> {
                 dtoObject.place.longitude
             ),
             placesName = dtoObject.place.name,
-            score = dtoObject.score ?: 0.0
+            score = dtoObject.score ?: 0.0,
+            ratingAverage = dtoObject.ratingAverage ?: 0.0,
+            ratingCount = dtoObject.ratingCount?.toUInt() ?: 0u,
+            imageUrl = dtoObject.imageUrl
         )
     }
 

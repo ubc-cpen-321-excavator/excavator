@@ -1,7 +1,5 @@
+import { COMMENT_BODY_MAX_LENGTH } from "../domain/comment";
 import { Schema, model, type InferSchemaType } from "mongoose";
-
-/** Longest comment body accepted, in characters (after trimming). */
-export const COMMENT_BODY_MAX_LENGTH = 1000;
 
 /**
  * A comment in the `comments` collection.
@@ -23,14 +21,20 @@ const commentSchema = new Schema({
 
 // The weak entity's key: (gem, commentId). Also serves "all comments of a Gem".
 commentSchema.index({ gem: 1, commentId: 1 }, { unique: true });
-// Lists a Gem's comments oldest first without an in-memory sort.
+// Lists a Gem's comments newest first (read backwards) without an in-memory sort; with `$in` on
+// gem, also merges several Gems' comments by date for the newest comments near the user.
 commentSchema.index({ gem: 1, createdAt: 1 });
+// Newest comments anywhere, for the dashboard when no location is given.
+commentSchema.index({ createdAt: -1 });
 
 /** A stored comment document, as read back from Mongo. */
 export type CommentDoc = InferSchemaType<typeof commentSchema>;
 
-/** What we write; createdAt / updatedAt are set by Mongoose. */
-export type CommentInput = Omit<CommentDoc, 'createdAt' | 'updatedAt'>;
+/**
+ * What we write. \`createdAt\` is set by \`CommentService\` so the API can return it right away;
+ * Mongoose keeps a \`createdAt\` it is given, and sets \`updatedAt\`.
+ */
+export type CommentInput = Omit<CommentDoc, 'updatedAt'>;
 
 /** Mongoose model for the `comments` collection. */
 export const CommentModel = model('Comment', commentSchema);

@@ -1,25 +1,16 @@
-import { FavoriteModel, type FavoriteDoc } from "../models/favoriteModel";
-import GemService, { NoSuchGemError, type Gem } from "./gemService";
+import { type Gem } from "../domain/gem";
+import { FavoriteRepository } from "../repositories/favoriteRepository";
+import { NoSuchGemError, TooManyFavoritesError } from "../errors";
+import GemService, { type GemWithImage } from "./gemService";
 
 /** Most favorites one user can have; well above normal use, but bounds the list and the storage. */
 export const MAX_FAVORITES = 500;
-
-/** MongoDB's error code for a unique index violation. */
-const MONGO_DUPLICATE_KEY = 11000;
-
-/** Thrown when a user who already has `MAX_FAVORITES` favorites adds another (409). */
-export class TooManyFavoritesError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'TooManyFavoritesError';
-  }
-}
 
 /**
  * Adds, removes and lists a user's favorite Gems.
  */
 class FavoriteService {
-  private repo: FavoriteRepo = new FavoriteRepo();
+  private repo: FavoriteRepository = new FavoriteRepository();
   private gemService: GemService;
 
   /**
@@ -33,12 +24,12 @@ class FavoriteService {
    * Gets a user's favorite Gems, most recently added first.
    *
    * @param userId the user's ID (Google `sub`).
-   * @returns the Gems; a favorite whose Gem no longer exists is left out.
+   * @returns the Gems, each with its thumbnail `imageUrl` (`null` if none); a favorite whose Gem no longer exists is left out.
    * @throws the database error.
    */
-  async getFavorites(userId: string): Promise<Gem[]> {
+  async getFavorites(userId: string): Promise<GemWithImage[]> {
     const names = await this.repo.listByUser(userId, MAX_FAVORITES);
-    return this.gemService.getGems(names);
+    return this.gemService.getGemsWithImages(names);
   }
 
   /**
@@ -52,18 +43,22 @@ class FavoriteService {
    * @throws the database error.
    */
   async addFavorite(userId: string, gem: string): Promise<{ added: boolean; gem: Gem }> {
-    const stored = await this.gemService.getGem(gem);
+    const [stored, alreadyFavorite, count] = await Promise.all([
+      this.gemService.getGem(gem),
+      this.repo.has(userId, gem),
+      this.repo.countByUser(userId),
+    ]);
     if (!stored) {
-      throw new NoSuchGemError('No such Gem.');
+      throw new NoSuchGemError();
     }
 
-    if (await this.repo.has(userId, gem)) {
+    if (alreadyFavorite) {
       return { added: false, gem: stored };
     }
 
     // Checked before inserting; two adds racing at the limit could go one over, which is harmless.
-    if (await this.repo.countByUser(userId) >= MAX_FAVORITES) {
-      throw new TooManyFavoritesError('Too many favorites.');
+    if (count >= MAX_FAVORITES) {
+      throw new TooManyFavoritesError();
     }
 
     return { added: await this.repo.insert(userId, gem), gem: stored };
@@ -79,62 +74,6 @@ class FavoriteService {
    */
   async removeFavorite(userId: string, gem: string): Promise<boolean> {
     return this.repo.remove(userId, gem);
-  }
-}
-
-/**
- * Stores favorites in the `favorites` collection. Does no validation; `FavoriteService` does that.
- */
-class FavoriteRepo {
-
-  /**
-   * @param userId the user's ID.
-   * @param limit most favorites to return.
-   * @returns the names of the user's favorite Gems, most recently added first.
-   */
-  async listByUser(userId: string, limit: number): Promise<string[]> {
-    const docs = await FavoriteModel.find({ user: userId }).sort({ createdAt: -1, _id: -1 }).limit(limit)
-      .lean<FavoriteDoc[]>();
-    return docs.map(d => d.gem);
-  }
-
-  /**
-   * @returns `true` if the user has that Gem as a favorite.
-   */
-  async has(userId: string, gem: string): Promise<boolean> {
-    return (await FavoriteModel.exists({ user: userId, gem })) !== null;
-  }
-
-  /**
-   * @returns how many favorites the user has.
-   */
-  async countByUser(userId: string): Promise<number> {
-    return FavoriteModel.countDocuments({ user: userId });
-  }
-
-  /**
-   * Stores a favorite.
-   *
-   * @returns `true` if stored, `false` if it already existed (also when added twice at once).
-   */
-  async insert(userId: string, gem: string): Promise<boolean> {
-    try {
-      await FavoriteModel.create({ user: userId, gem });
-      return true;
-    } catch (err) {
-      if ((err as { code?: unknown } | null)?.code === MONGO_DUPLICATE_KEY) {
-        return false;
-      }
-      throw err;
-    }
-  }
-
-  /**
-   * @returns `true` if a favorite was deleted.
-   */
-  async remove(userId: string, gem: string): Promise<boolean> {
-    const res = await FavoriteModel.deleteOne({ user: userId, gem });
-    return res.deletedCount > 0;
   }
 }
 

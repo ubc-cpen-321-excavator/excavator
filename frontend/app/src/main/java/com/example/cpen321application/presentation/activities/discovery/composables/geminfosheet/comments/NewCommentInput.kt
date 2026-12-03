@@ -15,6 +15,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,9 +26,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cpen321application.R
 import com.example.cpen321application.presentation.TestTags
 import com.example.cpen321application.presentation.viewmodels.CommentViewModel
+import com.example.cpen321application.utils.toast.ErrorToast
 
 @Composable
 fun NewCommentInput(
@@ -40,6 +43,9 @@ fun NewCommentInput(
     val maxLines = 10
 
     val commentState = rememberTextFieldState()
+
+    val postError by viewModel.postError.collectAsStateWithLifecycle()
+    ErrorToast(postError, viewModel::postErrorShown)
 
     Row(
         modifier = modifier.height(intrinsicSize = IntrinsicSize.Max).border(width= Dp.Hairline,color=Color.White)
@@ -58,8 +64,8 @@ fun NewCommentInput(
         IconButton(onClick = {
             viewModel.addComment(gemID, commentState.text.toString())
             commentState.clearText()
-
         },
+            enabled = commentState.text.isNotBlank(),
             modifier = Modifier.align(Alignment.CenterVertically).testTag(TestTags.SEND_COMMENT_BUTTON)) {
             Icon(
                 painter = painterResource(R.drawable.arrow_circle_up_24),
