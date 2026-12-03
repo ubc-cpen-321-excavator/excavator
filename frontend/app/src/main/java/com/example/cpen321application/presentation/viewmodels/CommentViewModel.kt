@@ -16,6 +16,8 @@ import com.example.cpen321application.domain.usecases.comment.AddCommentUseCase
 import com.example.cpen321application.domain.usecases.comment.DeleteCommentUseCase
 import com.example.cpen321application.domain.usecases.comment.GetCommentsUseCase
 import com.example.cpen321application.domain.usecases.comment.GetNewestCommentsUseCase
+import com.example.cpen321application.presentation.viewmodels.BaseViewModel.Companion.RELOAD_MOVE_M
+import com.example.cpen321application.presentation.viewmodels.CommentViewModel.Companion.LIVE_RADIUS_M
 import com.example.cpen321application.presentation.viewmodels.CommentViewModel.Companion.MAX_LATEST_COMMENTS
 import com.example.cpen321application.utils.location.Coordinates
 import com.example.cpen321application.utils.location.LocationUtil
