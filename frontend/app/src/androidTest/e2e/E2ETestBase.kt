@@ -16,11 +16,13 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -124,11 +126,47 @@ abstract class E2ETestBase {
     private fun authPrefs() =
         appContext.getSharedPreferences(appContext.getString(R.string.prefs_auth), Context.MODE_PRIVATE)
 
-    /** Opens the app on the Dashboard. */
+    /**
+     * Opens the app on the Dashboard, waiting up to [LAUNCH_TIMEOUT_MS] since the app can start slowly on a
+     * phone. If the Dashboard doesn't appear, fails with what is on screen instead, e.g. the sign-in screen
+     * when the test account is signed out.
+     */
     protected fun launchDashboard() {
         scenario = ActivityScenario.launch(DashboardActivity::class.java)
-        displayed(hasText("Dashboard"))
+        runCatching { displayed(hasText(DASHBOARD), LAUNCH_TIMEOUT_MS) }.onFailure {
+            throw AssertionError(
+                "\"$DASHBOARD\" was not displayed after ${LAUNCH_TIMEOUT_MS / MS_PER_S} s. " +
+                    "On screen: ${screenSummary()}",
+                it,
+            )
+        }
     }
+
+    private fun screenSummary(): String {
+        val seen = mutableListOf<String>()
+        if (firstDisplayed(hasTestTag(TestTags.SIGN_IN_BUTTON)) != null) {
+            seen += "the sign-in screen (the test account is signed out: sign in on the phone, then rerun)"
+        }
+        val dialogTexts = texts(hasAnyAncestor(isDialog()))
+        if (dialogTexts.isNotEmpty() || firstDisplayed(isDialog()) != null) seen += "a dialog $dialogTexts"
+        if (firstDisplayed(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)) != null) {
+            seen += "a loading indicator"
+        }
+        val screenTexts = texts(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).take(MAX_SUMMARY_TEXTS)
+        seen += if (screenTexts.isEmpty()) "no app text" else "texts $screenTexts"
+        seen += "activities ${activitiesStillAlive()}"
+        seen += "foreground app ${device.currentPackageName}"
+        seen += if (storedToken() == null) "no login token stored" else "a login token stored"
+        return seen.joinToString("; ")
+    }
+
+    private fun texts(matcher: SemanticsMatcher): List<String> =
+        runCatching {
+            compose.onAllNodes(matcher, useUnmergedTree = true)
+                .fetchSemanticsNodes(atLeastOneRootRequired = false)
+                .map { it.firstText() }
+                .filter { it.isNotBlank() }
+        }.getOrDefault(emptyList())
 
     /**
      * Opens the app on the Dashboard and returns its first gem card, the newest gem, as the server
@@ -323,6 +361,11 @@ abstract class E2ETestBase {
         const val FAVORITES = "Favorites"
 
         const val UI_TIMEOUT_MS = 15_000L
+
+        /** How long [launchDashboard] waits for the Dashboard: a cold start on a phone can be slow. */
+        private const val LAUNCH_TIMEOUT_MS = 30_000L
+        private const val MS_PER_S = 1_000L
+        private const val MAX_SUMMARY_TEXTS = 8
 
         private const val TOKEN_KEY = "jwt"
         private const val POLL_MS = 500L
