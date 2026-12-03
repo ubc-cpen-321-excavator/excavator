@@ -27,6 +27,7 @@
 | 2026-12-02 | 4.1, 4.2, 4.3 | Favorites is now a feature section mapped to the new Use Case 6 (Manage favorites) instead of additional tests: numbered steps for `addGemAsFavorite` and `removeGemFromFavorites` (success scenario 2), the new tests `longPressRemoveConfirm` (steps 3–8), `longPressRemoveCancel` (7a) and `favoritesNewestFirst` (step 4, newest first), and the scenarios left out. |
 | 2026-12-02 | 4.2 | Followed the error messages of the updated use cases: Add a Gem 4c now also covers server and network failures, Make comments 3a1 names the "Send Comment" button, and the Add a Gem test expects "No gem candidates found! Check back later" (the app's typo is fixed). |
 | 2026-12-02 | 2.1 | Comment tests expect `dateAdded` as a date only (`YYYY-MM-DD`); updated the comment test locations and the uncovered lines of `commentService.ts` (47–48, 219). |
+| 2026-12-02 | 4.1, 4.2 | Added the Delete a comment tests (Use Case 7): `deleteOwnComment` (steps 1–6) and `cancelDeleteKeepsComment` (5a), and the scenarios left out. The run order lists every test in each file. |
 
 ---
 
@@ -180,7 +181,7 @@ Run them with `./scripts/run-backend-nfr-tests.sh`, or `npm test -- tests/nfr/` 
 | -------- | ------------ |
 | [`AddGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/AddGemE2ETest.kt) | Use Case 1: Add a Gem, including that the added place is no longer in the list of places. |
 | [`RateGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/RateGemE2ETest.kt) | Use Case 3: Contribute to GemScore: Submit and Cancel appear, the submitted rating is shown, the rating stays after reopening the gem, and Cancel restores the rating (success scenario 2). |
-| [`CommentOnGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/CommentOnGemE2ETest.kt) | Use Case 5: Make comments: posting a comment, Send disabled on an empty field (3a), the empty-list message (2b) and the field's 256-character limit. |
+| [`CommentOnGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/CommentOnGemE2ETest.kt) | Use Case 5: Make comments: posting a comment, Send disabled on an empty field (3a), the empty-list message (2b) and the field's 256-character limit. Use Case 7: Delete a comment: deleting the user's own comment, and cancelling the deletion (5a). |
 | [`FavoriteGemE2ETest.kt`](../frontend/app/src/androidTest/e2e/FavoriteGemE2ETest.kt) | Feature Favorites, Use Case 6: Manage favorites: marking a gem as a favorite, favorites newest first, removing a favorite from the gem's star (success scenario 2), and removing one by long-pressing its card, confirmed or cancelled (7a). |
 | [`GemPhotoE2ETest.kt`](../frontend/app/src/androidTest/e2e/GemPhotoE2ETest.kt) | Use Case 2: View a Gem, step 6 and failure 6a: the gem's photo, or the grey "No photo" box, on its Dashboard card and on its info sheet. |
 | [`SignOutE2ETest.kt`](../frontend/app/src/androidTest/e2e/SignOutE2ETest.kt) | Sign out: the sign-out icon is in the navigation bar of every screen, signing out, and cancelling it. |
@@ -233,7 +234,7 @@ Rerun them one test at a time like this, not as a whole class from Android Studi
 
 - *Add a Gem*: the device needs a location fix with at least one place within 200 m that is not a gem yet. Gems can't be deleted, so each run leaves one new gem behind.
 - *The newest gem*: `showsNoCommentsMessage`, `addGemAsFavorite`, `removeGemFromFavorites` and `ratingStaysAfterReopening` use the newest gem, the first card under "Latest Gems:" on the Dashboard, which `addNewGem` has just added: it has no comments, no ratings and isn't a favorite. They find it on the backend by its title among the newest gems (`GET /gem/newest`, asked without a location, so the tests need no location fix). So the suite must run in the script's order, and when rerunning one of these tests on its own, `AddGemE2ETest#addNewGem` must run first (see "Rerunning a test that uses the newest gem" above). If the newest gem doesn't fit, the test fails with "Setup: the newest Dashboard gem isn't fresh. Run AddGemE2ETest.addNewGem first (the run script does this)." No one else may add a gem near the phone during the run, since that gem would become the first card.
-- *Run order*: the script runs the test files in alphabetical order, and the tests in each file from top to bottom: `addNewGem`; `showsNoCommentsMessage`, `addCommentToExistingGem`, `sendDisabledWhenFieldEmpty`, `commentStopsAt256Characters`; `addGemAsFavorite`, `removeGemFromFavorites`; `dashboardCardShowsPhoto`, `infoSheetShowsPhoto`; `ratingShowsSubmitAndCancel`, `submittedRatingIsShown`, `ratingStaysAfterReopening`, `cancelRestoresPreviousRating`; `signOutIconOnEveryScreen`, `signOut`, `cancelSignOut`. `showsNoCommentsMessage` comes first in its file because `addCommentToExistingGem` comments on the same gem. The favorites tests leave no favorite behind, and the rating `submittedRatingIsShown` leaves is the test account's, which `ratingStaysAfterReopening` accepts.
+- *Run order*: the script runs the test files in alphabetical order, and the tests in each file from top to bottom: `addNewGem`; `showsNoCommentsMessage`, `addCommentToExistingGem`, `postedCommentShowsAuthorOnTop`, `deleteOwnComment`, `cancelDeleteKeepsComment`, `commentsNewestFirst`, `sendDisabledWhenFieldEmpty`, `sendDisabledForSpacesOnly`, `commentStopsAt256Characters`; `addGemAsFavorite`, `removeGemFromFavorites`, `longPressRemoveConfirm`, `longPressRemoveCancel`, `favoritesNewestFirst`; `dashboardCardShowsPhoto`, `infoSheetShowsPhoto`; `ratingShowsSubmitAndCancel`, `submittedRatingIsShown`, `ratingStaysAfterReopening`, `cancelRestoresPreviousRating`, `cancelSendsNothing`; `signOutIconOnEveryScreen`, `signOut`, `cancelSignOut`. `showsNoCommentsMessage` comes first in its file because the comment tests after it comment on the same gem; `deleteOwnComment` and `cancelDeleteKeepsComment` delete the comments they post. The favorites tests leave no favorite behind, and the rating `submittedRatingIsShown` leaves is the test account's, which `ratingStaysAfterReopening` accepts.
 - *Make comments*: the Dashboard must list at least one gem. The tests don't delete comments (the app has no delete button yet), so each run leaves one comment starting with "UI test comment" (from `addCommentToExistingGem`, on the first gem on the Dashboard; the other comment tests post nothing). `showsNoCommentsMessage` uses the newest gem (see above), and never creates a gem.
 - *View a Gem (photos)*: the Dashboard must list at least one gem. Whether its place has a photo depends on Google Places, so before each test the backend is asked (`GET /gem/:pk/photo`) which of the photo and "No photo" the app should show; the server needs `GOOGLE_API_KEY` for any photo to show. The tests change nothing.
 - *Sign out*: each test saves the test account's login token first and stores it again afterwards, so the account is still signed in for the tests after it.
@@ -451,6 +452,44 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and one
     | 4a. The gem no longer exists. | Gems can't be deleted, from the app or through the backend's interface. |
     | 4b. The User's login has expired. | Expiring the login would sign out the account the tests run as, so the remaining tests couldn't run. |
     | 4c. The comment can't be saved. | Needs a forced network or server failure. |
+
+
+- **Use Case: Delete a comment (Use Case 7)**
+
+  - **Test:** `CommentOnGemE2ETest.deleteOwnComment`
+  - **Expected Behaviors:** The test posts its own comment first, so the comment it deletes is the test account's.
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | 1. The User opens a gem (Use Case 2) and opens its comments. | Open the app on the Dashboard.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and fully expand it.<br>Type "UI test comment &lt;current time in ms&gt;" in the comment field (`COMMENT_INPUT`), tap "Send Comment" (`SEND_COMMENT_BUTTON`) and check that the field is cleared. |
+    | 2. The app shows the gem's comments, newest first. Each of the User's own comments has a red delete button (an X) next to the author's name. | Scroll the comment list to the comment card (`COMMENT_CARD`) with the typed text.<br>Check that the card has a "Delete comment button". |
+    | 3. The User taps the delete button on one of their comments. | Tap that card's "Delete comment button". |
+    | 4. The app asks "Delete this comment?", with Cancel and Confirm buttons. | Check that "Delete this comment?" is displayed. |
+    | 5. The User taps Confirm. | Tap "Confirm".<br>Check that the dialog closes. |
+    | 6. The app deletes the comment, and it disappears from the list. | Check that no comment body (`COMMENT_BODY`) with the typed text is displayed. |
+
+  - **Test Logs:**
+  - *Placeholder: log of the next run on the test phone.*
+
+
+  - **Test:** `CommentOnGemE2ETest.cancelDeleteKeepsComment`
+  - **Expected Behaviors:** Afterwards the test deletes the comment (steps 3–6), so it leaves no comment behind.
+
+    | **Scenario Steps** | **Test Case Steps** |
+    | ------------------ | ------------------- |
+    | 1. The User opens a gem (Use Case 2) and opens its comments. | Open the app on the Dashboard.<br>Tap the first gem card (`GEM_CARD`).<br>Check that the gem's info sheet opens, and fully expand it.<br>Post "UI test comment &lt;current time in ms&gt;" as in `deleteOwnComment`. |
+    | 2.–4. The User taps the delete button on one of their comments, and the app asks "Delete this comment?". | Scroll to the comment card (`COMMENT_CARD`) with the typed text, tap its "Delete comment button" and check that "Delete this comment?" is displayed. |
+    | 5a. The User taps Cancel. | Tap "Cancel". |
+    | 5a1. The dialog closes, and the comment stays. | Check that the dialog closes.<br>Check that the comment body (`COMMENT_BODY`) with the typed text is still displayed.<br>Clean up: tap its "Delete comment button" again, tap "Confirm" and check that the comment is gone. |
+
+  - **Test Logs:**
+  - *Placeholder: log of the next run on the test phone.*
+
+  - **Scenarios left out:**
+
+    | **Scenario** | **Reason** |
+    | ------------ | ---------- |
+    | 6a. The comment can't be deleted. | Needs a forced network or server failure. |
 
 
 - **Feature: Favorites (Use Case 6: Manage favorites)**
