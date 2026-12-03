@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cpen321application.data.remote.NewLocalRatingRequest
 import com.example.cpen321application.domain.models.Gem
 import com.example.cpen321application.presentation.activities.discovery.GemRequest
+import com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.favorite.FavoriteActionErrorToast
 import com.example.cpen321application.presentation.activities.discovery.composables.constants.Constants.Companion.BUILDING_LEVEL_ZOOM
 import com.example.cpen321application.presentation.activities.discovery.composables.constants.Constants.Companion.CAMERA_INIT_ZOOM_FACTOR
 import com.example.cpen321application.presentation.activities.discovery.composables.constants.Constants.Companion.CAMERA_PAN_DURATION_MS
@@ -67,6 +68,7 @@ fun DiscoveryMap(
     val coordinates by viewModel.coordinates.collectAsStateWithLifecycle()
     val favoriteGemState by viewModel.favoriteGems.collectAsStateWithLifecycle()
     val addedGemState by viewModel.addedGem.collectAsStateWithLifecycle()
+    val favoriteActionError by viewModel.favoriteActionError.collectAsStateWithLifecycle()
 
     var showGemInfoSheet by remember {mutableStateOf(false)}
     var showNewGemSheet by remember {mutableStateOf(false)}
@@ -87,6 +89,8 @@ fun DiscoveryMap(
         val cameraPositionState = rememberCameraPositionState {
             position = CameraPosition.fromLatLngZoom(coord, CAMERA_INIT_ZOOM_FACTOR)
         }
+
+        FavoriteActionErrorToast(favoriteActionError, viewModel::favoriteActionErrorShown)
 
         LifecycleStartEffect(Unit) {
             viewModel.getFavoriteGems()
@@ -252,11 +256,9 @@ private fun DiscoveryGemInfoSheet(
         showBottomSheet = showBottomSheet,
         isFavorite = isFavorite,
         onFavoritesAdded = {viewModel.addFavoriteGem(it)},
-        onFavoritesRemoved = {
-            viewModel.deleteFavoriteGem(it.removePrefix("places"))
-            // TODO: Change this for M3 since the server will send the deleted gem in the gem response by then
-            viewModel.getFavoriteGems()
-        },
+        // The sheet already passes the bare place ID. No reload of the favorites afterwards: it could
+        // answer before the removal and put the gem back.
+        onFavoritesRemoved = { viewModel.deleteFavoriteGem(it) },
         onRatingSubmitted = { rating ->
             viewModel.updateGemRating(
                 gemID = gem.placesName.removePrefix("places/"),
@@ -277,37 +279,31 @@ private fun GemMarkers(
     onGemSheetOpen: () -> Unit,
 ) {
 
-    // TODO: Refactor this duplicated logic
-    // NOTE: This logic implies that if either one of nearby gems or favorite gems fails
-    // then nothing gets displayed until the error is resolved
-    if (nearestGemsState.errorMessage != null) {
-        Toast.makeText(LocalContext.current,
-            "Error: ${nearestGemsState.errorMessage}",
-            Toast.LENGTH_SHORT
-        ).show()
-    } else if (favoriteGemState.errorMessage != null) {
-        Toast.makeText(LocalContext.current,
-            "Error: ${favoriteGemState.errorMessage}",
-            Toast.LENGTH_SHORT
-        ).show()
+    // A failed load is shown once as a Toast, but the markers stay: each list keeps the gems it last
+    // loaded, so one failing doesn't hide the other's gems.
+    val context = LocalContext.current
+    LaunchedEffect(nearestGemsState.errorMessage) {
+        nearestGemsState.errorMessage?.let { Toast.makeText(context, "Error: $it", Toast.LENGTH_SHORT).show() }
     }
-    else {
-        // One marker per gem: a favorite that is also nearby is the same gem (compare by placesName,
-        // since the favorites list carries thumbnails and the map's gems don't).
-        (nearestGemsState.data + favoriteGemState.data).distinctBy { it.placesName }.forEach { gem ->
-            GemMarker(
-                gem,
-                onSelectedGemChange = { onSelectedGemChange(gem) },
-                onGemSheetVisibilityChange = { onGemSheetOpen() },
-                onCameraReposition = {
-                    cameraPositionState.animate(
-                        update=CameraUpdateFactory.newLatLng(gem.coords),
-                        durationMs= CAMERA_PAN_DURATION_MS
-                    )
-                },
-                isFavorite = favoriteGemState.data.any { it.placesName == gem.placesName }
-            )
-        }
+    LaunchedEffect(favoriteGemState.errorMessage) {
+        favoriteGemState.errorMessage?.let { Toast.makeText(context, "Error: $it", Toast.LENGTH_SHORT).show() }
+    }
+
+    // One marker per gem: a favorite that is also nearby is the same gem (compare by placesName,
+    // since the favorites list carries thumbnails and the map's gems don't).
+    (nearestGemsState.data + favoriteGemState.data).distinctBy { it.placesName }.forEach { gem ->
+        GemMarker(
+            gem,
+            onSelectedGemChange = { onSelectedGemChange(gem) },
+            onGemSheetVisibilityChange = { onGemSheetOpen() },
+            onCameraReposition = {
+                cameraPositionState.animate(
+                    update=CameraUpdateFactory.newLatLng(gem.coords),
+                    durationMs= CAMERA_PAN_DURATION_MS
+                )
+            },
+            isFavorite = favoriteGemState.data.any { it.placesName == gem.placesName }
+        )
     }
 }
 

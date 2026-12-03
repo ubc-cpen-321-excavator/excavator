@@ -52,8 +52,8 @@ fun GemInfoSheetContent(gem: Gem, onShowChange: (Boolean)->Unit, showBottomSheet
                         modifier = Modifier.weight(1f).padding(16.dp),
                         fontSize = 20.sp
                     )
-                    FavoriteButton (isFavorite) {
-                        if (it) onFavoritesRemoved(
+                    FavoriteButton(isFavorite) {
+                        if (isFavorite) onFavoritesRemoved(
                             gem.placesName.removePrefix("places/")
                         ) else onFavoritesAdded(
                             gem.placesName
