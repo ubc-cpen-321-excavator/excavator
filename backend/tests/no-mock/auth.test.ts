@@ -2,8 +2,8 @@ import express from 'express';
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 
-import { createApp } from '../../src/app';
-import { authService } from '../../src/controllers/authController';
+import { createApp, errorHandler } from '../../src/app';
+import { userService } from '../../src/controllers/userController';
 import { UserModel } from '../../src/models/userModel';
 import { DB_START_TIMEOUT_MS, clearDb, startDb, stopDb } from '../helpers/db';
 
@@ -43,14 +43,16 @@ describe('Unmocked: POST /user/auth/google', () => {
   }, 20_000);
 });
 
-// Interface: login check (AuthService.reqJwt) on a protected route
+// Interface: login check (UserService.reqJwt) on a protected route
 describe('Unmocked: login check', () => {
   /** An app with one protected route that echoes `req.user`. */
   function protectedApp(): express.Express {
     const app = express();
-    app.get('/me', authService.reqJwt, (req, res) => {
+    app.get('/me', userService.reqJwt, (req, res) => {
       res.json({ id: req.user?.id, displayName: req.user?.getDisplayName() });
     });
+    // The app's error handler turns reqJwt's errors into responses, as in the real app.
+    app.use(errorHandler);
     return app;
   }
 

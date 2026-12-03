@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.cpen321application.R
 import com.example.cpen321application.presentation.TestTags
-import com.example.cpen321application.presentation.activities.discovery.composables.ErrorToast
+import com.example.cpen321application.utils.toast.ErrorToast
 import com.example.cpen321application.presentation.viewmodels.CommentViewModel
 
 @Composable

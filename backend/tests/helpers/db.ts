@@ -20,7 +20,6 @@ export const DB_START_TIMEOUT_MS = 120_000;
 
 let mongo: MongoMemoryServer | undefined;
 
-
 /** Starts MongoDB, connects Mongoose to it, and builds every index (the geo queries need the 2dsphere one). */
 export async function startDb(): Promise<void> {
   mongo = await MongoMemoryServer.create();

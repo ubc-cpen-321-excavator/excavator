@@ -1,4 +1,4 @@
-import { computeGemScore } from '../../src/utils/gemScore';
+import { computeGemScore } from '../../src/domain/gemScore';
 
 // Interface computeGemScore
 describe('computeGemScore', () => {

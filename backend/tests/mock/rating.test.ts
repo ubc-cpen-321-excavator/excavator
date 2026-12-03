@@ -14,7 +14,7 @@ jest.mock('../../src/models/ratingModel', () => ({
 jest.mock('../../src/models/gemModel', () => ({
   GemModel: { findOne: jest.fn(), find: jest.fn(), exists: jest.fn(), create: jest.fn(), updateOne: jest.fn(), findOneAndUpdate: jest.fn() },
 }));
-// The login check (AuthService.reqJwt) looks the signed-in user up.
+// The login check (UserService.reqJwt) looks the signed-in user up.
 jest.mock('../../src/models/userModel', () => ({
   UserModel: { findOne: jest.fn(), findOneAndUpdate: jest.fn(), updateOne: jest.fn(), find: jest.fn() },
 }));

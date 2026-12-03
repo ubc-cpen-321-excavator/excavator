@@ -38,13 +38,14 @@ class GemRepositoryImpl @Inject constructor(
 
     }
 
-    override suspend fun getNewestGems(numGems: UInt?, coords: LatLng?): Resource<Flow<List<Gem>>> {
+    override suspend fun getNewestGems(numGems: UInt?, coords: LatLng?, radiusM: Int?): Resource<Flow<List<Gem>>> {
 
         return safeApiCall(listMapper) {
             service.getNewestGems(
                 limit = numGems?.toInt(),
                 latitude = coords?.latitude,
                 longitude = coords?.longitude,
+                radius = radiusM,
             )
         }
 

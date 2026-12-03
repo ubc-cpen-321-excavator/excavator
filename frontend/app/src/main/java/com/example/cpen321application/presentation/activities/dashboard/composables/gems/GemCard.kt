@@ -89,8 +89,8 @@ private val previewGem = Gem(
     coords = LatLng(0.0, 0.0),
     placesName = "Wreck Beach",
     score = 4.5,
-    localRating = 0.0,
-    numRatings = 1u
+    ratingAverage = 0.0,
+    ratingCount = 1u
 )
 
 // The preview gem has no photo, so the card shows the grey "No photo" box.

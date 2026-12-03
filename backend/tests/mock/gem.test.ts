@@ -7,7 +7,7 @@ import { UserModel } from '../../src/models/userModel';
 import { TEST_USER_DOC, bearer } from '../helpers/auth';
 import { requestWith } from '../helpers/http';
 
-// The login check (AuthService.reqJwt) looks the signed-in user up.
+// The login check (UserService.reqJwt) looks the signed-in user up.
 jest.mock('../../src/models/userModel', () => ({
   UserModel: { findOne: jest.fn(), findOneAndUpdate: jest.fn(), updateOne: jest.fn() },
 }));
@@ -442,7 +442,7 @@ describe('Mocked: GET /gem/nearby', () => {
   // Mocked behavior: GemModel.find returns nothing
   // Input: GET request with only lat and lng
   // Expected status code: 200
-  // Expected behavior: default radius 5000 m and limit 20
+  // Expected behavior: default radius 5000 m and no limit (0 in MongoDB)
   // Expected output: []
   test('Defaults', async () => {
     const { limit } = mockFindChain(Promise.resolve([]));
@@ -452,7 +452,7 @@ describe('Mocked: GET /gem/nearby', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual([]);
     expect(mockedGemModel.find.mock.calls[0][0]['place.location'].$nearSphere.$maxDistance).toBe(5000);
-    expect(limit).toHaveBeenCalledWith(20);
+    expect(limit).toHaveBeenCalledWith(0);
   });
 
   // Mocked behavior: none

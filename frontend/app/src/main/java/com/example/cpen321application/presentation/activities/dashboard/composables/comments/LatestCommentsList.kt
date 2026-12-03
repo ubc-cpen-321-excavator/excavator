@@ -28,7 +28,8 @@ fun LatestCommentsList(
                 item {
                     LatestCommentCard(
                         gem = it.gem,
-                        authorName = it.comment.authorName!!,
+                        // Older comments have no recorded author; the gem sheet's list shows them the same way.
+                        authorName = it.comment.authorName ?: "Unknown",
                         commentBody = it.comment.body,
                         context = context
                     )

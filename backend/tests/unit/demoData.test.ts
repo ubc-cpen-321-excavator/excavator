@@ -1,3 +1,4 @@
+import { isValidGemName } from '../../src/domain/gem';
 import {
   DEMO_COMMENTS,
   DEMO_GEMS,
@@ -12,7 +13,6 @@ import {
 import { CommentModel } from '../../src/models/commentModel';
 import { GemModel } from '../../src/models/gemModel';
 import { UserModel } from '../../src/models/userModel';
-import { isValidGemName } from '../../src/services/gemService';
 
 /** Number of Gems the dashboard shows. */
 const DASHBOARD_GEMS = 6;

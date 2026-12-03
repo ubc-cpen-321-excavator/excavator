@@ -163,7 +163,10 @@ paths:
           in: query
           description: Search radius in metres.
           schema: { type: integer, minimum: 1, maximum: 50000, default: 5000 }
-        - { $ref: '#/components/parameters/Limit' }
+        - name: limit
+          in: query
+          description: Most Gems to return. Left out, all of them are returned.
+          schema: { type: integer, minimum: 1, maximum: 50 }
       responses:
         '200': { $ref: '#/components/responses/GemList' }
         '400':

@@ -1,9 +1,9 @@
 import express from "express";
-import { InvalidPlaceTypeError, PlacesUnavailableError, parsePlaceTypes } from "../services/gemService";
-import { toLatLng } from "../utils/geo";
+import { InvalidPlaceTypeError } from "../errors";
+import { parsePlaceTypes } from "../domain/gem";
 import { asyncHandler, methodNotAllowed } from "../utils/http";
-import { logError } from "../utils/log";
 import { gemService } from "./gemController";
+import { requireLocation } from "./requestParams";
 
 /** Routes mounted at `/place`: Google Places lookups that are not Gems yet. */
 export const placeRouter = express.Router();
@@ -25,34 +25,10 @@ export const placeRouter = express.Router();
  * - 502 `{ message: 'Google Places unavailable.' }`: Google Places failed.
  */
 placeRouter.get('/nearby', asyncHandler(async (req, res) => {
-  const location = toLatLng(req.query.lat, req.query.lng);
-  if (!location) {
-    res.status(400).json({ message: 'Invalid location.' });
-    return;
-  }
-
+  const location = requireLocation(req.query.lat, req.query.lng);
   const types = parsePlaceTypes(req.query.type);
-  if (!types) {
-    res.status(400).json({ message: 'Invalid place type.' });
-    return;
-  }
-
-  try {
-    res.json(await gemService.findNearbyPlaces(location, types));
-  } catch (err) {
-    if (err instanceof InvalidPlaceTypeError) {
-      res.status(400).json({ message: 'Invalid place type.' });
-      return;
-    }
-    if (err instanceof PlacesUnavailableError) {
-      logError('Nearby search failed, Google Places', err.cause);
-      res.status(502).json({ message: 'Google Places unavailable.' });
-      return;
-    }
-
-    logError('Nearby search failed', err);
-    res.status(500).json({ message: 'Nearby search failed.' });
-  }
-}));
+  if (!types) throw new InvalidPlaceTypeError();
+  res.json(await gemService.findNearbyPlaces(location, types));
+}, 'Nearby search failed.'));
 
 placeRouter.all('/nearby', methodNotAllowed(['GET']));

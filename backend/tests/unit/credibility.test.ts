@@ -7,7 +7,7 @@ import {
   decay,
   weightedRating,
   type RatingInput,
-} from '../../src/utils/credibility';
+} from '../../src/domain/credibility';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;

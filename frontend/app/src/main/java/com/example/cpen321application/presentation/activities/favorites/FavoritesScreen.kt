@@ -20,7 +20,8 @@ import com.example.cpen321application.domain.models.Gem
 import com.example.cpen321application.presentation.activities.AppNavBar
 import com.example.cpen321application.presentation.activities.NavDestination
 import com.example.cpen321application.presentation.activities.dashboard.composables.gems.GemCardGrid
-import com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.favorite.FavoriteActionErrorToast
+import com.example.cpen321application.utils.toast.ErrorToast
+import com.example.cpen321application.utils.toast.FAVORITES_ERROR_PREFIX
 import com.example.cpen321application.presentation.viewmodels.GemViewModel
 
 
@@ -37,7 +38,7 @@ fun FavoritesScreen(
     var selectedGem by remember { mutableStateOf<Gem?>(null) }
 
     // A failed removal leaves the card in the list and says why.
-    FavoriteActionErrorToast(favoriteActionError, viewModel::favoriteActionErrorShown)
+    ErrorToast(favoriteActionError, viewModel::favoriteActionErrorShown, prefix = FAVORITES_ERROR_PREFIX)
 
     LifecycleStartEffect(Unit) {
         viewModel.getFavoriteGems()
@@ -67,7 +68,7 @@ fun FavoritesScreen(
         if (openDialog) {
             RemoveFavoriteConfirmationDialog(
                 onDialogConfirmed = {
-                    viewModel.deleteFavoriteGem(selectedGem!!.placesName.removePrefix("places/"))
+                    selectedGem?.let { viewModel.deleteFavoriteGem(it.placesName.removePrefix("places/")) }
                     openDialog = false
                 },
                 onDialogDismissed = {openDialog = false}

@@ -92,7 +92,7 @@ describe('NFR: map queries within 500 ms', () => {
     expect(p95).toBeLessThan(MAX_P95_MS);
   }, 60_000);
 
-  // Input: 10,000 Gems; 50 random points, 5 km radius, max 50 Gems each
+  // Input: 10,000 Gems; 50 random points, 5 km radius, no limit (as the app asks)
   // Expected status code: 200
   // Expected behavior: Gems near the point, nearest first
   // Expected output: p95 response time < 500 ms
@@ -102,7 +102,6 @@ describe('NFR: map queries within 500 ms', () => {
       lat: String(AREA.south + next() * (AREA.north - AREA.south)),
       lng: String(AREA.west + next() * (AREA.east - AREA.west)),
       radius: '5000',
-      limit: '50',
     }));
 
     expect(p95).toBeLessThan(MAX_P95_MS);

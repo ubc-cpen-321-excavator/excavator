@@ -1,7 +1,10 @@
-import RatingService, { InvalidStarsError, isValidStars } from '../../src/services/ratingService';
+import { Gem, Place } from '../../src/domain/gem';
+import { isValidStars } from '../../src/domain/rating';
+import { InvalidStarsError, NoSuchGemError } from '../../src/errors';
+import RatingService from '../../src/services/ratingService';
 import { RatingModel } from '../../src/models/ratingModel';
 import { UserModel } from '../../src/models/userModel';
-import GemService, { Gem, NoSuchGemError, Place } from '../../src/services/gemService';
+import GemService from '../../src/services/gemService';
 
 jest.mock('../../src/models/ratingModel', () => ({
   ...jest.requireActual<Record<string, unknown>>('../../src/models/ratingModel'),
@@ -41,7 +44,7 @@ function serviceWithGem(exists: boolean): {
     hasGem: jest.fn().mockResolvedValue(exists),
     nextRatingSeq: jest.fn().mockResolvedValue(7),
     applyAppRatings: jest.fn((name: string, count: number, average: number | undefined) => {
-      if (name === 'places/deleted') return Promise.reject(new NoSuchGemError('No such Gem.'));
+      if (name === 'places/deleted') return Promise.reject(new NoSuchGemError());
       if (name === 'places/broken') return Promise.reject(new Error('DB down'));
       const gem = new Gem(name, new Place(name, 0, 0));
       gem.setAppRatings(count, average);

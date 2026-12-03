@@ -15,7 +15,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.example.cpen321application.R
-import kotlin.coroutines.cancellation.CancellationException
 
 @Composable
 fun RecenterButton(
@@ -28,12 +27,10 @@ fun RecenterButton(
     LaunchedEffect(activated) {
 
         if (activated) {
+            // A new tap interrupts the running animation with a CancellationException, which simply
+            // ends this effect; the button is re-enabled either way.
             try {
                 onClick()
-            } catch (e: CancellationException){
-                // CancellationException is thrown by the map animation function and must be
-                // caught to prevent the app from crashing if the recenter button is pressed again
-                // before the animation is completed
             } finally {
                 activated = false
             }

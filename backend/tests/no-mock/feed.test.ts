@@ -1,10 +1,11 @@
+import { Gem, Place } from '../../src/domain/gem';
 import { createServer, type Server } from 'node:http';
 import type { WebSocketServer } from 'ws';
 
 import { createApp } from '../../src/app';
 import { attachFeed, closeFeed } from '../../src/controllers/feedController';
 import FeedService from '../../src/services/feedService';
-import { Gem, Place } from '../../src/services/gemService';
+
 import { TestFeedClient, feedUrl, waitFor } from '../helpers/feedClient';
 
 const UBC = { latitude: 49.2606, longitude: -123.246 };

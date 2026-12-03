@@ -1,7 +1,5 @@
+import { COMMENT_BODY_MAX_LENGTH } from "../domain/comment";
 import { Schema, model, type InferSchemaType } from "mongoose";
-
-/** Longest comment body accepted, in characters (after trimming). */
-export const COMMENT_BODY_MAX_LENGTH = 256;
 
 /**
  * A comment in the `comments` collection.

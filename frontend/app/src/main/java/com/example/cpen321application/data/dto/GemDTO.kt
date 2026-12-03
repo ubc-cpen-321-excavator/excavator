@@ -8,9 +8,8 @@ data class Place(
 
 data class GemDTO(
     val name: String, val place: Place,
-    val addedBy: String?=null, val score: Double?=null,
-    val scoreTime: Long?=null, val nicheness: Double?=null,
-    val quality: Double?=null, val reviewCount: Int?=null,
+    val score: Double?=null, val nicheness: Double?=null,
+    val reviewCount: Int?=null,
     val ratingCount: Int?=null, val ratingAverage: Double?=null,
     // A short-lived Google link to a thumbnail, sent only by GET /gem/newest and GET /user/favorites;
     // null if the gem has no photo (or the server couldn't get one), and absent everywhere else.

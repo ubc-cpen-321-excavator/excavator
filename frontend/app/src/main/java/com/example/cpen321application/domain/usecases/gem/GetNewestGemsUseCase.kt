@@ -15,13 +15,15 @@ class GetNewestGemsUseCase @Inject constructor(
 
     data class Params (
         val limit: UInt? = 6u,
-        val coordinates: LatLng?
+        val coordinates: LatLng?,
+        val radiusM: Int? = null
     )
 
     override suspend fun invoke(parameters: Params): Resource<Flow<List<Gem>>> {
         return repository.getNewestGems(
             parameters.limit,
-            parameters.coordinates
+            parameters.coordinates,
+            parameters.radiusM
         )
     }
 
