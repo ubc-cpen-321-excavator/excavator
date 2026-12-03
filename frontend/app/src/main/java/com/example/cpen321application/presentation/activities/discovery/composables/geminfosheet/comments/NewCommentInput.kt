@@ -15,6 +15,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +29,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.cpen321application.R
 import com.example.cpen321application.presentation.TestTags
+import com.example.cpen321application.presentation.activities.discovery.composables.ErrorToast
 import com.example.cpen321application.presentation.viewmodels.CommentViewModel
 
 @Composable
@@ -40,6 +43,9 @@ fun NewCommentInput(
     val maxLines = 10
 
     val commentState = rememberTextFieldState()
+
+    val postError by viewModel.postError.collectAsStateWithLifecycle()
+    ErrorToast(postError, viewModel::postErrorShown)
 
     Row(
         modifier = modifier.height(intrinsicSize = IntrinsicSize.Max).border(width= Dp.Hairline,color=Color.White)

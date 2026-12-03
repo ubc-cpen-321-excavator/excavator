@@ -60,7 +60,7 @@ fun NearbyGemsOptionsList (
     } else {
         Column {
             NoGemCandidateDisplay(
-                message = "No gem candididates found! Check back later"
+                message = "No gem candidates found! Check back later"
             ) { onOptionsClosed(it) }
         }
     }

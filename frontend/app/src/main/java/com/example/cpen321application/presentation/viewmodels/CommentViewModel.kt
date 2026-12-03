@@ -75,8 +75,14 @@ class CommentViewModel @Inject constructor(
 
     private val _deleteError = MutableStateFlow<String?>(null)
 
+    // Why the last comment couldn't be posted, until the screen has shown it.
+    private val _postError = MutableStateFlow<String?>(null)
+
     /** Why the last [deleteComment] failed (e.g. "Not your comment."), or null. See [clearDeleteError]. */
     val deleteError: StateFlow<String?> = _deleteError.asStateFlow()
+
+    /** Why posting a comment failed; shown once, then [postErrorShown]. The list keeps its comments. */
+    val postError: StateFlow<String?> = _postError.asStateFlow()
 
     // Place ID (without `places/`) of the Gem [commentState] holds, so feed events can be matched to it.
     @Volatile
@@ -117,10 +123,7 @@ class CommentViewModel @Inject constructor(
         launch {
             when (val result = addCommentUseCase(AddCommentUseCase.Params(gemID, commentBody))) {
                 is Resource.Error -> {
-                    _commentState.value = getErrorState(
-                        result.message,
-                        _commentState.value
-                        )
+                    _postError.value = result.message ?: "Something went wrong"
                 }
                 else -> {
                     result.data?.collect { newComment ->
@@ -153,6 +156,10 @@ class CommentViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    fun postErrorShown() {
+        _postError.value = null
     }
 
     /** Call once [deleteError] has been shown. */

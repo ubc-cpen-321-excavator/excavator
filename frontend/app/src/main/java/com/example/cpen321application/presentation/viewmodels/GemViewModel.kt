@@ -91,6 +91,9 @@ class GemViewModel @Inject constructor(
     // Kept apart from favoriteGems, whose error means the list itself couldn't load.
     private val _favoriteActionError = MutableStateFlow<String?>(null)
 
+    // Why the last add of a gem or rating failed, until the screen has shown it.
+    private val _actionError = MutableStateFlow<String?>(null)
+
     // The gem as the server returned it after the user's last rating, with its new Gem Score.
     private val _ratedGem = MutableStateFlow<Gem?>(null)
 
@@ -108,6 +111,9 @@ class GemViewModel @Inject constructor(
 
     /** Why adding or removing a favorite failed; the screen shows it once, then calls [favoriteActionErrorShown]. */
     val favoriteActionError = _favoriteActionError.asStateFlow()
+
+    /** Why adding a gem or saving a rating failed; the screen shows it once, then calls [actionErrorShown]. */
+    val actionError = _actionError.asStateFlow()
 
     /** The gem the user last rated, with the Gem Score the server recomputed; null until they rate one. */
     val ratedGem = _ratedGem.asStateFlow()
@@ -199,10 +205,7 @@ class GemViewModel @Inject constructor(
         launch {
             when(val result = addGemUseCase(AddGemUseCase.Params(title,coords))) {
                 is Resource.Error -> {
-                    _addedGem.value = getErrorState(
-                        result.message,
-                        _addedGem.value
-                    )
+                    _actionError.value = result.message ?: DEFAULT_ERROR_MESSAGE
                 }
                 else -> {
                     result.data?.collect { newGem ->
@@ -314,6 +317,10 @@ class GemViewModel @Inject constructor(
         }
     }
 
+    fun actionErrorShown() {
+        _actionError.value = null
+    }
+
     fun favoriteActionErrorShown() {
         _favoriteActionError.value = null
     }
@@ -365,10 +372,7 @@ class GemViewModel @Inject constructor(
                     gemRatingRequest = newLocalRatingRequest)
             )) {
                 is Resource.Error -> {
-                    _latestRating.value = getErrorState(
-                        errorMessage = result.message,
-                        uiState = _latestRating.value
-                    )
+                    _actionError.value = result.message ?: DEFAULT_ERROR_MESSAGE
                 }
 
                 else -> {
