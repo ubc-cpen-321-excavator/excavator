@@ -23,6 +23,7 @@ import com.example.cpen321application.domain.usecases.gem.favorites.FavoriteGemU
 import com.example.cpen321application.domain.usecases.gem.ratings.UpdateGemRatingUseCase
 import com.example.cpen321application.utils.location.Coordinates
 import com.example.cpen321application.utils.location.LocationUtil
+import com.example.cpen321application.utils.location.onMove
 import com.example.cpen321application.utils.permissions.LocationAccess
 import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -76,6 +78,9 @@ class GemViewModel @Inject constructor(
     private val _favoriteGems = MutableStateFlow<UiState<List<Gem>>>(UiState(emptyList()))
 
     private val _newestGems = MutableStateFlow<UiState<List<Gem>>>(UiState(emptyList()))
+
+    // Goes up each time the newest gems should be loaded again; see [getNewestGems].
+    private val _newestRequests = MutableStateFlow(0)
 
     // True once the first HTTP load of the newest gems has landed. Live updates wait for it.
     private val _newestLoaded = MutableStateFlow(false)
@@ -130,7 +135,6 @@ class GemViewModel @Inject constructor(
 
     init {
         getGems()
-        getNewestGems()
         observeLiveUpdates()
     }
 
@@ -173,15 +177,19 @@ class GemViewModel @Inject constructor(
         }
     }
 
-    /** Loads the newest gems over HTTP. Live updates are layered on top once this lands. */
+    /** Loads [newestGems] again. While observed, they also reload by themselves when the user moves. */
     fun getNewestGems() {
-        launch {
-            val firstFix = coordinates.filterNotNull().first()
-            val coords = LatLng(firstFix.latitude,firstFix.longitude)
+        _newestRequests.update { it + 1 }
+    }
 
-            loadInto(_newestGems, getNewestGemsUseCase(GetNewestGemsUseCase.Params(coordinates = coords))) {
-                _newestLoaded.value = true
-            }
+    // Loads the newest gems over HTTP. Live updates are layered on top once this lands.
+    private suspend fun loadNewestGems(at: Coordinates) {
+        // Gems near where the user was before may be far from them now.
+        _newestGems.update { current -> current.copy(data = current.data.filter { it.isNear(at) }) }
+
+        val params = GetNewestGemsUseCase.Params(coordinates = LatLng(at.latitude, at.longitude))
+        loadInto(_newestGems, getNewestGemsUseCase(params)) {
+            _newestLoaded.value = true
         }
     }
 
@@ -280,8 +288,8 @@ class GemViewModel @Inject constructor(
     // Live updates
     // ---------------------------------------------------------------------------------
 
-    // Runs the live feed only while a composable observes [newestGems]. The grace period
-    // keeps the socket open across brief gaps such as a configuration change.
+    // Loads the newest gems and runs the live feed only while a composable observes [newestGems].
+    // The grace period keeps the socket open across brief gaps such as a configuration change.
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeLiveUpdates() {
         viewModelScope.launch {
@@ -290,8 +298,21 @@ class GemViewModel @Inject constructor(
                 // Delay only the "no observers" transition; a quick re-subscribe cancels it.
                 .mapLatest { active -> if (!active) delay(STOP_TIMEOUT_MS); active }
                 .distinctUntilChanged()
-                .collectLatest { active -> if (active) runLiveUpdates() }
+                .collectLatest { active ->
+                    if (active) {
+                        coroutineScope {
+                            launch { followNewestGems() }
+                            launch { runLiveUpdates() }
+                        }
+                    }
+                }
         }
+    }
+
+    // Loads the newest gems around the user, again after each move or request. Only the latest load counts.
+    private suspend fun followNewestGems() {
+        combine(coordinates.filterNotNull().onMove(RELOAD_MOVE_M), _newestRequests) { at, _ -> at }
+            .collectLatest { loadNewestGems(it) }
     }
 
     // Suspends while the feed is live; cancelling it (no observers) closes the socket.
@@ -368,7 +389,6 @@ class GemViewModel @Inject constructor(
     private companion object {
         const val TAG = "GemViewModel"
         const val STOP_TIMEOUT_MS = 5_000L
-        const val LIVE_RADIUS_M = 5_000      // matches the server default
         const val MAX_NEWEST_GEMS = 50
         const val THUMBNAIL_WIDTH_PX = 400     // the server's width for list thumbnails
         const val SHEET_PHOTO_WIDTH_PX = 800   // the server's default photo width

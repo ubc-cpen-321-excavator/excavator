@@ -3,6 +3,9 @@ package com.example.cpen321application.presentation.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.cpen321application.data.repositories.Resource
+import com.example.cpen321application.domain.models.Gem
+import com.example.cpen321application.utils.location.Coordinates
+import com.example.cpen321application.utils.location.distanceTo
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -67,5 +70,17 @@ abstract class BaseViewModel : ViewModel() {
             state.update { it.copy(data = data, errorMessage = null) }
             onLoaded()
         }
+    }
+
+    /** Whether the gem is near enough to [user] for the dashboard's lists. */
+    protected fun Gem.isNear(user: Coordinates): Boolean =
+        user.distanceTo(Coordinates(coords.latitude, coords.longitude)) <= LIVE_RADIUS_M
+
+    protected companion object {
+        /** How far from the user the dashboard's gems and comments may be, in metres; the server's default. */
+        const val LIVE_RADIUS_M = 5_000
+
+        /** The dashboard's lists are loaded again once the user has moved this far, in metres. */
+        const val RELOAD_MOVE_M = 500f
     }
 }

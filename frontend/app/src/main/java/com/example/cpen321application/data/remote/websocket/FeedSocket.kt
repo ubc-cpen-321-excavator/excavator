@@ -1,11 +1,11 @@
 package com.example.cpen321application.data.remote.websocket
 
-import android.location.Location
 import android.util.Log
 import com.example.cpen321application.data.remote.websocket.FeedSocket.Companion.MIN_MOVE_M
 import com.example.cpen321application.data.remote.websocket.models.FeedSubscription
 import com.example.cpen321application.data.remote.websocket.models.SocketState
 import com.example.cpen321application.utils.location.Coordinates
+import com.example.cpen321application.utils.location.onMove
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParseException
@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.distinctUntilChanged
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -111,7 +110,7 @@ internal class FeedSocket<E : Any>(
      */
     suspend fun followLocation(coordinates: Flow<Coordinates>, radiusM: Int) {
         coordinates
-            .distinctUntilChanged { old, new -> distanceM(old, new) < MIN_MOVE_M }
+            .onMove(MIN_MOVE_M)
             .conflate()
             .collect { c ->
                 subscribe(c.latitude, c.longitude, radiusM)
@@ -190,12 +189,6 @@ internal class FeedSocket<E : Any>(
         if (ws !== webSocket) return false
         webSocket = null
         return true
-    }
-
-    private fun distanceM(a: Coordinates, b: Coordinates): Float {
-        val out = FloatArray(1)
-        Location.distanceBetween(a.latitude, a.longitude, b.latitude, b.longitude, out)
-        return out[0]
     }
 
     private companion object {
