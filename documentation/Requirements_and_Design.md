@@ -29,6 +29,7 @@
 | 2026-12-02 | 3.2, 3.5, 4.1, 4.2, 4.5, 4.6 | Following the CP3 feedback: use case ovals named exactly as in 3.4 (no parentheses). 4.1: comments move to a new Social component and ratings to a new Ratings component, so Gems no longer holds them; Gems lists the interfaces the other components call (`getGem`, `getGems`, `getGemsWithImages`, `getGemNamesNear`, `nextRatingSeq`, `applyAppRatings`); Users gains `PATCH /user/me`; ratings allow half stars. 4.2 assigns each collection to its component. 4.5: the new components, and one Frontend → Live Feed arrow. 4.6: back-end calls use the 4.1 interface names (also in View new Gems nearby); Contribute to GemScore and Make comments go through Ratings and Social, and Make comments shows the new comment pushed through the Live Feed. Make comments step 4: new comments go at the top, since the list is newest first. |
 | 2026-12-02 | 3.1, 3.2, 3.4 | New use cases *Delete a comment* (feature 5) and *View latest comments nearby* (feature 3), served by `DELETE /gem/:pk/comments/:commentId`, `GET /comments/newest` and the `/feed/comments` Live Feed. *View comments* now says other users' new and deleted comments appear live. Use cases renumbered 1–15. |
 | 2026-12-02 | 3.4 | Sign out now says how: a "Sign out" button on the dashboard, with a confirmation, which forgets the login and Google's saved sign-in. |
+| 2026-12-02 | 2, 3.1, 4.1, 4.2, 4.8 | The Gem Score counts each Excavator rating by its rater's credibility and its age. New 4.8 describes the credibility algorithm (iterated to a fixed point over all ratings, recomputed hourly); Ratings gains `updateCredibility`; users store their credibility, and gems the weighted ratings their score uses. |
 | 2026-12-02 | 3.5, 4.1 | Gem photos: `GET /gem/:pk/photo` returns `{ imageUrl }` (it said a 302 redirect, which the code doesn't do); `GET /gem/newest` and `GET /user/favorites` send each gem's `imageUrl`; which screens use which. View a Gem 6a1: a grey "No photo" box, as the app shows. |
 | 2026-12-02 | 2, 3.1, 3.4, 3.5, 4.1, 4.6 | Contribute to GemScore: the rater sees the new Gem Score on the gem's info sheet right away, and other users see it the next time their app loads the gem (a design choice, explained in step 5); before, step 5 said other users saw it live, which the app doesn't do. The overview, the Live feed feature and View new Gems nearby no longer say rated gems update live. `gem.updated` notes that the app doesn't use it. The two sequence diagrams match. |
 | 2026-12-02 | 3.5, 4.1, 4.6 | Error messages match the app: every message the use cases quote is now the one the app shows, which is usually the server's own message after "Error: " (e.g. "Error: Rate Gem failed."), or "Please check your network connection" when the server can't be reached. View a Gem matches the app: the map shows the 20 nearest gems (`GET /gem/nearby`), and a gem's panel uses the gem already loaded, so the failures of loading one gem, a too-large map area and a deleted gem are gone. View new Gems nearby: location is asked for on opening the Dashboard and the newest gems wait for it; a lost live-update connection shows no message and reconnects when the User comes back to the Dashboard. Add a Gem 5a no longer says the map is updated. Make comments: the button is "Send Comment", and a failed post keeps the comments shown. 4.1: `GET /gem` and `GET /gem/within` are not called by the app. The sequence diagrams of the five use cases match. |
@@ -40,7 +41,7 @@
 
 ## 2. Project Description
 
-Excavator is an app designed to let you find niche, high quality locations in your area, or hidden gems. The app features three main screens. A dashboard where users can see the latest gems, a discovery screen, where users can see all the gems in their area on a Google Maps-like screen, and the favorites screen, where users can see all the gems they have added to their favorites. Excavator features a special metric for each gem posted that is known as the Gem Score. The Gem Score is a score from 0 to 100, computed by Excavator from Google Places data (the number of reviews and their average rating) and from Excavator users' own ratings. It rewards places that are both well rated and little known, and it is recomputed each time a user rates the gem.
+Excavator is an app designed to let you find niche, high quality locations in your area, or hidden gems. The app features three main screens. A dashboard where users can see the latest gems, a discovery screen, where users can see all the gems in their area on a Google Maps-like screen, and the favorites screen, where users can see all the gems they have added to their favorites. Excavator features a special metric for each gem posted that is known as the Gem Score. The Gem Score is a score from 0 to 100, computed by Excavator from Google Places data (the number of reviews and their average rating) and from Excavator users' own ratings. It rewards places that are both well rated and little known, and it updates live as users rate the gem. Not every rating counts the same: each user's ratings count by how credible they are, which Excavator works out from how well each user's ratings agree with everyone else's, so a few careless or dishonest ratings can't push a gem up or down.
 
 ---
 
@@ -50,8 +51,8 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 
 1. **Authentication**: Users sign in with their Google account (Google OAuth). The server then issues its own login token (JWT), which the app sends with every request.
 2. **Gems and Gem Score**: A gem is a real place that users add from nearby places. Each gem has a Gem Score from 0 to 100 that rewards places that are both well rated and little known. Users browse gems on a map and open a gem to see its details and score.
-3. **Live feed**: New gems, and new and deleted comments, appear in real time for users near them, without refreshing. A gem's new Gem Score after a rating is shown to the rater right away, and to other users the next time their app loads the gem.
-4. **In-app ratings**: Users rate gems from 1 to 5 stars, and their ratings feed into the gem's Gem Score.
+3. **Live feed**: New gems, gems whose Gem Score changed, and new and deleted comments appear in real time for users near them, without refreshing.
+4. **In-app ratings**: Users rate gems from 1 to 5 stars, and their ratings feed into the gem's Gem Score. Each user's ratings count by their credibility, computed from how well their ratings agree with other users' (see 4.8), and recent ratings count more than old ones.
 5. **Comments**: Users read and write comments on gems, and delete their own.
 6. **Favorites**: Users save gems to a favorites list that follows their account.
 
@@ -326,10 +327,12 @@ Excavator is an app designed to let you find niche, high quality locations in yo
             - **Purpose**: Removes a gem from the user's favorites. Returns 400 if `placeId` is not a valid place ID, and 404 if the gem wasn't a favorite.
     - All three return 401 if not signed in. Login is checked first, so another method on these paths without a valid token gets 401; with a valid token it gets 405 with an `Allow` header.
 5. **Ratings**
-    - **Purpose**: Stores users' star ratings of gems and keeps each gem's Gem Score up to date with them. Users rate a gem 1–5 stars (half stars allowed), once each (rating again replaces their rating); after every rating the gem's rating totals are recounted from all its ratings, its score is recomputed, and the updated gem is pushed to nearby users through the Live Feed. When users rate the same gem at once, each rating takes a sequence number on the gem after it is stored and before the recount, and only the totals of the latest one are saved, so an older recount can't overwrite a newer one that counted both ratings. It uses Gems (`hasGem`, `nextRatingSeq`, `applyAppRatings`) for the gem itself and the Live Feed (`publishGemUpdated`) to push the result.
+    - **Purpose**: Stores users' star ratings of gems and keeps each gem's Gem Score up to date with them. Users rate a gem 1–5 stars (half stars allowed), once each (rating again replaces their rating); after every rating the gem's rating totals are recounted from all its ratings, its score is recomputed, and the updated gem is pushed to nearby users through the Live Feed. The score counts each rating by its rater's credibility and its age (4.8): Ratings recomputes every rater's credibility once an hour, and at start-up, from all ratings, stores it on the users, and rescores every rated gem with it; each new rating uses the stored credibilities. When users rate the same gem at once, each rating takes a sequence number on the gem after it is stored and before the recount, and only the totals of the latest one are saved, so an older recount can't overwrite a newer one that counted both ratings. It uses Gems (`hasGem`, `nextRatingSeq`, `applyAppRatings`) for the gem itself and the Live Feed (`publishGemUpdated`) to push the result.
     - **Interfaces**:
         1. `PUT /gem/:pk/rating { stars }` → `{ stars, gem }`; `GET /gem/:pk/rating` → `{ stars }` (both require login)
             - **Purpose**: Sets the signed-in user's 1–5 star rating of the gem, returning the gem with its new rating totals and Gem Score; or reads their rating. Both return 400 if `pk` is not a valid place ID, 401 if not signed in, and 404 if no gem has that place ID. `PUT` also returns 400 if `stars` is not a number from 1 to 5 in steps of 0.5; `GET` returns 404 if the user hasn't rated the gem.
+        2. `CredibilityUpdate updateCredibility(Date now)` (internal, run by the server on a timer)
+            - **Purpose**: Recomputes every rater's credibility from all ratings (4.8), stores it on each user, then rescores every rated gem through `nextRatingSeq` and `applyAppRatings`, so it never overwrites the totals of a rating made meanwhile. Returns how many users and gems it updated and how many iterations the computation took.
     - The rating routes check login first, so another method on `/gem/:pk/rating` without a valid token gets 401; with a valid token it gets 405 with an `Allow` header.
 6. **Social**
     - **Purpose**: Lets users talk about gems: read a gem's comments, post one, delete their own, and see the newest comments on gems near them. Every comment belongs to one gem and records who wrote it. New and deleted comments are pushed to nearby users through the Live Feed (`publishCommentAdded`, `publishCommentDeleted`), so other users' comments appear and disappear without refreshing. It uses Gems to check a gem exists and to find the gems near the user.
@@ -347,13 +350,13 @@ Excavator is an app designed to let you find niche, high quality locations in yo
 Excavator has one database, a MongoDB database, with the five collections below. Each collection belongs to one component of 4.1: `gems` to Gems, `ratings` to Ratings, `comments` to Social, `users` to Users, and `favorites` to Favorites.
 
 1. **`gems` collection**
-    - **Purpose**: Stores every gem in Excavator. Each gem holds its Google Places place (place ID, display name, location and the name of its first Google photo), its type and description, the user who added it, and its Gem Score together with the inputs the score is computed from (the Google rating and review count, the nicheness derived from the review count, and the number and average of Excavator users' ratings) and the time the score was last computed. The location is indexed for geospatial queries, so the discovery screen can load the gems around the user and the dashboard can show nearby gems. Gems are also indexed by type for filtering and by Gem Score for recommendations.
+    - **Purpose**: Stores every gem in Excavator. Each gem holds its Google Places place (place ID, display name, location and the name of its first Google photo), its type and description, the user who added it, and its Gem Score together with the inputs the score is computed from (the Google rating and review count, the nicheness derived from the review count, the number and average of Excavator users' ratings, shown in the app, and the same ratings' average and total weight once each counts by its rater's credibility and its age, which the score uses) and the time the score was last computed. The location is indexed for geospatial queries, so the discovery screen can load the gems around the user and the dashboard can show nearby gems. Gems are also indexed by type for filtering and by Gem Score for recommendations.
 2. **`users` collection**
-    - **Purpose**: Stores every Excavator user, keyed by their Google account ID. Each user holds their name from Google and the name shown to other users. A user is created the first time they sign in with Google, and the same ID is what each gem stores as the user who added it.
+    - **Purpose**: Stores every Excavator user, keyed by their Google account ID. Each user holds their name from Google, the name shown to other users, and their credibility as a rater (0.1–3, 1 until first computed; see 4.8). A user is created the first time they sign in with Google, and the same ID is what each gem stores as the user who added it.
 3. **`comments` collection**
     - **Purpose**: Stores the comments users leave on gems. Comments are a weak entity of gems (many comments to one gem): each comment belongs to exactly one gem and is identified by that gem together with its own comment ID, and holds the comment body, the user who wrote it, and their name at the time (so listing comments needs no user lookups). Comments are indexed by gem and date, so a gem's comments, and the newest comments on the gems near a user, can be listed newest first.
 4. **`ratings` collection**
-    - **Purpose**: Stores users' 1–5 star ratings of gems. Ratings are a weak entity of gems, identified by their gem together with the user who gave them, so a user has at most one rating per gem and rating again replaces it. After each rating, MongoDB recounts the gem's ratings and their average, which are stored on the gem for its Gem Score. The gem also stores a rating sequence number and the number of the rating whose totals it holds, so concurrent ratings never leave older totals in place.
+    - **Purpose**: Stores users' 1–5 star ratings of gems. Ratings are a weak entity of gems, identified by their gem together with the user who gave them, so a user has at most one rating per gem and rating again replaces it. After each rating, the gem's ratings are read back and recounted, plainly and weighted by their raters' credibility and their age, and both totals are stored on the gem for its Gem Score. Each rating keeps when it was last given or changed, for that age. The gem also stores a rating sequence number and the number of the rating whose totals it holds, so concurrent ratings never leave older totals in place.
 5. **`favorites` collection**
     - **Purpose**: Stores which gems each user marked as favorites. Users and gems are many-to-many through favorites, so each favorite is its own document identified by the user and the gem together, rather than a list on the user: this keeps them in the order they were added, makes adding the same favorite twice harmless, and keeps user documents small. Favorites are indexed by user and date, so a user's favorites are listed newest first.
 
@@ -430,3 +433,53 @@ Sources: `documentation/diagrams/` (Mermaid).
     - **Implementation**: Updates are pushed over an open WebSocket rather than polled, so an update leaves the server as soon as the gem is stored. The feed keeps every connection's location in memory, and publishing is a single pass that checks each connection's distance to the gem and sends to those in range; it never touches the database. Publishing happens right after the write and never makes the request wait for or fail on it. Dead connections are dropped by a heartbeat so they don't slow publishing down. Verified by `backend/tests/nfr/feedLatency.test.ts` with 200 users in range and 50 out of range.
 2. [**The map stays fast with many gems**](#37-non-functional-requirements)
     - **Implementation**: Gem locations are stored as GeoJSON points with a 2dsphere index, so MongoDB answers "gems near this point" (`$nearSphere`) and "gems inside this map area" (`$geoWithin`) from the index instead of scanning every gem; gems are also indexed by Gem Score for the "best first" order. Every map query has a result limit (at most 50), so responses stay small however many gems match. Verified by `backend/tests/nfr/mapQueryTime.test.ts` with 10,000 gems.
+
+### **4.8. Main Project Complexity Design**
+
+**Rater credibility for the Gem Score**
+
+- **Description**: A gem's Gem Score uses the Excavator users' ratings of it, but not every rating counts the same. Each user has a credibility, from 0.1 to 3, which says how much their ratings count: a user whose ratings agree with what other users think of the same gems is credible, and one whose ratings are far from everyone else's (rating everything 5 stars, or rating to push a gem up or down) is not. Ratings also count less as they age, so the score follows what users think now. The Gem Score uses the ratings' weighted average, and their total weight as their count.
+- **Why complex?**: Credibility and consensus depend on each other. A gem's consensus is the credibility-weighted average of its ratings, but a user's credibility is how close they are to the consensus. Neither can be computed first, so both are computed together by iterating until the credibilities stop changing (a fixed point), over every rating of every gem. The iteration has to settle quickly and safely: users with few ratings must not swing it (with too weak a prior, a group of such users who agree reinforce each other, and it drifted for hundreds of rounds in testing), a user must not be compared with their own rating, and no credibility may grow or shrink without bound. And because one rating changes the credibility of everyone who rated the same gems, it can't be recomputed on every rating; it is recomputed periodically, and every rated gem is rescored without overwriting ratings made meanwhile.
+- **Design**:
+    - **Input**: every stored rating (gem, user, 1–5 stars, when it was given), and the current time.
+    - **Output**: each rater's credibility, stored on their user; then each rated gem's weighted rating average and total weight, and its new Gem Score.
+    - **Main computational logic**:
+        - Each rating is weighted by its rater's credibility w and its time decay d = 0.5^(age / 180 days).
+        - A user is compared, on each gem they rated with at least one other rater, with the consensus of the *other* raters (leave-one-out), so they can't agree with themselves. Their decayed squared error is shrunk toward the error of an ordinary rater (σ² = 1 star²) as if they had λ = 4 more ratings, so a few ratings can't make them very credible or not at all.
+        - Their new credibility is σ² divided by that error, kept between 0.1 and 3. The rounds repeat until no credibility moves by more than 0.0001, or 25 rounds.
+        - Each round is two passes over the R ratings (gem sums, then user errors), so the whole computation is O(K·R) for K ≤ 25 rounds, with O(U + G) memory for U users and G gems. In testing on 500 random sets of up to 60 users and 40 gems, it settled within 9 rounds, and gave raters who disagree with the rest on purpose about a fifth of honest raters' credibility (0.36 against 1.68).
+        - Ratings recomputes the credibilities once an hour (and at start-up) and rescores every rated gem; each new rating rescores its gem at once with the stored credibilities. Users with no credibility computed yet count as 1, which leaves the Gem Score as it was before credibility.
+    - **Pseudo-code**:
+        ```
+        computeCredibility(ratings, now):
+            for each rating r: d[r] = 0.5 ^ (age(r, now) / 180 days)
+            for each user u: w[u] = 1
+            repeat up to 25 times:
+                for each gem g:
+                    S[g] = Σ over g's ratings r: w[r.user] · d[r] · r.stars
+                    W[g] = Σ over g's ratings r: w[r.user] · d[r]
+                for each user u: E[u] = 0, n[u] = 0
+                for each rating r on a gem g with at least 2 raters:
+                    own = w[r.user] · d[r]
+                    consensus = (S[g] − own · r.stars) / (W[g] − own)     // the other raters only
+                    E[r.user] += d[r] · (r.stars − consensus)²
+                    n[r.user] += d[r]
+                change = 0
+                for each user u:
+                    error = (E[u] + 4 · 1) / (n[u] + 4)                  // shrunk toward σ² = 1
+                    new = clamp(1 / error, 0.1, 3)
+                    change = max(change, |new − w[u]|)
+                    w[u] = new
+                if change < 0.0001: stop
+            return w
+
+        weightedRating(ratings of one gem, w, now):
+            weight = Σ w[r.user] · d[r];  average = Σ w[r.user] · d[r] · r.stars / weight
+            // the Gem Score uses average as the app rating and weight as the number of app ratings
+
+        updateCredibility(now):                                         // hourly, and at start-up
+            w = computeCredibility(all ratings, now); store w on the users
+            for each rated gem g:
+                seq = nextRatingSeq(g)
+                applyAppRatings(g, count, plain average, seq, weightedRating(g's ratings, w, now))
+        ```

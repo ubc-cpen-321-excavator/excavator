@@ -16,6 +16,8 @@ const userSchema = new Schema({
   googleId: { type: String, required: true, unique: true },
   name: { type: nameSchema, required: true },
   displayName: { type: String }, // Name shown to other users; defaults to the Google name
+  // How much this user's ratings count towards GemScores, 0.1–3; absent = 1 (see utils/credibility.ts)
+  credibility: { type: Number },
 }, { timestamps: true });
 
 /** A stored User document, as read back from Mongo. */
