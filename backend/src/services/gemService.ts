@@ -318,10 +318,10 @@ class GemService {
   /**
    * @param center point to search around.
    * @param radius in metres.
-   * @param limit most Gems to return.
+   * @param limit most Gems to return; left out, all of them.
    * @returns Gems within `radius` of `center`, nearest first.
    */
-  async getNearbyGems(center: LatLng, radius: number, limit: number): Promise<Gem[]> {
+  async getNearbyGems(center: LatLng, radius: number, limit?: number): Promise<Gem[]> {
     return this.repo.nearby(center, radius, limit);
   }
 

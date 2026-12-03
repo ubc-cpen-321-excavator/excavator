@@ -304,7 +304,7 @@ private fun GemMarkers(
 
     // One marker per gem: a favorite that is also nearby is the same gem (compare by placesName,
     // since the favorites list carries thumbnails and the map's gems don't).
-    // The requested gem may be neither: the map only loads the nearest gems.
+    // The requested gem may be neither: the map only loads the gems around the user.
     (nearestGemsState.data + favoriteGemState.data + listOfNotNull(requestedGem)).distinctBy { it.placesName }.forEach { gem ->
         GemMarker(
             gem,

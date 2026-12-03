@@ -88,7 +88,7 @@ gemRouter.post('/', userService.reqJwt, asyncHandler(async (req, res) => {
  * GET /gem/nearby?lat=…&lng=…[&radius=metres][&limit=n]
  *
  * Gets the Gems around a point, nearest first. For the discovery map.
- * `radius` defaults to 5000 (max 50000); `limit` defaults to 20 (max 50).
+ * `radius` defaults to 5000 (max 50000). Without `limit` (max 50), all of them are returned.
  * - 200 `[Gem, ...]`
  * - 400 `{ message: 'Invalid location.' }`: `lat` / `lng` missing or out of range.
  * - 400 `{ message: 'Invalid radius.' }` / `{ message: 'Invalid limit.' }`: not a whole number in range.
@@ -97,7 +97,7 @@ gemRouter.post('/', userService.reqJwt, asyncHandler(async (req, res) => {
 gemRouter.get('/nearby', asyncHandler(async (req, res) => {
   const center = requireLocation(req.query.lat, req.query.lng);
   const radius = requireInt(req.query.radius, NEARBY_RADIUS_M, 'Invalid radius.');
-  const limit = requireInt(req.query.limit, LIST_LIMIT, 'Invalid limit.');
+  const limit = req.query.limit === undefined ? undefined : requireInt(req.query.limit, LIST_LIMIT, 'Invalid limit.');
   res.json(await gemService.getNearbyGems(center, radius, limit));
 }, 'Get Gems failed.'));
 

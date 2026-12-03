@@ -202,6 +202,19 @@ describe('Unmocked: GET /gem/nearby', () => {
     expect(names(response.body as { name: string }[])).toEqual(['places/ubc']);
   });
 
+  // Input: GET /gem/nearby at UBC without a limit, with 60 more Gems there
+  // Expected status code: 200
+  // Expected output: every Gem within 5 km (62)
+  test('No limit by default', async () => {
+    await Promise.all(Array.from({ length: 60 }, (_v, i) => seedGem(`many${i}`, UBC)));
+
+    const response = await request(createApp()).get('/gem/nearby')
+      .query({ lat: String(UBC.latitude), lng: String(UBC.longitude) });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(62);
+  });
+
   // Input: GET /gem/nearby in Toronto
   // Expected status code: 200
   // Expected output: []

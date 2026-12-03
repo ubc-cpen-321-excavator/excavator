@@ -27,6 +27,7 @@
 | 2026-12-02 | 4.2 | Followed the error messages of the updated use cases: Add a Gem 4c now also covers server and network failures, Make comments 3a1 names the "Send Comment" button, and the Add a Gem test expects "No gem candidates found! Check back later" (the app's typo is fixed). |
 | 2026-12-02 | 2.1 | Comment tests expect `dateAdded` as a date only (`YYYY-MM-DD`); updated the comment test locations and the uncovered lines of `commentService.ts` (47–48, 219). |
 | 2026-12-02 | 2.1, 2.5, 4.2 | Backend refactor (errors, layers, names): updated the describe-group locations that had moved, and the uncovered lines for the new file layout (`domain/`, `repositories/`, `userService.ts`, `errors.ts`). Add a Gem 4a: the app no longer loses the selected filters. |
+| 2026-12-02 | 2.1, 2.5, 3.2 | `GET /gem/nearby` has no default limit: new test "No limit by default", the map speed test asks for every gem within 5 km (new log), and updated test and line locations. |
 
 ---
 
@@ -45,9 +46,9 @@ The no-mock tests that call the real Google Places API (marked "with Google Plac
 | **GET /gem** | [`tests/no-mock/gem.test.ts#L32`](../backend/tests/no-mock/gem.test.ts#L32) | [`tests/mock/gem.test.ts#L66`](../backend/tests/mock/gem.test.ts#L66) | gems collection |
 | **POST /gem** | [`tests/no-mock/gem.test.ts#L76`](../backend/tests/no-mock/gem.test.ts#L76), [`tests/no-mock/gem.test.ts#L128`](../backend/tests/no-mock/gem.test.ts#L128) | [`tests/mock/gem.test.ts#L196`](../backend/tests/mock/gem.test.ts#L196), [`tests/mock/gem.test.ts#L312`](../backend/tests/mock/gem.test.ts#L312), [`tests/mock/gem.test.ts#L350`](../backend/tests/mock/gem.test.ts#L350) | gems collection, users collection (login check), Google Places API |
 | **GET /gem/nearby** | [`tests/no-mock/gem.test.ts#L170`](../backend/tests/no-mock/gem.test.ts#L170) | [`tests/mock/gem.test.ts#L421`](../backend/tests/mock/gem.test.ts#L421) | gems collection |
-| **GET /gem/within** | [`tests/no-mock/gem.test.ts#L227`](../backend/tests/no-mock/gem.test.ts#L227) | [`tests/mock/gem.test.ts#L493`](../backend/tests/mock/gem.test.ts#L493) | gems collection |
-| **GET /gem/newest** | [`tests/no-mock/gem.test.ts#L270`](../backend/tests/no-mock/gem.test.ts#L270) | [`tests/mock/gem.test.ts#L546`](../backend/tests/mock/gem.test.ts#L546) | gems collection |
-| **GET /gem/:pk/photo** | [`tests/no-mock/gem.test.ts#L339`](../backend/tests/no-mock/gem.test.ts#L339), [`tests/no-mock/gem.test.ts#L369`](../backend/tests/no-mock/gem.test.ts#L369) | [`tests/mock/gemPhoto.test.ts#L52`](../backend/tests/mock/gemPhoto.test.ts#L52) | gems collection, Google Places API |
+| **GET /gem/within** | [`tests/no-mock/gem.test.ts#L240`](../backend/tests/no-mock/gem.test.ts#L240) | [`tests/mock/gem.test.ts#L493`](../backend/tests/mock/gem.test.ts#L493) | gems collection |
+| **GET /gem/newest** | [`tests/no-mock/gem.test.ts#L283`](../backend/tests/no-mock/gem.test.ts#L283) | [`tests/mock/gem.test.ts#L546`](../backend/tests/mock/gem.test.ts#L546) | gems collection |
+| **GET /gem/:pk/photo** | [`tests/no-mock/gem.test.ts#L352`](../backend/tests/no-mock/gem.test.ts#L352), [`tests/no-mock/gem.test.ts#L382`](../backend/tests/no-mock/gem.test.ts#L382) | [`tests/mock/gemPhoto.test.ts#L52`](../backend/tests/mock/gemPhoto.test.ts#L52) | gems collection, Google Places API |
 | **GET /gem/:pk/comments** | [`tests/no-mock/comment.test.ts#L75`](../backend/tests/no-mock/comment.test.ts#L75) | [`tests/mock/comment.test.ts#L71`](../backend/tests/mock/comment.test.ts#L71) | comments collection, gems collection, users collection (login check) |
 | **POST /gem/:pk/comments** | [`tests/no-mock/comment.test.ts#L17`](../backend/tests/no-mock/comment.test.ts#L17) | [`tests/mock/comment.test.ts#L186`](../backend/tests/mock/comment.test.ts#L186) | comments collection, gems collection, users collection (login check) |
 | **DELETE /gem/:pk/comments/:commentId** | [`tests/no-mock/comment.test.ts#L146`](../backend/tests/no-mock/comment.test.ts#L146) | [`tests/mock/comment.test.ts#L336`](../backend/tests/mock/comment.test.ts#L336) | comments collection, gems collection, users collection (login check) |
@@ -116,7 +117,7 @@ The no-mock tests that call the real Google Places API (marked "with Google Plac
 | `src/utils/log.ts` | 31 | `logInfo`, only used by `index.ts` at start-up. |
 | `src/controllers/feedController.ts` | 91, 94, 108, 116, 158–159, 163–164 | Lines 91 and 94 decode WebSocket messages delivered as an array of Buffers or an ArrayBuffer; `ws` delivers a single Buffer with our settings. Line 116 rethrows an error other than malformed JSON from `JSON.parse`, which a string can't cause. These three are not covered by any test. Lines 108 and 158–164 reject binary messages, invalid radii and too-frequent subscriptions; the interface tests cover invalid JSON and locations, and these cases are covered by the unit tests of `parseMessage` and `handleFeedMessage` in `tests/unit/feedMessage.test.ts`. |
 | `src/domain/gem.ts` | 73 | `parsePlaceTypes` rejecting a `type` that is not a string. Express only gives the route strings or lists of strings, so this can't come from a request. Covered by the unit tests. |
-| `src/repositories/gemRepository.ts` | 57, 142–145 | A stored gem without coordinates (57; the schema requires them, so not covered by any test), and two users adding the same gem at the same instant (142–145; covered by the unit tests). |
+| `src/repositories/gemRepository.ts` | 57, 145–148 | A stored gem without coordinates (57; the schema requires them, so not covered by any test), and two users adding the same gem at the same instant (145–148; covered by the unit tests). |
 | `src/repositories/favoriteRepository.ts`, `mongoErrors.ts` | 44–47; 9 | Two requests adding the same favorite at the same instant (a duplicate-key error), the only case that calls `isDuplicateKeyError`. Covered by the unit tests. |
 | `src/services/gemService.ts` | 114, 139, 153, 174, 288 | The service's own input checks, which the controllers already make: the routes answer 400 before calling the service, so these can't be reached through the API. They are kept so the service is safe when called from other code. Covered by `tests/unit/gemService.test.ts`, except 114 and 153, which are not covered by any test: their only callers (`addGem` for 114; comments, ratings and favorites for 153) always check the name first. |
 | `src/services/gemService.ts` | 199, 224, 236 | A gem deleted while it is being rated, which the API can't produce on demand. 199 and 224 are covered by the unit tests; 236 (the gem deleted between saving its new totals and reading it back) is not covered by any test. |
@@ -157,13 +158,13 @@ Run them with `./scripts/run-backend-nfr-tests.sh`, or `npm test -- tests/nfr/` 
     Every one of the 200 nearby clients received both updates, the slowest within 38 ms, and none of the 50 far-away clients received anything, so the requirement is met with a wide margin.
 
 - **The map stays fast with many gems**
-  - **Verification:** The test stores 10,000 gems spread over Metro Vancouver (generated from a fixed seed, so every run uses the same data) in a real in-memory MongoDB with the app's indexes, then times 50 requests to `GET /gem/within`, over map areas from neighbourhood size (about 1 km) to city size (about 20 km), and 50 requests to `GET /gem/nearby` with a 5 km radius at random points, all with the app's maximum page size of 50. Each request goes through the full app (routing, validation, query, JSON). The requirement is met when the 95th-percentile response time of each query type is under 500 ms; nothing is mocked. The test logs the median, 95th-percentile and maximum response times.
+  - **Verification:** The test stores 10,000 gems spread over Metro Vancouver (generated from a fixed seed, so every run uses the same data) in a real in-memory MongoDB with the app's indexes, then times 50 requests to `GET /gem/within`, over map areas from neighbourhood size (about 1 km) to city size (about 20 km), and 50 requests to `GET /gem/nearby` with a 5 km radius at random points. The area queries ask for the maximum of 50 gems; the 5 km queries have no limit, as in the app. Each request goes through the full app (routing, validation, query, JSON). The requirement is met when the 95th-percentile response time of each query type is under 500 ms; nothing is mocked. The test logs the median, 95th-percentile and maximum response times.
   - **Log Output**
     ```
-    $ npx jest tests/nfr   (2026-11-18, Linux, 2 vCPUs, Node 22)
+    $ npx jest tests/nfr   (2026-12-02, macOS, 8 cores, Node 22)
      PASS  tests/nfr/mapQueryTime.test.ts
-      [NFR2] GET /gem/within: 50 requests on 10000 Gems, median 8.6 ms, p95 14.3 ms, max 31.2 ms (limit p95 500 ms)
-      [NFR2] GET /gem/nearby: 50 requests on 10000 Gems, median 5.1 ms, p95 9.5 ms, max 21.3 ms (limit p95 500 ms)
+      [NFR2] GET /gem/within: 50 requests on 10000 Gems, median 3.8 ms, p95 7.2 ms, max 13.9 ms (limit p95 500 ms)
+      [NFR2] GET /gem/nearby: 50 requests on 10000 Gems, median 6.8 ms, p95 9.1 ms, max 11.0 ms (limit p95 500 ms)
     ```
     Both query types answer far under the 500 ms limit at the 95th percentile, so the requirement is met with a wide margin.
 

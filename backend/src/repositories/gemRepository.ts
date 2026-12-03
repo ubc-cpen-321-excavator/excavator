@@ -105,6 +105,9 @@ function storedFromDoc(doc: GemDoc): StoredGem {
   return { gem: fromDoc(doc), photoName: nonEmpty(doc.place.photoName) };
 }
 
+/** What MongoDB's `limit` takes for "all of them". */
+const NO_LIMIT = 0;
+
 /**
  * Mongo filter for Gems within a circle. `$centerSphere` rather than `$nearSphere`, which would
  * also sort by distance and so override any other sort.
@@ -179,10 +182,10 @@ export class GemRepository {
   /**
    * @param center point to search around.
    * @param radius in metres.
-   * @param limit most Gems to return.
+   * @param limit most Gems to return; left out, all of them.
    * @returns Gems within `radius` of `center`, nearest first (uses the 2dsphere index).
    */
-  async nearby(center: LatLng, radius: number, limit: number): Promise<Gem[]> {
+  async nearby(center: LatLng, radius: number, limit?: number): Promise<Gem[]> {
     const docs = await GemModel.find({
       'place.location': {
         $nearSphere: {
@@ -190,7 +193,7 @@ export class GemRepository {
           $maxDistance: radius,
         },
       },
-    }).limit(limit).lean<GemDoc[]>();
+    }).limit(limit ?? NO_LIMIT).lean<GemDoc[]>();
 
     return docs.map(fromDoc);
   }
