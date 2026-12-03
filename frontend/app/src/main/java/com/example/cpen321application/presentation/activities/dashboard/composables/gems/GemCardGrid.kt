@@ -25,6 +25,9 @@ fun GemCardGrid(
     isFavorite: Boolean = false,
     onGemLongClick: (Gem) -> Unit = {},
 ) {
+
+    val maxFillProportion = if (isFavorite) 1f else 0.5f
+
     Column(modifier = modifier) {
         if (title != null) {
             Text(text = title, style = MaterialTheme.typography.titleLarge)
@@ -36,7 +39,7 @@ fun GemCardGrid(
 
             LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
-                modifier = Modifier.fillMaxHeight(0.5f)
+                modifier = Modifier.fillMaxHeight(maxFillProportion)
             ) {
                 items(gemState.data) { gem ->
                     GemCard(
