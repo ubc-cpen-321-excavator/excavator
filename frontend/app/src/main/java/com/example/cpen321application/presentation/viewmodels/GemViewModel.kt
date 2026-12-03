@@ -91,6 +91,9 @@ class GemViewModel @Inject constructor(
     // Kept apart from favoriteGems, whose error means the list itself couldn't load.
     private val _favoriteActionError = MutableStateFlow<String?>(null)
 
+    // The gem as the server returned it after the user's last rating, with its new Gem Score.
+    private val _ratedGem = MutableStateFlow<Gem?>(null)
+
     val uiStateCollection = _uiState.asStateFlow()
     val gemCandidate = _gemCandidates.asStateFlow()
     val favoriteGems = _favoriteGems.asStateFlow()
@@ -105,6 +108,9 @@ class GemViewModel @Inject constructor(
 
     /** Why adding or removing a favorite failed; the screen shows it once, then calls [favoriteActionErrorShown]. */
     val favoriteActionError = _favoriteActionError.asStateFlow()
+
+    /** The gem the user last rated, with the Gem Score the server recomputed; null until they rate one. */
+    val ratedGem = _ratedGem.asStateFlow()
 
     private val _access = MutableStateFlow(locationUtil.currentAccess())
 
@@ -372,15 +378,12 @@ class GemViewModel @Inject constructor(
                             errorMessage = null
                         )
 
-                        _uiState.value = _uiState.value.copy(
-                            errorMessage = null,
-                            data = _uiState.value.data.map {
-                                if (it.sameGemAs(newGemRating.gem)) {
-                                    newGemRating.gem
-                                }
-                                it
-                            }
-                        )
+                        // The new Gem Score, everywhere this view model shows the gem.
+                        val ratedGem = newGemRating.gem
+                        _ratedGem.value = ratedGem
+                        _uiState.update { it.copy(errorMessage = null, data = it.data.withUpdated(ratedGem)) }
+                        _newestGems.update { it.copy(data = it.data.withUpdated(ratedGem)) }
+                        _favoriteGems.update { it.copy(data = it.data.withUpdated(ratedGem)) }
                     }
                 }
             }
@@ -449,6 +452,10 @@ class GemViewModel @Inject constructor(
 
     // placesName is the gem's primary key.
     private fun Gem.sameGemAs(other: Gem): Boolean = placesName == other.placesName
+
+    // Replaces the gem with [updated], keeping its thumbnail: the rating response carries none.
+    private fun List<Gem>.withUpdated(updated: Gem): List<Gem> =
+        map { if (it.sameGemAs(updated)) updated.copy(imageUrl = updated.imageUrl ?: it.imageUrl) else it }
 
     // ---------------------------------------------------------------------------------
     // Errors and location

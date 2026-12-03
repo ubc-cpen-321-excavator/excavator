@@ -28,7 +28,6 @@ sequenceDiagram
     LF-->>-G: number of apps it was sent to
     G-->>-OF: 201 gem
     F-)U: the new gem appears at the top of the list, without refreshing
-    Note over F,LF: A rating in the area sends gem.updated the same way, and the Gem Score updates in place
     opt the live-feed connection is lost
       F-)U: "Live updates paused, reconnecting…"
       F-)LF: reconnect, then subscribe again
