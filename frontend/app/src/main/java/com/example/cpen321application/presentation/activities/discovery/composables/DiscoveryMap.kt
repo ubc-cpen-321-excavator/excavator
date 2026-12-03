@@ -1,6 +1,5 @@
 package com.example.cpen321application.presentation.activities.discovery.composables
 
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeOut
@@ -31,8 +30,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cpen321application.data.remote.NewLocalRatingRequest
 import com.example.cpen321application.domain.models.Gem
 import com.example.cpen321application.presentation.activities.discovery.GemRequest
-import com.example.cpen321application.utils.toast.ErrorToast
-import com.example.cpen321application.utils.toast.FAVORITES_ERROR_PREFIX
 import com.example.cpen321application.presentation.activities.discovery.composables.constants.Constants.Companion.BUILDING_LEVEL_ZOOM
 import com.example.cpen321application.presentation.activities.discovery.composables.constants.Constants.Companion.CAMERA_INIT_ZOOM_FACTOR
 import com.example.cpen321application.presentation.activities.discovery.composables.constants.Constants.Companion.CAMERA_PAN_DURATION_MS
@@ -44,6 +41,8 @@ import com.example.cpen321application.presentation.activities.discovery.composab
 import com.example.cpen321application.presentation.activities.discovery.composables.gemmarker.GemMarker
 import com.example.cpen321application.presentation.viewmodels.GemViewModel
 import com.example.cpen321application.presentation.viewmodels.UiState
+import com.example.cpen321application.utils.toast.ErrorToast
+import com.example.cpen321application.utils.toast.FAVORITES_ERROR_PREFIX
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng

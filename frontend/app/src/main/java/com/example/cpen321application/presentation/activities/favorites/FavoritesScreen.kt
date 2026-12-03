@@ -1,5 +1,7 @@
 package com.example.cpen321application.presentation.activities.favorites
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -11,7 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -20,9 +24,9 @@ import com.example.cpen321application.domain.models.Gem
 import com.example.cpen321application.presentation.activities.AppNavBar
 import com.example.cpen321application.presentation.activities.NavDestination
 import com.example.cpen321application.presentation.activities.dashboard.composables.gems.GemCardGrid
+import com.example.cpen321application.presentation.viewmodels.GemViewModel
 import com.example.cpen321application.utils.toast.ErrorToast
 import com.example.cpen321application.utils.toast.FAVORITES_ERROR_PREFIX
-import com.example.cpen321application.presentation.viewmodels.GemViewModel
 
 
 @Composable
@@ -53,16 +57,20 @@ fun FavoritesScreen(
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding)) {
             Text("Favorites", fontSize = 30.sp)
-            GemCardGrid(
-                gemState = favoriteGemState,
-                context = context,
-                title = "Your favorites:",
-                isFavorite = true,
-                onGemLongClick = {
-                    selectedGem = it
-                    openDialog = true
-                }
-            )
+
+            Box(modifier = Modifier.border(1.dp, color = Color.Yellow)) {
+                GemCardGrid(
+                    gemState = favoriteGemState,
+                    context = context,
+                    isFavorite = true,
+                    onGemLongClick = {
+                        selectedGem = it
+                        openDialog = true
+                    },
+                    modifier = Modifier.padding(8.dp)
+                )
+            }
+
         }
 
         if (openDialog) {
