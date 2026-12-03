@@ -23,10 +23,13 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -132,14 +135,40 @@ abstract class E2ETestBase {
      */
     protected fun launchDashboard() {
         scenario = ActivityScenario.launch(DashboardActivity::class.java)
-        runCatching { displayed(hasText(DASHBOARD), DASHBOARD_LAUNCH_TIMEOUT_MS) }.onFailure {
+        waitForDashboard(DASHBOARD_LAUNCH_TIMEOUT_MS)
+    }
+
+    /**
+     * Waits until the Dashboard is on screen, found by its title, the text "Dashboard" at the top of the
+     * screen (DashboardScreen; the screen has no test tag). A gem card with the same title doesn't count.
+     */
+    protected fun waitForDashboard(timeoutMs: Long = UI_TIMEOUT_MS) {
+        waitForScreen(DASHBOARD_TITLE, timeoutMs)
+    }
+
+    /**
+     * Waits until the Favorites screen is on screen, found by its title, the text "Favorites" at the top
+     * of the screen (FavoritesScreen; the screen has no test tag). A gem card with the same title doesn't
+     * count.
+     */
+    protected fun waitForFavorites(timeoutMs: Long = UI_TIMEOUT_MS) {
+        waitForScreen(FAVORITES_TITLE, timeoutMs)
+    }
+
+    private fun waitForScreen(title: String, timeoutMs: Long) {
+        runCatching { displayed(hasText(title) and !hasTestTag(TestTags.GEM_CARD), timeoutMs) }.onFailure {
             throw AssertionError(
-                "\"$DASHBOARD\" was not displayed after ${DASHBOARD_LAUNCH_TIMEOUT_MS / MS_PER_S} s. " +
-                    "On screen: ${screenSummary()}",
+                "The screen titled \"$title\" was not displayed after ${timeoutMs / MS_PER_S} s. " +
+                    "On screen: ${screenSummary()}\nSemantics tree:\n${semanticsTree()}",
                 it,
             )
         }
     }
+
+    private fun semanticsTree(): String =
+        runCatching { compose.onRoot(useUnmergedTree = true).printToString() }
+            .recoverCatching { compose.onAllNodes(isRoot(), useUnmergedTree = true).printToString() }
+            .getOrElse { "unavailable (${it.message})" }
 
     private fun screenSummary(): String {
         val seen = mutableListOf<String>()
@@ -175,7 +204,7 @@ abstract class E2ETestBase {
      */
     protected fun newestDashboardGem(api: BackendClient): ApiGem {
         launchDashboard()
-        displayed(hasText("Latest Gems:"))
+        displayed(hasText(LATEST_GEMS))
         val title = textOf(hasTestTag(TestTags.GEM_CARD))
         val gem = api.newestGems().firstOrNull { it.title == title }
         requireFreshGem(gem != null) { "'$title', the first Dashboard card, isn't among the server's newest gems." }
@@ -234,7 +263,7 @@ abstract class E2ETestBase {
      */
     protected fun openGemFromDashboard(title: String? = null): String {
         val anyCard = hasTestTag(TestTags.GEM_CARD)
-        displayed(hasText("Latest Gems:"))
+        displayed(hasText(LATEST_GEMS))
         val gemTitle = title ?: textOf(anyCard)
         val card = anyCard and hasText(gemTitle)
         displayed(hasScrollAction() and hasAnyDescendant(anyCard)).performScrollToNode(card)
@@ -357,7 +386,13 @@ abstract class E2ETestBase {
         const val DISCOVERY = "Discovery"
         const val FAVORITES = "Favorites"
 
+        /** The heading above the Dashboard's gem grid (LatestGemsGrid). */
+        const val LATEST_GEMS = "Latest Gems:"
+
         const val UI_TIMEOUT_MS = 15_000L
+
+        private const val DASHBOARD_TITLE = "Dashboard"
+        private const val FAVORITES_TITLE = "Favorites"
 
         private const val DASHBOARD_LAUNCH_TIMEOUT_MS = 30_000L
         private const val MS_PER_S = 1_000L

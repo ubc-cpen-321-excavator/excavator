@@ -28,7 +28,7 @@ class GemPhotoE2ETest : E2ETestBase() {
     fun pickGem() {
         val api = BackendClient(signedInToken())
         launchDashboard()
-        displayed(hasText("Latest Gems:"))
+        displayed(hasText(LATEST_GEMS))
         val title = textOf(hasTestTag(TestTags.GEM_CARD))
         gem = checkNotNull(api.newestGems().firstOrNull { it.title == title }) {
             "Setup: '$title', the first Dashboard card, isn't among the server's newest gems."

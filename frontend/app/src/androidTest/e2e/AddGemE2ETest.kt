@@ -58,7 +58,8 @@ class AddGemE2ETest : E2ETestBase() {
         closeGemInfoSheet()
         // The new gem is the first of the latest gems on the Dashboard.
         tapNav(DASHBOARD)
-        displayed(hasText("Latest Gems:"))
+        waitForDashboard()
+        displayed(hasText(LATEST_GEMS))
         poll("'$placeName' is the first card under 'Latest Gems:'") {
             textOf(hasTestTag(TestTags.GEM_CARD)) == placeName
         }

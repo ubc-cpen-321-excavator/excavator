@@ -63,6 +63,7 @@ class FavoriteGemE2ETest : E2ETestBase() {
         addAsFavoriteFromInfoSheet()
         // The user goes back to the Dashboard and opens the same gem again: its star is yellow.
         tapNav(DASHBOARD)
+        waitForDashboard()
         openFullyExpandedInfoSheet()
         assertStarColor(StarColor.YELLOW)
         // The user taps the yellow star, and it turns grey.
@@ -71,7 +72,7 @@ class FavoriteGemE2ETest : E2ETestBase() {
         // The gem is no longer on the Favorites screen.
         closeGemInfoSheet()
         tapNav(FAVORITES)
-        displayed(hasText(YOUR_FAVORITES))
+        waitForFavorites()
         waitUntilGone(favoriteCard())
     }
 
@@ -107,7 +108,7 @@ class FavoriteGemE2ETest : E2ETestBase() {
         val expected = listOf(older.title, gem.title)
         launchDashboard()
         tapNav(FAVORITES)
-        displayed(hasText(YOUR_FAVORITES))
+        waitForFavorites()
         var shown = emptyList<String>()
         runCatching {
             poll("the first favorites are $expected") {
@@ -124,7 +125,7 @@ class FavoriteGemE2ETest : E2ETestBase() {
         api.addFavorite(gem.name)
         launchDashboard()
         tapNav(FAVORITES)
-        displayed(hasText(YOUR_FAVORITES))
+        waitForFavorites()
         displayed(favoriteCard()).performTouchInput { longClick() }
         displayed(hasText(REMOVE_PROMPT))
     }
@@ -140,7 +141,7 @@ class FavoriteGemE2ETest : E2ETestBase() {
         // The gem is on the Favorites screen.
         closeGemInfoSheet()
         tapNav(FAVORITES)
-        displayed(hasText(YOUR_FAVORITES))
+        waitForFavorites()
         displayed(favoriteCard())
     }
 
@@ -154,7 +155,6 @@ class FavoriteGemE2ETest : E2ETestBase() {
     private fun anyFavoriteCard() = hasTestTag(TestTags.GEM_CARD) and hasText(FAVORITE_BADGE) // Only favorites have it.
 
     private companion object {
-        const val YOUR_FAVORITES = "Your favorites:"
         const val FAVORITE_BADGE = "★"
 
         /** RemoveFavoriteConfirmationDialog's question, and ConfirmationDialog's buttons. */

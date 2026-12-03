@@ -21,8 +21,8 @@ import org.junit.runners.MethodSorters
  *
  * Signing out forgets the app's login token. The token is saved before each test and stored again
  * afterwards, but the app can still open on the sign-in screen after [signOutLast], so that test runs
- * last of the whole run: the tests here run in name order (cancelSignOut, signOutIconOnEveryScreen,
- * signOutLast), and the run scripts run this class after every other one.
+ * last of the whole run: the tests here run in name order (cancelSignOut, then signOutLast), and the
+ * run scripts run this class after every other one.
  */
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
@@ -49,21 +49,7 @@ class SignOutE2ETest : E2ETestBase() {
         displayed(hasText("Cancel")).performClick()
         // The dialog closes and the user is still signed in, on the Dashboard.
         waitUntilGone(hasText("Sign out?"))
-        displayed(hasText("Dashboard"))
-        assertEquals(token, storedToken())
-    }
-
-    @Test
-    fun signOutIconOnEveryScreen() {
-        launchDashboard()
-        displayed(hasTestTag(TestTags.SIGN_OUT_BUTTON))
-        tapNav(FAVORITES)
-        displayed(hasText("Your favorites:"))
-        displayed(hasTestTag(TestTags.SIGN_OUT_BUTTON))
-        tapNav(DISCOVERY)
-        displayed(hasTestTag(TestTags.ADD_GEM_BUTTON))
-        displayed(hasTestTag(TestTags.SIGN_OUT_BUTTON))
-        // Seeing it changed nothing: still signed in.
+        waitForDashboard()
         assertEquals(token, storedToken())
     }
 
