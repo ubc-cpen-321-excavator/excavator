@@ -163,9 +163,8 @@ describe('computeCredibility', () => {
       const kind = set % 3;
       const ratings: RatingInput[] = [];
       for (let u = 0; u < users; u++) {
-        for (let g = 0; g < gems; g++) {
+        for (const [g, real] of truth.entries()) {
           if (random() >= density) continue;
-          const real = truth[g] ?? 3;
           let stars = kind === 0 ? 1 + Math.round(random() * 8) / 2 : real + (random() - 0.5) * 2;
           if (kind === 2 && u % 5 === 0) stars = 6 - real;
           stars = Math.min(5, Math.max(1, Math.round(stars * 2) / 2));
