@@ -34,6 +34,7 @@
 | 2026-12-03 | 4.1 | Make comments data: the app can delete comments now, so `deleteOwnComment` and `cancelDeleteKeepsComment` delete theirs; `addCommentToExistingGem` and `postedCommentShowsAuthorOnTop` each leave one, so a full run creates one gem and two comments. |
 | 2026-12-03 | 4.1, 4.2 | Dashboard and Favorites UI changes: the Favorites screen no longer shows "Your favorites:", so the tests find each screen by its title ("Dashboard", "Favorites") and print the Compose semantics tree if it doesn't appear; updated the affected test steps and the launch failure message. Removed `signOutIconOnEveryScreen` (team decision); the run has 23 tests. |
 | 2026-12-03 | 4.1, 4.2 | Documented `postedCommentShowsAuthorOnTop`, `sendDisabledForSpacesOnly` and `cancelSendsNothing`, which were in the run but not described. `addCommentToExistingGem` follows Use Case 5 (newest first, the comment added at the top, "Send Comment"). Corrected the rating notes (Cancel sending nothing is now checked; the star bar allows half stars from 1 to 5 and can't go below 1), the spelling of "No gem candidates found! Check back later", and the reason Add a Gem 5b is left out (the app sends the User's own location). The Favorites steps follow the updated Use Case 6 ("Favorites" screen). |
+| 2026-12-03 | 4.1, 4.2, 4.3 | Final front-end run on a physical Android phone against the deployed backend: all 23 tests passed. Added the run's summary and results table (4.1), replaced each test's log placeholder, screenshot or note with its result and its block from the run's log (4.2), and marked the two open known bugs as fixed: Cancel restoring the unrounded average, and the Dashboard gem card not opening the info sheet after a fresh start (4.2, 4.3). |
 
 ---
 
@@ -251,6 +252,40 @@ Rerun them one test at a time like this, not as a whole class from Android Studi
 
 Each full run of the Add a Gem and Make comments tests creates **one gem and two comments**. Gems can't be deleted; the comments can be, by the test account (`DELETE /gem/:pk/comments/:commentId`), but the tests leave them.
 
+**Latest full run (2026-12-03):** all 23 tests passed (23 passed, 0 failed, 0 crashed, 0 blocked, 0 not run), on a physical Android phone against the deployed backend. Each test's own log is under its table in 4.2. The results table from the end of the run's log:
+
+```
+Frontend E2E test results (2026-12-03 02:03:08)
+
+| # | Test | Result |
+| --- | --- | --- |
+| 1 | `e2e.AddGemE2ETest#addNewGem` | PASS |
+| 2 | `e2e.CommentOnGemE2ETest#showsNoCommentsMessage` | PASS |
+| 3 | `e2e.CommentOnGemE2ETest#addCommentToExistingGem` | PASS |
+| 4 | `e2e.CommentOnGemE2ETest#postedCommentShowsAuthorOnTop` | PASS |
+| 5 | `e2e.CommentOnGemE2ETest#deleteOwnComment` | PASS |
+| 6 | `e2e.CommentOnGemE2ETest#cancelDeleteKeepsComment` | PASS |
+| 7 | `e2e.CommentOnGemE2ETest#sendDisabledWhenFieldEmpty` | PASS |
+| 8 | `e2e.CommentOnGemE2ETest#sendDisabledForSpacesOnly` | PASS |
+| 9 | `e2e.CommentOnGemE2ETest#commentStopsAt256Characters` | PASS |
+| 10 | `e2e.FavoriteGemE2ETest#addGemAsFavorite` | PASS |
+| 11 | `e2e.FavoriteGemE2ETest#removeGemFromFavorites` | PASS |
+| 12 | `e2e.FavoriteGemE2ETest#longPressRemoveConfirm` | PASS |
+| 13 | `e2e.FavoriteGemE2ETest#longPressRemoveCancel` | PASS |
+| 14 | `e2e.FavoriteGemE2ETest#favoritesNewestFirst` | PASS |
+| 15 | `e2e.GemPhotoE2ETest#dashboardCardShowsPhoto` | PASS |
+| 16 | `e2e.GemPhotoE2ETest#infoSheetShowsPhoto` | PASS |
+| 17 | `e2e.RateGemE2ETest#ratingShowsSubmitAndCancel` | PASS |
+| 18 | `e2e.RateGemE2ETest#submittedRatingIsShown` | PASS |
+| 19 | `e2e.RateGemE2ETest#ratingStaysAfterReopening` | PASS |
+| 20 | `e2e.RateGemE2ETest#cancelRestoresPreviousRating` | PASS |
+| 21 | `e2e.RateGemE2ETest#cancelSendsNothing` | PASS |
+| 22 | `e2e.SignOutE2ETest#cancelSignOut` | PASS |
+| 23 | `e2e.SignOutE2ETest#signOutLast` | PASS |
+
+Passed: 23, failed: 0, crashed: 0, blocked: 0, not run: 0, total: 23
+```
+
 ### 4.2. Tests
 
 - **Use Case: Add a Gem (Use Case 1)**
@@ -275,8 +310,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     3. User B checks, without refreshing, that the gem User A added appears first under "Latest Gems:".
 
   - **Test Logs:**
-  - ![Add gem test logs](images/addGemE2ETest.png)
-  - *Placeholder: log of the next run on the test phone, with the check that the added place is no longer listed (the screenshot above is from before that check was added).*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.AddGemE2ETest#addNewGem =====
+    INSTRUMENTATION_STATUS: class=e2e.AddGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.AddGemE2ETest:
+    INSTRUMENTATION_STATUS: test=addNewGem
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.AddGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=addNewGem
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 12.261
+
+    OK (1 test)
+    ```
 
   - **Scenarios left out:**
 
@@ -305,7 +362,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 6a. The gem has no photo, or it can't be loaded.<br>6a1. The app shows a grey "No photo" box instead. | If it has none: check that the card shows "No photo". |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.GemPhotoE2ETest#dashboardCardShowsPhoto =====
+    INSTRUMENTATION_STATUS: class=e2e.GemPhotoE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.GemPhotoE2ETest:
+    INSTRUMENTATION_STATUS: test=dashboardCardShowsPhoto
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.GemPhotoE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=dashboardCardShowsPhoto
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 3.002
+
+    OK (1 test)
+    ```
 
   - **Test:** `GemPhotoE2ETest.infoSheetShowsPhoto`
   - **Expected Behaviors:** The same for the gem's info sheet, which loads a larger photo through `GET /gem/:pk/photo` each time it opens.
@@ -317,7 +397,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 6a. The gem has no photo, or it can't be loaded.<br>6a1. The app shows a grey "No photo" box instead; the rest of the details still show. | If it has none: check that the sheet shows "No photo" (`NO_PHOTO`) and no photo. |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.GemPhotoE2ETest#infoSheetShowsPhoto =====
+    INSTRUMENTATION_STATUS: class=e2e.GemPhotoE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.GemPhotoE2ETest:
+    INSTRUMENTATION_STATUS: test=infoSheetShowsPhoto
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.GemPhotoE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=infoSheetShowsPhoto
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 5.771
+
+    OK (1 test)
+    ```
 
   - **Scenarios left out:**
 
@@ -336,7 +439,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 2. The User taps and drags the star rating bar to their desired rating, from 1 to 5 stars in half-star steps. When they let go, the app shows a Submit button and a Cancel button. | Read the rating the star bar shows.<br>Tap the star bar at 4 stars, or at 3 stars if it already shows 4.<br>Check that the star bar says "Rating: 4.0 out of 5 stars" (or "Rating: 3.0 out of 5 stars").<br>Check that "Submit" and "Cancel" are displayed. |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.RateGemE2ETest#ratingShowsSubmitAndCancel =====
+    INSTRUMENTATION_STATUS: class=e2e.RateGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.RateGemE2ETest:
+    INSTRUMENTATION_STATUS: test=ratingShowsSubmitAndCancel
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.RateGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=ratingShowsSubmitAndCancel
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 6.216
+
+    OK (1 test)
+    ```
 
   - **Test:** `RateGemE2ETest.submittedRatingIsShown`
   - **Expected Behaviors:**
@@ -349,7 +475,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 4. The star rating on the gem info sheet shows the gem's updated rating, which now includes the User's rating, and it stays the same after the User closes and reopens the gem. If the User had rated the gem before, the new rating replaces the old one. | Check that the star bar still says the new rating. (Reopening the gem is checked by `ratingStaysAfterReopening`.) |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.RateGemE2ETest#submittedRatingIsShown =====
+    INSTRUMENTATION_STATUS: class=e2e.RateGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.RateGemE2ETest:
+    INSTRUMENTATION_STATUS: test=submittedRatingIsShown
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.RateGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=submittedRatingIsShown
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 11.675
+
+    OK (1 test)
+    ```
 
   - **Test:** `RateGemE2ETest.ratingStaysAfterReopening`
   - **Expected Behaviors:** The stars show the gem's average rating from all users, so the test uses a gem the test account alone has rated (or that no one has rated yet): after Submit, the gem's rating is then exactly the test account's rating.
@@ -362,10 +511,33 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 4. The star rating on the gem info sheet shows the gem's updated rating, which now includes the User's rating, and it stays the same after the User closes and reopens the gem. If the User had rated the gem before, the new rating replaces the old one. | Close the info sheet with the Back button.<br>Wait up to 15 s until the backend has the new rating for the test account (`GET /gem/:pk/rating`), so closing the app doesn't cancel the request.<br>Close the app and open it again on the Dashboard, so the gem cards are loaded again.<br>Scroll the "Latest Gems:" grid to the same gem's card and tap it.<br>Check that the star bar says the submitted rating. |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.RateGemE2ETest#ratingStaysAfterReopening =====
+    INSTRUMENTATION_STATUS: class=e2e.RateGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.RateGemE2ETest:
+    INSTRUMENTATION_STATUS: test=ratingStaysAfterReopening
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.RateGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=ratingStaysAfterReopening
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 12.543
+
+    OK (1 test)
+    ```
 
   - **Test:** `RateGemE2ETest.cancelRestoresPreviousRating`
-  - **Expected Behaviors:** Success scenario 2 (cancel a rating). Fails on a gem whose average rating isn't a whole or half star (known bug, see 4.3).
+  - **Expected Behaviors:** Success scenario 2 (cancel a rating). Expected to pass on any gem: the fix that makes Cancel restore the rounded rating, not the unrounded average, is merged (see 4.3).
 
     | **Scenario Steps** | **Test Case Steps** |
     | ------------------ | ------------------- |
@@ -375,7 +547,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 4. The app hides the Submit and Cancel buttons, and the star rating returns to its previous value. Nothing is sent to the server. | Check that "Submit" and "Cancel" are no longer displayed.<br>Check that the star bar's description is the one read in step 2. |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.RateGemE2ETest#cancelRestoresPreviousRating =====
+    INSTRUMENTATION_STATUS: class=e2e.RateGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.RateGemE2ETest:
+    INSTRUMENTATION_STATUS: test=cancelRestoresPreviousRating
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.RateGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=cancelRestoresPreviousRating
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 6.77
+
+    OK (1 test)
+    ```
 
   - **Test:** `RateGemE2ETest.cancelSendsNothing`
   - **Expected Behaviors:** Success scenario 2 (cancel a rating), step 4: nothing is sent to the server. This can't be seen on screen, so the test asks the server for the test account's rating before and after.
@@ -388,7 +583,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 4. The app hides the Submit and Cancel buttons, and the star rating returns to its previous value. Nothing is sent to the server. | Wait 3 s, so a rating sent by mistake has time to reach the server.<br>Ask the backend for the test account's rating of the gem again (`GET /gem/:pk/rating`).<br>Check that it is the same as before the test (or still none). |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.RateGemE2ETest#cancelSendsNothing =====
+    INSTRUMENTATION_STATUS: class=e2e.RateGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.RateGemE2ETest:
+    INSTRUMENTATION_STATUS: test=cancelSendsNothing
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.RateGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=cancelSendsNothing
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 10.63
+
+    OK (1 test)
+    ```
 
   - **Manual steps for User B (step 5):**
     1. User B signs in on a second phone, within 2 km of User A's phone, opens the Dashboard and taps the same gem User A's tests use (the first card under "Latest Gems:" on User A's phone), so the gem's info sheet is open on the Discovery map. User B notes the Gem Score.
@@ -423,7 +641,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 4. The app adds the comment at the top of the list, with the User's name. | Check that the comment field is cleared.<br>Scroll the comment list to a comment body (`COMMENT_BODY`) with the typed text.<br>Check that the comment is displayed. (That it is at the top, with the User's name, is checked by `postedCommentShowsAuthorOnTop`.) |
 
   - **Test Logs:**
-  - ![Add a comment to a gem test logs](images/addCommentE2ETest.png)
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.CommentOnGemE2ETest#addCommentToExistingGem =====
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.CommentOnGemE2ETest:
+    INSTRUMENTATION_STATUS: test=addCommentToExistingGem
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=addCommentToExistingGem
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 7.362
+
+    OK (1 test)
+    ```
 
   - **Test:** `CommentOnGemE2ETest.postedCommentShowsAuthorOnTop`
   - **Expected Behaviors:** Step 4: the posted comment is the first in the list, with the name the server puts on the User's comments.
@@ -435,7 +676,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 4. The app adds the comment at the top of the list, with the User's name. | Check that the first comment card (`COMMENT_CARD`) on screen holds the typed text (`COMMENT_BODY`) and the test account's display name (`COMMENT_AUTHOR`). |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.CommentOnGemE2ETest#postedCommentShowsAuthorOnTop =====
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.CommentOnGemE2ETest:
+    INSTRUMENTATION_STATUS: test=postedCommentShowsAuthorOnTop
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=postedCommentShowsAuthorOnTop
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 7.884
+
+    OK (1 test)
+    ```
 
   - **Test:** `CommentOnGemE2ETest.sendDisabledWhenFieldEmpty`
   - **Expected Behaviors:** Expected to pass: the fix that disables "Send Comment" on an empty field is merged (see 4.3).
@@ -447,7 +711,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 3a1. The "Send Comment" button stays disabled. | Check that "Send Comment" (`SEND_COMMENT_BUTTON`) is not enabled. |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.CommentOnGemE2ETest#sendDisabledWhenFieldEmpty =====
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.CommentOnGemE2ETest:
+    INSTRUMENTATION_STATUS: test=sendDisabledWhenFieldEmpty
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=sendDisabledWhenFieldEmpty
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 5.971
+
+    OK (1 test)
+    ```
 
   - **Test:** `CommentOnGemE2ETest.sendDisabledForSpacesOnly`
   - **Expected Behaviors:** The other half of 3a: a comment of only spaces counts as empty. Nothing is posted.
@@ -459,7 +746,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 3a1. The "Send Comment" button stays disabled. | Check that "Send Comment" (`SEND_COMMENT_BUTTON`) is not enabled. |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.CommentOnGemE2ETest#sendDisabledForSpacesOnly =====
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.CommentOnGemE2ETest:
+    INSTRUMENTATION_STATUS: test=sendDisabledForSpacesOnly
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=sendDisabledForSpacesOnly
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 6.927
+
+    OK (1 test)
+    ```
 
 
   - **Test:** `CommentOnGemE2ETest.showsNoCommentsMessage`
@@ -472,7 +782,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 2b1. The app shows "No comments yet!". | Check that "No comments yet!" is displayed. |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.CommentOnGemE2ETest#showsNoCommentsMessage =====
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.CommentOnGemE2ETest:
+    INSTRUMENTATION_STATUS: test=showsNoCommentsMessage
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=showsNoCommentsMessage
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 6.112
+
+    OK (1 test)
+    ```
 
 
   - **Test:** `CommentOnGemE2ETest.commentStopsAt256Characters`
@@ -484,7 +817,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 3b. The User types more than 256 characters.<br>3b1. The comment field stops at 256 characters. | Type "E2E test comment " followed by "a" up to 256 characters in the comment field (`COMMENT_INPUT`).<br>Check that the field holds all 256 characters.<br>Type one more character, "b".<br>Check that the field still holds the same 256 characters.<br>Don't tap "Send Comment", so nothing is posted. |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.CommentOnGemE2ETest#commentStopsAt256Characters =====
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.CommentOnGemE2ETest:
+    INSTRUMENTATION_STATUS: test=commentStopsAt256Characters
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=commentStopsAt256Characters
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 7.002
+
+    OK (1 test)
+    ```
 
   - **Notes:**
     - The backend also rejects comments over 256 characters with 400: [`backend/tests/mock/comment.test.ts`](../backend/tests/mock/comment.test.ts) ("too long", a 257-character comment).
@@ -514,7 +870,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 6. The app deletes the comment, and it disappears from the list. | Check that no comment body (`COMMENT_BODY`) with the typed text is displayed. |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.CommentOnGemE2ETest#deleteOwnComment =====
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.CommentOnGemE2ETest:
+    INSTRUMENTATION_STATUS: test=deleteOwnComment
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=deleteOwnComment
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 9.056
+
+    OK (1 test)
+    ```
 
 
   - **Test:** `CommentOnGemE2ETest.cancelDeleteKeepsComment`
@@ -528,7 +907,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 5a1. The dialog closes, and the comment stays. | Check that the dialog closes.<br>Check that the comment body (`COMMENT_BODY`) with the typed text is still displayed.<br>Clean up: tap its "Delete comment button" again, tap "Confirm" and check that the comment is gone. |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.CommentOnGemE2ETest#cancelDeleteKeepsComment =====
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.CommentOnGemE2ETest:
+    INSTRUMENTATION_STATUS: test=cancelDeleteKeepsComment
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.CommentOnGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=cancelDeleteKeepsComment
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 9.932
+
+    OK (1 test)
+    ```
 
   - **Scenarios left out:**
 
@@ -549,7 +951,31 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 3. The User taps "Favorites" in the navigation bar. | Close the info sheet with the Back button.<br>Tap "Favorites" in the navigation bar. |
     | 4. The app shows the "Favorites" screen, with a card for each of the User's favorite gems, marked with a ★, most recently added first. | Check that the Favorites screen is displayed (its title, "Favorites").<br>Check that the gem's card (`GEM_CARD`, with the gem's title and the ★ badge) is displayed. (The order is checked by `favoritesNewestFirst`.)<br>After the test, remove the gem from the user's favorites through the backend. |
 
-  - **Test Logs:** Execution log: passed on 2026-12-02 on a physical device; log to be added.
+  - **Test Logs:**
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.FavoriteGemE2ETest#addGemAsFavorite =====
+    INSTRUMENTATION_STATUS: class=e2e.FavoriteGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.FavoriteGemE2ETest:
+    INSTRUMENTATION_STATUS: test=addGemAsFavorite
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.FavoriteGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=addGemAsFavorite
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 11.57
+
+    OK (1 test)
+    ```
 
   - **Test:** `FavoriteGemE2ETest.removeGemFromFavorites`
   - **Expected Behaviors:** Success scenario 2 (remove a favorite from the gem).
@@ -560,7 +986,31 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 2. The User taps the star. It turns grey, and the app removes the gem from the User's favorites. | Tap the star.<br>Check that the star turns grey. |
     | 3. The gem's card is no longer on the Favorites screen. | Close the info sheet with the Back button.<br>Tap "Favorites" in the navigation bar.<br>Check that the Favorites screen is displayed (its title, "Favorites").<br>Check that the gem's card is no longer displayed.<br>After the test, remove the gem from the user's favorites through the backend (does nothing if it is not one). |
 
-  - **Test Logs:** Execution log: passed on 2026-12-02 on a physical device; log to be added.
+  - **Test Logs:**
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.FavoriteGemE2ETest#removeGemFromFavorites =====
+    INSTRUMENTATION_STATUS: class=e2e.FavoriteGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.FavoriteGemE2ETest:
+    INSTRUMENTATION_STATUS: test=removeGemFromFavorites
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.FavoriteGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=removeGemFromFavorites
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 16.374
+
+    OK (1 test)
+    ```
 
   - **Test:** `FavoriteGemE2ETest.longPressRemoveConfirm`
   - **Expected Behaviors:** Main success scenario, steps 3–8. Steps 1–2 are covered by `addGemAsFavorite`; here the gem is made a favorite through the backend.
@@ -574,7 +1024,31 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 7. The User taps Confirm. | Tap "Confirm". |
     | 8. The app removes the gem from the User's favorites, and its card disappears. | Check that the dialog closes ("Remove this gem from favorites?" is no longer displayed).<br>Check that the gem's card is no longer displayed.<br>After the test, remove the gem from the user's favorites through the backend (does nothing if it is not one). |
 
-  - **Test Logs:** Execution log: to be added.
+  - **Test Logs:**
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.FavoriteGemE2ETest#longPressRemoveConfirm =====
+    INSTRUMENTATION_STATUS: class=e2e.FavoriteGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.FavoriteGemE2ETest:
+    INSTRUMENTATION_STATUS: test=longPressRemoveConfirm
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.FavoriteGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=longPressRemoveConfirm
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 5.448
+
+    OK (1 test)
+    ```
 
   - **Test:** `FavoriteGemE2ETest.longPressRemoveCancel`
   - **Expected Behaviors:** Failure scenario 7a (the User taps Cancel).
@@ -585,7 +1059,31 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 7a. The User taps Cancel. | Tap "Cancel". |
     | 7a1. The dialog closes, and the gem stays in the User's favorites. | Check that the dialog closes ("Remove this gem from favorites?" is no longer displayed).<br>Check that the gem's card is still displayed.<br>After the test, remove the gem from the user's favorites through the backend. |
 
-  - **Test Logs:** Execution log: to be added.
+  - **Test Logs:**
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.FavoriteGemE2ETest#longPressRemoveCancel =====
+    INSTRUMENTATION_STATUS: class=e2e.FavoriteGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.FavoriteGemE2ETest:
+    INSTRUMENTATION_STATUS: test=longPressRemoveCancel
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.FavoriteGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=longPressRemoveCancel
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 5.454
+
+    OK (1 test)
+    ```
 
   - **Test:** `FavoriteGemE2ETest.favoritesNewestFirst`
   - **Expected Behaviors:** Main success scenario, steps 3–4: the favorites are shown most recently added first.
@@ -595,7 +1093,31 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | 3. The User taps "Favorites" in the navigation bar. | Before the test, remove the newest gem from the user's favorites through the backend (as in `addGemAsFavorite`). Through the backend, read the user's favorites and the newest gems (`GET /gem/newest`), and pick an older gem that isn't the newest gem and isn't already a favorite (if there is none, fail with a setup message). Make the newest gem a favorite, then the older gem (`POST /user/favorites`), so the expected order (older gem, then newest gem) differs from the gems' own order.<br>Open the app on the Dashboard.<br>Tap "Favorites" in the navigation bar. |
     | 4. The app shows the "Favorites" screen, with a card for each of the User's favorite gems, marked with a ★, most recently added first. | Check that the Favorites screen is displayed (its title, "Favorites").<br>Check that the first two favorite cards (`GEM_CARD` with the ★ badge), in screen order, have the titles of the older gem and then the newest gem.<br>After the test, remove both gems from the user's favorites through the backend. |
 
-  - **Test Logs:** Execution log: to be added.
+  - **Test Logs:**
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.FavoriteGemE2ETest#favoritesNewestFirst =====
+    INSTRUMENTATION_STATUS: class=e2e.FavoriteGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.FavoriteGemE2ETest:
+    INSTRUMENTATION_STATUS: test=favoritesNewestFirst
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.FavoriteGemE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=favoritesNewestFirst
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 5.816
+
+    OK (1 test)
+    ```
 
   - **Scenarios left out:**
 
@@ -622,7 +1144,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | The User is still signed in, on the dashboard. | Check that "Sign out?" is gone and the Dashboard is displayed (its title, "Dashboard").<br>Check that the app still has the same login token. |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.SignOutE2ETest#cancelSignOut =====
+    INSTRUMENTATION_STATUS: class=e2e.SignOutE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.SignOutE2ETest:
+    INSTRUMENTATION_STATUS: test=cancelSignOut
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.SignOutE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=cancelSignOut
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 2.757
+
+    OK (1 test)
+    ```
 
   - **Test:** `SignOutE2ETest.signOutLast`
   - **Expected Behaviors:** This test really signs the test account out, so it runs last. Sign in on the phone again before the next run.
@@ -634,7 +1179,30 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
     | The app forgets the login and shows the sign-in screen. | Check that the "Sign in with Google" button (`SIGN_IN_BUTTON`) is displayed.<br>Check that the app no longer has a login token.<br>After the test, store the saved token again (the account must still sign in again before the next run). |
 
   - **Test Logs:**
-  - *Placeholder: log of the next run on the test phone.*
+    Result: PASS (run on 2026-12-03, physical device)
+    ```
+    ===== e2e.SignOutE2ETest#signOutLast =====
+    INSTRUMENTATION_STATUS: class=e2e.SignOutE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=
+    e2e.SignOutE2ETest:
+    INSTRUMENTATION_STATUS: test=signOutLast
+    INSTRUMENTATION_STATUS_CODE: 1
+    INSTRUMENTATION_STATUS: class=e2e.SignOutE2ETest
+    INSTRUMENTATION_STATUS: current=1
+    INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+    INSTRUMENTATION_STATUS: numtests=1
+    INSTRUMENTATION_STATUS: stream=.
+    INSTRUMENTATION_STATUS: test=signOutLast
+    INSTRUMENTATION_STATUS_CODE: 0
+    INSTRUMENTATION_RESULT: stream=
+
+    Time: 5.967
+
+    OK (1 test)
+    ```
 
   - **Scenarios left out:**
 
@@ -646,6 +1214,6 @@ Each full run of the Add a Gem and Make comments tests creates **one gem and two
 
 | **Bug** | **Found by** | **Status** |
 | ------- | ------------ | ---------- |
-| Cancel shows the unrounded average instead of rounding to the nearest half star. The star bar shows the gem's average rating rounded to the nearest half star, but Cancel resets it to the unrounded average, e.g. "Rating: 3.5" before and "Rating: 3.25" after Cancel (Use Case 3, success scenario 2, step 4). | `RateGemE2ETest.cancelRestoresPreviousRating`, which fails on a gem whose average isn't a whole or half star, and passes otherwise. | Open. |
+| Cancel shows the unrounded average instead of rounding to the nearest half star. The star bar shows the gem's average rating rounded to the nearest half star, but Cancel resets it to the unrounded average, e.g. "Rating: 3.5" before and "Rating: 3.25" after Cancel (Use Case 3, success scenario 2, step 4). | `RateGemE2ETest.cancelRestoresPreviousRating`, which failed on a gem whose average wasn't a whole or half star, and passed otherwise. | Fixed: Cancel now restores the rounded rating the star bar showed before. The test passed in the 2026-12-03 run. |
 | "Send Comment" was enabled, and could be tapped, while the comment field was empty (Use Case 5, 3a1). | `CommentOnGemE2ETest.sendDisabledWhenFieldEmpty`. | Fixed: the button is now disabled while the field is empty or only spaces, and the test is expected to pass. |
-| After a fresh app start, tapping a Dashboard gem card before opening the map doesn't open the gem info sheet; fix in progress. The map pans to the gem, but the sheet stays closed. | Every test that opens a gem from the Dashboard fails at `openGemFromDashboard` until it's fixed: all of `CommentOnGemE2ETest`, `RateGemE2ETest` and `FavoriteGemE2ETest`, and `GemPhotoE2ETest.infoSheetShowsPhoto`. Each test starts the app fresh, so it always hits this. Confirmed by hand. | Open; fix in progress. |
+| After a fresh app start, tapping a Dashboard gem card before opening the map didn't open the gem info sheet. The map panned to the gem, but the sheet stayed closed. | Every test that opens a gem from the Dashboard failed at `openGemFromDashboard`: all of `CommentOnGemE2ETest`, `RateGemE2ETest` and `FavoriteGemE2ETest`, and `GemPhotoE2ETest.infoSheetShowsPhoto`. Each test starts the app fresh, so it always hit this. Confirmed by hand. | Fixed: the card now opens the info sheet after a fresh start. All of these tests passed in the 2026-12-03 run. |
