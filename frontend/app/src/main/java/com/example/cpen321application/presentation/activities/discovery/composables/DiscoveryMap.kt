@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,9 +68,7 @@ fun DiscoveryMap(
     val coordinates by viewModel.coordinates.collectAsStateWithLifecycle()
     val favoriteGemState by viewModel.favoriteGems.collectAsStateWithLifecycle()
     val addedGemState by viewModel.addedGem.collectAsStateWithLifecycle()
-    val favoriteActionError by viewModel.favoriteActionError.collectAsStateWithLifecycle()
     val ratedGem by viewModel.ratedGem.collectAsStateWithLifecycle()
-    val actionError by viewModel.actionError.collectAsStateWithLifecycle()
 
     var showGemInfoSheet by remember {mutableStateOf(false)}
     var showNewGemSheet by remember {mutableStateOf(false)}
@@ -91,9 +90,7 @@ fun DiscoveryMap(
             position = CameraPosition.fromLatLngZoom(coord, CAMERA_INIT_ZOOM_FACTOR)
         }
 
-        ErrorToast(favoriteActionError, viewModel::favoriteActionErrorShown, prefix = FAVORITES_ERROR_PREFIX)
-        // A gem that couldn't be added, or a rating that couldn't be saved.
-        ErrorToast(actionError, viewModel::actionErrorShown)
+        DiscoveryErrorToasts(viewModel)
 
         // The open sheet holds its own copy of the gem: after the user rates it, show the new Gem Score.
         LaunchedEffect(ratedGem) {
@@ -103,11 +100,7 @@ fun DiscoveryMap(
             }
         }
 
-        LifecycleStartEffect(Unit) {
-            viewModel.getFavoriteGems()
-            viewModel.getGems()
-            onStopOrDispose {  }
-        }
+        RefreshGemsOnStart(viewModel)
 
         DiscoveryGemInfoSheet(
             viewModel = viewModel,
@@ -117,103 +110,152 @@ fun DiscoveryMap(
             onShowChange = { showGemInfoSheet = it },
         )
 
-        GemCreationSheet(
-            {showNewGemSheet = it},
-            showNewGemSheet
-        )
+        GemCreationSheet({ showNewGemSheet = it }, showNewGemSheet)
 
-        Column (modifier = Modifier.fillMaxSize()) {
-            DiscoveryGoogleMap(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+        DiscoveryMapWithActions(
+            params = DiscoveryMapParams(
                 gemRequest = gemRequest,
-                // With its new Gem Score, if the user has just rated it.
-                requestedGem = gemRequest.gem?.let { gem -> ratedGem?.takeIf { it.placesName == gem.placesName } ?: gem },
+                requestedGem = requestedGemWithRating(gemRequest.gem, ratedGem),
                 userLatLng = userLatLng,
                 cameraPositionState = cameraPositionState,
                 nearestGems = nearestGemsState.copy(
                     data = nearestGemsState.data.filter { it.score >= gemScoreThreshold }
                 ),
                 favoriteGemState = favoriteGemState,
+                addedGemState = addedGemState,
                 onSelectedGemChange = { selectedGem = it },
                 onGemSheetVisibilityChange = { showGemInfoSheet = it },
                 onMapLoaded = { isMapLoaded = true },
-                addedGemState = addedGemState,
-            )
-            DiscoveryActions(
-                onShowNewGemSheet = {showNewGemSheet = true},
-                onUpdateGemScoreThreshold = {gemScoreThreshold = it},
-                onCameraRecenter = {
-                    cameraPositionState.panTo(userLatLng ?: coord, CAMERA_INIT_ZOOM_FACTOR)
-                }
-            )
-        }
+            ),
+            onShowNewGemSheet = { showNewGemSheet = true },
+            onUpdateGemScoreThreshold = { gemScoreThreshold = it },
+        )
 
         DiscoveryLoadingScreen(visible = !isMapLoaded)
     }
 }
 
-// The map: centers the camera on the requested gem, or else once on the user, and shows the user and the gems.
+/**
+ * What the discovery map shows and how it reports back to the screen.
+ * Holds Compose state ([CameraPositionState]) and callbacks, so it is [Stable], not immutable.
+ */
+@Stable
+private data class DiscoveryMapParams(
+    val gemRequest: GemRequest,
+    val requestedGem: Gem?,
+    val userLatLng: LatLng?,
+    val cameraPositionState: CameraPositionState,
+    val nearestGems: UiState<List<Gem>>,
+    val favoriteGemState: UiState<List<Gem>>,
+    val addedGemState: UiState<Gem?>,
+    val onSelectedGemChange: (Gem) -> Unit,
+    val onGemSheetVisibilityChange: (Boolean) -> Unit,
+    val onMapLoaded: () -> Unit,
+)
+
+private fun requestedGemWithRating(requestedGem: Gem?, ratedGem: Gem?): Gem? {
+    // The requested gem with its new Gem Score, if the user has just rated it.
+    return requestedGem?.let { gem -> ratedGem?.takeIf { it.placesName == gem.placesName } ?: gem }
+}
+
+@Composable
+private fun DiscoveryErrorToasts(viewModel: GemViewModel) {
+    val favoriteActionError by viewModel.favoriteActionError.collectAsStateWithLifecycle()
+    val actionError by viewModel.actionError.collectAsStateWithLifecycle()
+
+    ErrorToast(favoriteActionError, viewModel::favoriteActionErrorShown, prefix = FAVORITES_ERROR_PREFIX)
+    // A gem that couldn't be added, or a rating that couldn't be saved.
+    ErrorToast(actionError, viewModel::actionErrorShown)
+}
+
+@Composable
+private fun RefreshGemsOnStart(viewModel: GemViewModel) {
+    LifecycleStartEffect(Unit) {
+        viewModel.getFavoriteGems()
+        viewModel.getGems()
+        onStopOrDispose {  }
+    }
+}
+
+@Composable
+private fun DiscoveryMapWithActions(
+    params: DiscoveryMapParams,
+    onShowNewGemSheet: () -> Unit,
+    onUpdateGemScoreThreshold: (Float) -> Unit,
+) {
+    Column (modifier = Modifier.fillMaxSize()) {
+        DiscoveryGoogleMap(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            params = params,
+        )
+        DiscoveryActions(
+            onShowNewGemSheet = onShowNewGemSheet,
+            onUpdateGemScoreThreshold = onUpdateGemScoreThreshold,
+            onCameraRecenter = {
+                params.cameraPositionState.panTo(
+                    params.userLatLng ?: PLACEHOLDER_COORDINATES,
+                    CAMERA_INIT_ZOOM_FACTOR
+                )
+            }
+        )
+    }
+}
+
 @Composable
 private fun DiscoveryGoogleMap(
-    modifier: Modifier,
-    gemRequest: GemRequest,
-    requestedGem: Gem?,
-    userLatLng: LatLng?,
-    cameraPositionState: CameraPositionState,
-    nearestGems: UiState<List<Gem>>,
-    favoriteGemState: UiState<List<Gem>>,
-    addedGemState: UiState<Gem?>,
-    onSelectedGemChange: (Gem) -> Unit,
-    onGemSheetVisibilityChange: (Boolean) -> Unit,
-    onMapLoaded: () -> Unit,
+    modifier: Modifier = Modifier,
+    params: DiscoveryMapParams,
 ) {
+    // The map: centers the camera on the requested gem, or else once on the user, and shows the user and the gems.
+
     // Has the camera already been auto-positioned (on the user, or on a requested gem)?
     // Starts true when we were opened for a specific gem, so the user's fix never
     // overrides it. rememberSaveable so rotation doesn't re-center the map.
-    var hasCenteredCamera by rememberSaveable { mutableStateOf(gemRequest.gem != null) }
+    var hasCenteredCamera by rememberSaveable { mutableStateOf(params.gemRequest.gem != null) }
 
     GoogleMap (
         modifier = modifier,
-        cameraPositionState = cameraPositionState,
+        cameraPositionState = params.cameraPositionState,
         properties = rememberDiscoveryMapProperties(),
         uiSettings = MapUiSettings(
             zoomControlsEnabled = false
         ),
-        onMapLoaded = onMapLoaded
+        onMapLoaded = params.onMapLoaded
     ) {
 
         // Reacts to the gem the screen was opened for (or its absence).
-        LaunchedEffect(gemRequest) {
-            val gem = gemRequest.gem
-            onGemSheetVisibilityChange(gem != null)
-            onSelectedGemChange(gem ?: PLACEHOLDER_SELECTED_GEM)
+        LaunchedEffect(params.gemRequest) {
+            val gem = params.gemRequest.gem
+            params.onGemSheetVisibilityChange(gem != null)
+            params.onSelectedGemChange(gem ?: PLACEHOLDER_SELECTED_GEM)
             if (gem != null) {
                 // A requested gem takes priority: never auto-center on the user after this.
                 hasCenteredCamera = true
-                cameraPositionState.panTo(gem.coords, BUILDING_LEVEL_ZOOM)
+                params.cameraPositionState.panTo(gem.coords, BUILDING_LEVEL_ZOOM)
             }
         }
 
-        LaunchedEffect(addedGemState) {
+        LaunchedEffect(params.addedGemState) {
             // No gem added yet: leave the sheet alone so a requested gem's sheet stays open.
-            val gem = addedGemState.data
+            val gem = params.addedGemState.data
             if (gem != null) {
-                onGemSheetVisibilityChange(true)
-                onSelectedGemChange(gem)
+                params.onGemSheetVisibilityChange(true)
+                params.onSelectedGemChange(gem)
                 hasCenteredCamera = true
-                cameraPositionState.panTo(gem.coords, BUILDING_LEVEL_ZOOM)
+                params.cameraPositionState.panTo(gem.coords, BUILDING_LEVEL_ZOOM)
             }
         }
 
         // Reacts to the user's location.
-        LaunchedEffect(userLatLng) {
+        LaunchedEffect(params.userLatLng) {
+            val userLatLng = params.userLatLng
             if (userLatLng != null && !hasCenteredCamera) {
                 hasCenteredCamera = true
-                cameraPositionState.panTo(userLatLng, CAMERA_INIT_ZOOM_FACTOR)
+                params.cameraPositionState.panTo(userLatLng, CAMERA_INIT_ZOOM_FACTOR)
             }
         }
 
-        userLatLng?.let { position ->
+        params.userLatLng?.let { position ->
             Marker(
                 state = rememberUpdatedMarkerState(position),
                 title = "Your Location",
@@ -221,19 +263,19 @@ private fun DiscoveryGoogleMap(
         }
 
         GemMarkers(
-            requestedGem = requestedGem,
-            nearestGemsState = nearestGems,
-            favoriteGemState = favoriteGemState,
-            cameraPositionState = cameraPositionState,
-            onSelectedGemChange = onSelectedGemChange,
-            onGemSheetOpen = { onGemSheetVisibilityChange(true) },
+            requestedGem = params.requestedGem,
+            nearestGemsState = params.nearestGems,
+            favoriteGemState = params.favoriteGemState,
+            cameraPositionState = params.cameraPositionState,
+            onSelectedGemChange = params.onSelectedGemChange,
+            onGemSheetOpen = { params.onGemSheetVisibilityChange(true) },
         )
     }
 }
 
-// Map style that hides points of interest and transit station labels, so the gems stand out.
 @Composable
 private fun rememberDiscoveryMapProperties(): MapProperties = remember {
+    // Map style that hides points of interest and transit station labels, so the gems stand out.
     MapProperties(
         mapStyleOptions = MapStyleOptions(
             """
@@ -246,7 +288,6 @@ private fun rememberDiscoveryMapProperties(): MapProperties = remember {
     )
 }
 
-// The selected gem's info sheet: favorite, unfavorite and rate it through the view model.
 @Composable
 private fun DiscoveryGemInfoSheet(
     viewModel: GemViewModel,
@@ -255,6 +296,7 @@ private fun DiscoveryGemInfoSheet(
     isFavorite: Boolean,
     onShowChange: (Boolean) -> Unit,
 ) {
+    // The selected gem's info sheet: favorite, unfavorite and rate it through the view model.
     val photo by viewModel.gemPhoto.collectAsStateWithLifecycle()
     // Each time a gem's sheet opens, ask for its photo again: the link expires.
     LaunchedEffect(showBottomSheet, gem.placesName) {
@@ -283,7 +325,6 @@ private fun DiscoveryGemInfoSheet(
     )
 }
 
-// A marker for every nearby and favorite gem, and the gem the screen was opened for; tapping one selects it, opens its sheet and pans the camera to it.
 @Composable
 @GoogleMapComposable
 private fun GemMarkers(
@@ -294,6 +335,8 @@ private fun GemMarkers(
     onSelectedGemChange: (Gem) -> Unit,
     onGemSheetOpen: () -> Unit,
 ) {
+    // A marker for every nearby and favorite gem, and the gem the screen was opened for;
+    // tapping one selects it, opens its sheet and pans the camera to it.
 
     // A failed load is shown once as a Toast, but the markers stay: each list keeps the gems it last
     // loaded, so one failing doesn't hide the other's gems.
@@ -304,7 +347,9 @@ private fun GemMarkers(
     // One marker per gem: a favorite that is also nearby is the same gem (compare by placesName,
     // since the favorites list carries thumbnails and the map's gems don't).
     // The requested gem may be neither: the map only loads the gems around the user.
-    (nearestGemsState.data + favoriteGemState.data + listOfNotNull(requestedGem)).distinctBy { it.placesName }.forEach { gem ->
+    val gems = (nearestGemsState.data + favoriteGemState.data + listOfNotNull(requestedGem))
+        .distinctBy { it.placesName }
+    gems.forEach { gem ->
         GemMarker(
             gem,
             onSelectedGemChange = { onSelectedGemChange(gem) },
@@ -320,9 +365,9 @@ private fun GemMarkers(
     }
 }
 
-// Covers the screen (and swallows touches) until the map has loaded, then fades out.
 @Composable
 private fun DiscoveryLoadingScreen(visible: Boolean) {
+    // Covers the screen (and swallows touches) until the map has loaded, then fades out.
     AnimatedVisibility(
         visible = visible,
         enter = EnterTransition.None,
