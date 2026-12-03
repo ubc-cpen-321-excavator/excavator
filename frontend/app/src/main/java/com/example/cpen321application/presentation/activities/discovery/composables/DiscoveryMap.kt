@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -32,7 +31,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cpen321application.data.remote.NewLocalRatingRequest
 import com.example.cpen321application.domain.models.Gem
 import com.example.cpen321application.presentation.activities.discovery.GemRequest
-import com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.favorite.FavoriteActionErrorToast
+import com.example.cpen321application.utils.toast.ErrorToast
+import com.example.cpen321application.utils.toast.FAVORITES_ERROR_PREFIX
 import com.example.cpen321application.presentation.activities.discovery.composables.constants.Constants.Companion.BUILDING_LEVEL_ZOOM
 import com.example.cpen321application.presentation.activities.discovery.composables.constants.Constants.Companion.CAMERA_INIT_ZOOM_FACTOR
 import com.example.cpen321application.presentation.activities.discovery.composables.constants.Constants.Companion.CAMERA_PAN_DURATION_MS
@@ -64,7 +64,7 @@ fun DiscoveryMap(
     viewModel: GemViewModel = hiltViewModel()
 ) {
 
-    val nearestGemsState by viewModel.uiStateCollection.collectAsStateWithLifecycle()
+    val nearestGemsState by viewModel.nearbyGems.collectAsStateWithLifecycle()
     val coordinates by viewModel.coordinates.collectAsStateWithLifecycle()
     val favoriteGemState by viewModel.favoriteGems.collectAsStateWithLifecycle()
     val addedGemState by viewModel.addedGem.collectAsStateWithLifecycle()
@@ -92,7 +92,7 @@ fun DiscoveryMap(
             position = CameraPosition.fromLatLngZoom(coord, CAMERA_INIT_ZOOM_FACTOR)
         }
 
-        FavoriteActionErrorToast(favoriteActionError, viewModel::favoriteActionErrorShown)
+        ErrorToast(favoriteActionError, viewModel::favoriteActionErrorShown, prefix = FAVORITES_ERROR_PREFIX)
         // A gem that couldn't be added, or a rating that couldn't be saved.
         ErrorToast(actionError, viewModel::actionErrorShown)
 
@@ -293,13 +293,9 @@ private fun GemMarkers(
 
     // A failed load is shown once as a Toast, but the markers stay: each list keeps the gems it last
     // loaded, so one failing doesn't hide the other's gems.
-    val context = LocalContext.current
-    LaunchedEffect(nearestGemsState.errorMessage) {
-        nearestGemsState.errorMessage?.let { Toast.makeText(context, "Error: $it", Toast.LENGTH_SHORT).show() }
-    }
-    LaunchedEffect(favoriteGemState.errorMessage) {
-        favoriteGemState.errorMessage?.let { Toast.makeText(context, "Error: $it", Toast.LENGTH_SHORT).show() }
-    }
+    // The lists keep their error until they load again, so there is nothing to clear once it is shown.
+    ErrorToast(nearestGemsState.errorMessage, onShown = {})
+    ErrorToast(favoriteGemState.errorMessage, onShown = {})
 
     // One marker per gem: a favorite that is also nearby is the same gem (compare by placesName,
     // since the favorites list carries thumbnails and the map's gems don't).

@@ -20,7 +20,6 @@ import com.example.cpen321application.domain.usecases.gem.GemUseCases
 import com.example.cpen321application.domain.usecases.gem.favorites.AddFavoriteGemUseCase
 import com.example.cpen321application.domain.usecases.gem.favorites.DeleteFavoriteGemUseCase
 import com.example.cpen321application.domain.usecases.gem.favorites.FavoriteGemUseCases
-import com.example.cpen321application.domain.usecases.gem.favorites.GetFavoriteGemsUseCase
 import com.example.cpen321application.domain.usecases.gem.ratings.UpdateGemRatingUseCase
 import com.example.cpen321application.utils.location.Coordinates
 import com.example.cpen321application.utils.location.LocationUtil
@@ -70,7 +69,7 @@ class GemViewModel @Inject constructor(
     private val addFavoriteGemUseCase = favoriteGemUseCases.addFavoriteGem
     private val deleteFavoriteGemUseCase = favoriteGemUseCases.deleteFavoriteGem
 
-    private val _uiState = MutableStateFlow<UiState<List<Gem>>>(UiState(emptyList()))
+    private val _nearbyGems = MutableStateFlow<UiState<List<Gem>>>(UiState(emptyList()))
 
     private val _gemCandidates = MutableStateFlow<UiState<List<GemCandidate>>>(UiState(emptyList()))
 
@@ -81,7 +80,6 @@ class GemViewModel @Inject constructor(
     // True once the first HTTP load of the newest gems has landed. Live updates wait for it.
     private val _newestLoaded = MutableStateFlow(false)
 
-    private val _latestRating = MutableStateFlow<UiState<Double>>(UiState(0.0))
 
     private val _addedGem = MutableStateFlow<UiState<Gem?>>(UiState(null))
 
@@ -97,12 +95,11 @@ class GemViewModel @Inject constructor(
     // The gem as the server returned it after the user's last rating, with its new Gem Score.
     private val _ratedGem = MutableStateFlow<Gem?>(null)
 
-    val uiStateCollection = _uiState.asStateFlow()
-    val gemCandidate = _gemCandidates.asStateFlow()
+    val nearbyGems = _nearbyGems.asStateFlow()
+    val gemCandidates = _gemCandidates.asStateFlow()
     val favoriteGems = _favoriteGems.asStateFlow()
     val newestGems = _newestGems.asStateFlow()
 
-    val latestRating = _latestRating.asStateFlow()
 
     val addedGem = _addedGem.asStateFlow()
 
@@ -137,13 +134,6 @@ class GemViewModel @Inject constructor(
         observeLiveUpdates()
     }
 
-    // TODO: Make this play a bigger role in the gem viewmodel
-    fun onEvent(event: GemEvent) {
-        when (event) {
-            is GemEvent.AddGem -> addGem(event.title, event.coords)
-        }
-    }
-
     /**
      * Loads the gems nearest to the user, using their first real fix.
      *
@@ -161,19 +151,7 @@ class GemViewModel @Inject constructor(
             val firstFix = coordinates.filterNotNull().first()
             val coords = LatLng(firstFix.latitude, firstFix.longitude)
 
-            when (val result = getNearestGemsUseCase(GetNearestGemsUseCase.Params(coords))) {
-                is Resource.Error -> {
-                    _uiState.value = getErrorState(result.message,_uiState.value)
-                }
-                else -> {
-                    result.data?.collect {
-                        _uiState.value = _uiState.value.copy(
-                            data = it,
-                            errorMessage = null
-                        )
-                    }
-                }
-            }
+            loadInto(_nearbyGems, getNearestGemsUseCase(GetNearestGemsUseCase.Params(coords)))
         }
     }
 
@@ -182,43 +160,15 @@ class GemViewModel @Inject constructor(
             val firstFix = coordinates.filterNotNull().first()
             val coords = LatLng(firstFix.latitude,firstFix.longitude)
 
-            when (val result = getGemCandidatesUseCase(GetGemCandidatesUseCase.Params(coords,filters))) {
-                is Resource.Error -> {
-                    _gemCandidates.value = getErrorState(
-                        result.message,
-                        _gemCandidates.value
-                        )
-                }
-                else -> {
-                    result.data?.collect {
-                        _gemCandidates.value = _gemCandidates.value.copy(
-                            data = it,
-                            errorMessage = null
-                        )
-                    }
-                }
-            }
+            loadInto(_gemCandidates, getGemCandidatesUseCase(GetGemCandidatesUseCase.Params(coords, filters)))
         }
     }
 
     fun addGem(title: String, coords: LatLng) {
         launch {
-            when(val result = addGemUseCase(AddGemUseCase.Params(title,coords))) {
-                is Resource.Error -> {
-                    _actionError.value = result.message ?: DEFAULT_ERROR_MESSAGE
-                }
-                else -> {
-                    result.data?.collect { newGem ->
-                        _addedGem.value = _addedGem.value.copy(
-                            data = newGem,
-                            errorMessage = null
-                        )
-                        _uiState.value = _uiState.value.copy(
-                            data = _uiState.value.data + newGem,
-                            errorMessage = null
-                        )
-                    }
-                }
+            handle(addGemUseCase(AddGemUseCase.Params(title, coords)), onError = { _actionError.value = it }) { newGem ->
+                _addedGem.value = _addedGem.value.copy(data = newGem, errorMessage = null)
+                _nearbyGems.update { it.copy(data = it.data + newGem, errorMessage = null) }
             }
         }
     }
@@ -229,91 +179,38 @@ class GemViewModel @Inject constructor(
             val firstFix = coordinates.filterNotNull().first()
             val coords = LatLng(firstFix.latitude,firstFix.longitude)
 
-            when (val result = getNewestGemsUseCase(GetNewestGemsUseCase.Params(
-                coordinates = coords
-            ))) {
-                is Resource.Error -> {
-                    _newestGems.value = getErrorState(
-                        result.message,
-                        _newestGems.value
-                    )
-                }
-
-                else -> {
-                    result.data?.collect { newestGems ->
-                        _newestGems.value = _newestGems.value.copy(
-                            data = newestGems,
-                            errorMessage = null
-                        )
-                        _newestLoaded.value = true
-                    }
-                }
+            loadInto(_newestGems, getNewestGemsUseCase(GetNewestGemsUseCase.Params(coordinates = coords))) {
+                _newestLoaded.value = true
             }
         }
     }
 
     fun getFavoriteGems() {
-
         launch {
-            when (val result = getFavoriteGemsUseCase(Unit)) {
-                is Resource.Error -> {
-                    _favoriteGems.value = getErrorState(
-                        result.message,
-                        _favoriteGems.value
-                    )
-                }
-
-                else -> {
-                    result.data?.collect { favoriteGems ->
-                        _favoriteGems.value = _favoriteGems.value.copy(
-                            data = favoriteGems,
-                            errorMessage = null
-                        )
-                    }
-                }
-            }
+            loadInto(_favoriteGems, getFavoriteGemsUseCase(Unit))
         }
     }
 
     fun addFavoriteGem(gemID: String) {
         launch {
-            when (val result = addFavoriteGemUseCase(
-                AddFavoriteGemUseCase.Params(gemID)
-            )) {
-                is Resource.Error -> {
-                    _favoriteActionError.value = result.message ?: DEFAULT_ERROR_MESSAGE
+            handle(addFavoriteGemUseCase(AddFavoriteGemUseCase.Params(gemID)), onError = { _favoriteActionError.value = it }) { newFavoriteGem ->
+                // The server answers 200 with the gem if it already was a favorite: don't list it twice.
+                _favoriteGems.update { state ->
+                    state.copy(data = state.data.filterNot { it.sameGemAs(newFavoriteGem) } + newFavoriteGem, errorMessage = null)
                 }
-
-                else -> {
-                    result.data?.collect { newFavoriteGem ->
-                        _favoriteGems.value = _favoriteGems.value.copy(
-                            // The server answers 200 with the gem if it already was a favorite: don't list it twice.
-                            data = _favoriteGems.value.data.filterNot { it.sameGemAs(newFavoriteGem) } + newFavoriteGem,
-                            errorMessage = null
-                        )
-                        // The server sends it without a thumbnail.
-                        fillThumbnail(newFavoriteGem, _favoriteGems)
-                    }
-                }
+                // The server sends it without a thumbnail.
+                fillThumbnail(newFavoriteGem, _favoriteGems)
             }
         }
     }
 
     fun deleteFavoriteGem(placesID: String) {
         launch {
-            when (val result = deleteFavoriteGemUseCase(DeleteFavoriteGemUseCase.Params(placesID))) {
-                is Resource.Error -> {
-                    _favoriteActionError.value = result.message ?: DEFAULT_ERROR_MESSAGE
-                }
-                else -> {
-                    _favoriteGems.value = _favoriteGems.value.copy(
-                        data = _favoriteGems.value.data.filterNot {
-                            it.placesName.removePrefix("places/") == placesID
-                        }
-                    )
+            handleDone(deleteFavoriteGemUseCase(DeleteFavoriteGemUseCase.Params(placesID)), onError = { _favoriteActionError.value = it }) {
+                _favoriteGems.update { state ->
+                    state.copy(data = state.data.filterNot { it.placesName.removePrefix("places/") == placesID })
                 }
             }
-
         }
     }
 
@@ -367,29 +264,14 @@ class GemViewModel @Inject constructor(
 
     fun updateGemRating(gemID: String, newLocalRatingRequest: NewLocalRatingRequest) {
         launch {
-            when (val result = updateGemRatingUseCase(UpdateGemRatingUseCase.Params(
-                    pk = gemID,
-                    gemRatingRequest = newLocalRatingRequest)
-            )) {
-                is Resource.Error -> {
-                    _actionError.value = result.message ?: DEFAULT_ERROR_MESSAGE
-                }
-
-                else -> {
-                    result.data?.collect { newGemRating ->
-                        _latestRating.value = _latestRating.value.copy(
-                            data = newGemRating.stars,
-                            errorMessage = null
-                        )
-
-                        // The new Gem Score, everywhere this view model shows the gem.
-                        val ratedGem = newGemRating.gem
-                        _ratedGem.value = ratedGem
-                        _uiState.update { it.copy(errorMessage = null, data = it.data.withUpdated(ratedGem)) }
-                        _newestGems.update { it.copy(data = it.data.withUpdated(ratedGem)) }
-                        _favoriteGems.update { it.copy(data = it.data.withUpdated(ratedGem)) }
-                    }
-                }
+            val params = UpdateGemRatingUseCase.Params(pk = gemID, gemRatingRequest = newLocalRatingRequest)
+            handle(updateGemRatingUseCase(params), onError = { _actionError.value = it }) { newGemRating ->
+                // The new Gem Score, everywhere this view model shows the gem.
+                val ratedGem = newGemRating.gem
+                _ratedGem.value = ratedGem
+                _nearbyGems.update { it.copy(errorMessage = null, data = it.data.withUpdated(ratedGem)) }
+                _newestGems.update { it.copy(data = it.data.withUpdated(ratedGem)) }
+                _favoriteGems.update { it.copy(data = it.data.withUpdated(ratedGem)) }
             }
         }
     }
@@ -490,11 +372,6 @@ class GemViewModel @Inject constructor(
         const val MAX_NEWEST_GEMS = 50
         const val THUMBNAIL_WIDTH_PX = 400     // the server's width for list thumbnails
         const val SHEET_PHOTO_WIDTH_PX = 800   // the server's default photo width
-        const val DEFAULT_ERROR_MESSAGE = "Something went wrong"
     }
-}
-
-sealed class GemEvent {
-    data class AddGem(val title: String, val coords: LatLng, val placesName: String) : GemEvent()
 }
 

@@ -7,6 +7,7 @@ import com.example.cpen321application.data.remote.websocket.models.SocketState
 import com.example.cpen321application.utils.location.Coordinates
 import com.google.gson.Gson
 import com.google.gson.JsonObject
+import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
 import kotlinx.coroutines.channels.BufferOverflow
@@ -135,12 +136,26 @@ internal class FeedSocket<E : Any>(
         ws.send(gson.toJson(SubscribeMessage(sub.latitude, sub.longitude, sub.radius)))
     }
 
+    // A message that isn't the JSON the feed sends is dropped. Gson reports each way it can be wrong
+    // differently: not JSON, not an object, or a field of the wrong kind.
     private fun parse(text: String): E? = try {
         val message = JsonParser.parseString(text).asJsonObject
         parseEvent(message.get("type")?.asString, message)
-    } catch (e: Exception) {
+    } catch (e: JsonParseException) {
+        dropMessage(e)
+    } catch (e: IllegalStateException) {
+        dropMessage(e)
+    } catch (e: UnsupportedOperationException) {
+        dropMessage(e)
+    } catch (e: ClassCastException) {
+        dropMessage(e)
+    } catch (e: NumberFormatException) {
+        dropMessage(e)
+    }
+
+    private fun dropMessage(e: RuntimeException): E? {
         Log.w(tag, "Dropping unparseable feed message", e)
-        null
+        return null
     }
 
     private val listener = object : WebSocketListener() {

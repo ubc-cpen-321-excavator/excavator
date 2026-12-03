@@ -27,7 +27,7 @@ import com.example.cpen321application.presentation.activities.discovery.composab
 import com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.comments.NewCommentInput
 import com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.favorite.FavoriteButton
 import com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.gemscore.GemScoreBar
-import com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.localrating.LocalRating
+import com.example.cpen321application.presentation.activities.discovery.composables.geminfosheet.rating.StarRatingBar
 import com.example.cpen321application.presentation.viewmodels.GemPhotoState
 import com.example.cpen321application.utils.images.GemPhoto
 
@@ -90,10 +90,10 @@ fun GemInfoSheetContent(gem: Gem, onShowChange: (Boolean)->Unit, showBottomSheet
 
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text(text = "Rating", fontSize = 14.sp)
-                    LocalRating(
-                        initialRating = gem.localRating.toFloat(),
+                    StarRatingBar(
+                        initialRating = gem.ratingAverage.toFloat(),
                         onRatingSubmit = {onRatingSubmitted(it)},
-                        numRatings = gem.numRatings
+                        ratingCount = gem.ratingCount
                     )
                 }
 

@@ -11,7 +11,7 @@ import com.example.cpen321application.presentation.activities.AppNavBar
 import com.example.cpen321application.presentation.activities.NavDestination
 import com.example.cpen321application.presentation.activities.dashboard.composables.DashboardScreen
 import com.example.cpen321application.presentation.activities.dashboard.composables.LocationChecker
-import com.example.cpen321application.presentation.activities.dashboard.ui.theme.CPEN321ApplicationTheme
+import com.example.cpen321application.ui.theme.CPEN321ApplicationTheme
 import com.example.cpen321application.utils.auth.AuthenticatedActivity
 import dagger.hilt.android.AndroidEntryPoint
 

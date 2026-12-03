@@ -36,9 +36,6 @@ interface GemAPIService {
     @Headers("Content-Type: application/json")
     suspend fun postGem(@Body body: NewGemRequestBody): Response<GemDTO>
 
-    // Note: There are optional query parameters
-    // radius<Int>: Search radius in meters
-    // limit<Int>: Number of gems to return
     @GET(NEARBY_GEMS_ENDPOINT)
     suspend fun getNearestGems(
         @Query("lat") latitude: Double,

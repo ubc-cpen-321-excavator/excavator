@@ -154,7 +154,7 @@ class RateGemE2ETest : E2ETestBase() {
 
     private fun starBar() = hasContentDescription(RATING_PREFIX, substring = true)
 
-    /** The star bar's description for [stars], as GemRatingBar writes it (a Float, so 4 is "4.0"). */
+    /** The star bar's description for [stars], as StarRatingBar writes it (a Float, so 4 is "4.0"). */
     private fun ratingDescription(stars: Float) = "$RATING_PREFIX$stars out of $STAR_COUNT stars"
 
     private companion object {

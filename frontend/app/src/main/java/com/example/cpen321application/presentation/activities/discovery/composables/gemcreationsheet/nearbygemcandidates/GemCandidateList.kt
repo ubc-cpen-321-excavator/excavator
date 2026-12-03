@@ -15,20 +15,19 @@ import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.cpen321application.data.dto.GemCandidate
-import com.example.cpen321application.data.remote.NewGemRequestBody
 import com.example.cpen321application.presentation.viewmodels.GemViewModel
 import com.example.cpen321application.utils.confirmation.ConfirmationDialog
 import com.google.android.gms.maps.model.LatLng
 
 @Composable
-fun NearbyGemsOptionsList (
+fun GemCandidateList (
     modifier: Modifier = Modifier,
     viewModel: GemViewModel = hiltViewModel(),
     filters: String?,
     onOptionsClosed: (Boolean) -> Unit
 ) {
 
-    val gemCandidateState by viewModel.gemCandidate.collectAsStateWithLifecycle()
+    val gemCandidateState by viewModel.gemCandidates.collectAsStateWithLifecycle()
     val coords by viewModel.coordinates.collectAsStateWithLifecycle()
 
     var showAddGemConfirmation by remember { mutableStateOf(false) }
@@ -39,10 +38,9 @@ fun NearbyGemsOptionsList (
         viewModel.getGemCandidates(filters)
     }
 
-    if (gemCandidateState.errorMessage != null) {
-        NoGemCandidateDisplay(
-            message = gemCandidateState.errorMessage!!
-        ) { onOptionsClosed(it)}
+    val errorMessage = gemCandidateState.errorMessage
+    if (errorMessage != null) {
+        NoGemCandidateDisplay(message = errorMessage) { onOptionsClosed(it) }
     } else if (gemCandidateState.data.isNotEmpty()) {
         LazyColumn(
             modifier = modifier.fillMaxWidth()
@@ -50,7 +48,7 @@ fun NearbyGemsOptionsList (
 
             gemCandidateState.data.forEach { gemCandidate ->
                 item {
-                    NearbyGemOptionCard(gemCandidate) {
+                    GemCandidateCard(gemCandidate) {
                         selectedGemCandidate = it
                         showAddGemConfirmation = true
                     }
@@ -70,16 +68,12 @@ fun NearbyGemsOptionsList (
             gemName = selectedGemCandidate?.displayName ?: "Error",
             onDialogDismissed = {showAddGemConfirmation = it},
             onDialogConfirmed = {
-                val gemToAdd = NewGemRequestBody(
-                    name = selectedGemCandidate!!.name,
-                    latitude = selectedGemCandidate!!.latitude,
-                    longitude = selectedGemCandidate!!.longitude
-                )
-
-                viewModel.addGem(
-                    gemToAdd.name, LatLng(coords!!.latitude,coords!!.longitude)
-                )
-
+                // The server checks the place is near the user, so it gets the user's location.
+                val candidate = selectedGemCandidate
+                val location = coords
+                if (candidate != null && location != null) {
+                    viewModel.addGem(candidate.name, LatLng(location.latitude, location.longitude))
+                }
                 onOptionsClosed(false)
             }
         )

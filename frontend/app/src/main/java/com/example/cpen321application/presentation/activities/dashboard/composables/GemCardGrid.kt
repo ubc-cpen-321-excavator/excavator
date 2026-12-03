@@ -67,8 +67,8 @@ private val previewGems = listOf(
         coords = LatLng(0.0, 0.0),
         placesName = title,
         score = 4.0,
-        localRating = 0.0,
-        numRatings = 1u
+        ratingAverage = 0.0,
+        ratingCount = 1u
     )
 }
 
