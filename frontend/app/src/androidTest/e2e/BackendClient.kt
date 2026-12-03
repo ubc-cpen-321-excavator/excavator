@@ -13,9 +13,6 @@ import java.net.URL
  */
 data class ApiGem(val name: String, val title: String, val ratingCount: Int = 0)
 
-/** A comment as the server lists it: [dateAdded] is an ISO-8601 time, so it sorts as text. */
-data class ApiComment(val body: String, val dateAdded: String)
-
 /**
  * Calls the app's backend as the signed-in user. The tests only use it to set up and clean up data
  * around what they do through the UI, to pick the data a test needs, or to wait until the server has
@@ -38,23 +35,9 @@ class BackendClient(private val token: String) {
     }
 
     /** How many comments a gem has (GET /gem/:pk/comments). */
-    fun commentCount(gemName: String): Int = comments(gemName).size
-
-    /** A gem's comments, in the order the server lists them (GET /gem/:pk/comments). */
-    fun comments(gemName: String): List<ApiComment> {
+    fun commentCount(gemName: String): Int {
         val placeId = gemName.removePrefix("places/")
-        val json = JSONArray(request("GET", "/gem/$placeId/comments", setOf(HttpURLConnection.HTTP_OK)))
-        return (0 until json.length()).map {
-            val comment = json.getJSONObject(it)
-            ApiComment(body = comment.getString("body"), dateAdded = comment.optString("dateAdded"))
-        }
-    }
-
-    /** Adds a comment to a gem as the signed-in user (POST /gem/:pk/comments). */
-    fun addComment(gemName: String, body: String) {
-        val placeId = gemName.removePrefix("places/")
-        val json = JSONObject().put("body", body).toString()
-        request("POST", "/gem/$placeId/comments", setOf(HttpURLConnection.HTTP_CREATED), json)
+        return JSONArray(request("GET", "/gem/$placeId/comments", setOf(HttpURLConnection.HTTP_OK))).length()
     }
 
     /** The name other users see on the signed-in user's comments (GET /user/me, displayName). */

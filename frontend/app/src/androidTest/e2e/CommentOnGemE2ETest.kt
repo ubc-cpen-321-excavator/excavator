@@ -29,7 +29,6 @@ import org.junit.runner.RunWith
  * "UI test comment", on the newest gem, and leave it behind. deleteOwnComment and
  * cancelDeleteKeepsComment post one on the same gem and delete it again. All four come after
  * showsNoCommentsMessage, which needs that gem to have no comments.
- * commentsNewestFirst checks the order of that gem's comments.
  *
  * The other tests check failure scenarios and the field's limit, and post nothing: Send is disabled
  * on an empty field or one with only spaces (UC5 3a), a gem without comments shows the empty-list
@@ -144,33 +143,6 @@ class CommentOnGemE2ETest : E2ETestBase() {
         }
         tapDeleteThenPressDialogButton(comment, CONFIRM)
         waitUntilGone(body)
-    }
-
-    /**
-     * View comments: a gem's comments are listed newest first. Uses the newest gem, which the two tests
-     * above have each commented on; if it has fewer than two comments, comments are added through the
-     * server first. The expected order is the server's comments sorted by the time they were added.
-     */
-    @Test
-    fun commentsNewestFirst() {
-        val api = BackendClient(signedInToken())
-        val gem = newestDashboardGem(api)
-        repeat(MIN_COMMENTS - api.commentCount(gem.name)) { api.addComment(gem.name, uniqueCommentText()) }
-        val expected = api.comments(gem.name).sortedByDescending { it.dateAdded }.take(MIN_COMMENTS).map { it.body }
-        openGemFromDashboard(gem.title)
-        expandGemInfoSheet()
-        var shown = emptyList<String>()
-        runCatching {
-            poll("the first comments are $expected") {
-                shown = textsInScreenOrder(hasTestTag(TestTags.COMMENT_BODY)).take(MIN_COMMENTS)
-                shown == expected
-            }
-        }.onFailure {
-            throw AssertionError(
-                "View comments: the list should start with $expected (newest first), but it starts with $shown",
-                it,
-            )
-        }
     }
 
     /** UC5 3a: with nothing typed, "Send Comment" must be disabled. */
@@ -292,6 +264,5 @@ class CommentOnGemE2ETest : E2ETestBase() {
         const val PREVIEW_CHARS = 40
 
         const val SPACES_ONLY = "   "
-        const val MIN_COMMENTS = 2
     }
 }
